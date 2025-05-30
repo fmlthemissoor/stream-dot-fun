@@ -109,10 +109,67 @@
       /* Ensures border matches the pink background */
       border-color: #af1f5a;
     }
+
+    /* Ensure Font Awesome icons are vertically aligned a bit better with text if needed */
+    .fab {
+      vertical-align: middle;
+    }
   </style>
 </head>
 
 <body class="text-white min-h-screen font-sans">
+  <!-- Navbar -->
+  <nav
+    class="bg-transparent p-4 relative top-0 z-20 border-b border-config-form-border flex items-center xl:justify-end">
+    <!-- Hamburger Icon for mobile -->
+    <div class="xl:hidden ml-2 py-2">
+      <button id="navbarToggler" class="text-white focus:outline-none flex items-center justify-center">
+        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Menu Items -->
+    <div id="navbarMenu" class="hidden xl:flex xl:items-center xl:space-x-2 xl:mr-4">
+      <a href="https://www.streamdotfun.com"
+        class="text-white hover:bg-custom-pink rounded py-2 px-2 transition-colors">Buy
+        Bot</a>
+      <a href="https://www.streamdotfun.com/configure-market-cap"
+        class="text-white hover:bg-custom-pink rounded py-2 px-2 transition-colors">Market Cap</a>
+      <a href="#" class="text-white hover:bg-custom-pink rounded py-2 px-2 transition-colors">Documentation</a>
+      <a href="#" class="text-gray-500 cursor-not-allowed py-2 px-2 rounded">Donations</a>
+      <a href="https://t.me/your_telegram" target="_blank"
+        class="text-white hover:text-custom-pink transition-colors flex items-center px-2">
+        <i class="fab fa-telegram-plane fa-lg"></i>
+      </a>
+      <a href="https://x.com/streamdotfun" target="_blank"
+        class="text-white hover:text-custom-pink transition-colors flex items-center pl-2">
+        <i class="fab fa-twitter fa-lg"></i>
+        <!-- Font Awesome uses fa-twitter for X -->
+      </a>
+    </div>
+  </nav>
+
+  <!-- Mobile Menu (Side Panel) -->
+  <div id="mobileMenu"
+    class="fixed top-0 left-0 w-64 h-full bg-black border-r border-config-form-border z-30 transform -translate-x-full transition-transform duration-300 ease-in-out xl:hidden">
+    <div class="p-5 mt-8">
+      <a href="#" class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors">Buy Bot</a>
+      <a href="#" class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors">Market Cap</a>
+      <a href="#" class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors">Documentation</a>
+      <a href="#" class="block py-2 px-4 text-gray-500 cursor-not-allowed">Donations</a>
+      <a href="https://t.me/your_telegram" target="_blank"
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors flex items-center">
+        <i class="fab fa-telegram-plane mr-2"></i>Telegram
+      </a>
+      <a href="https://x.com/streamdotfun" target="_blank"
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors flex items-center">
+        <i class="fab fa-twitter mr-2"></i>X (Twitter)
+      </a>
+    </div>
+  </div>
+
   <!-- Pulsating Spheres -->
   <div class="pulsating-sphere top-left"></div>
   <div class="pulsating-sphere bottom-right"></div>
@@ -277,7 +334,11 @@
       { id: 'gif5', name: 'GIF name 5', url: 'https://media.tenor.com/dPYNJASNrIkAAAAi/pepe-money-rain.gif' },
       { id: 'gif6', name: 'GIF name 6', url: 'https://media.tenor.com/3OVWEW4Cw50AAAAj/feelsdankman-feelsdank.gif' },
       { id: 'gif7', name: 'GIF name 7', url: 'https://media.tenor.com/r42sEdmyrcgAAAAi/pepega-pepe-the-frog.gif' },
-      { id: 'gif8', name: 'GIF name 8', url: 'https://media.tenor.com/MKKK91P4LvYAAAAi/petthepeepo-pepe-the-frog.gif' },
+      {
+        id: 'gif8',
+        name: 'GIF name 8',
+        url: 'https://media.tenor.com/MKKK91P4LvYAAAAi/petthepeepo-pepe-the-frog.gif',
+      },
     ];
 
     const audioOptions = [
@@ -897,6 +958,55 @@
         showAccessSection();
       }
     });
+
+    // Navbar Toggle
+    const navbarToggler = document.getElementById('navbarToggler');
+    const mobileMenu = document.getElementById('mobileMenu');
+    const navbarMenu = document.getElementById('navbarMenu');
+
+    function openMobileMenu() {
+      if (mobileMenu) {
+        mobileMenu.classList.remove('-translate-x-full');
+        mobileMenu.classList.add('translate-x-0');
+      }
+    }
+
+    function closeMobileMenu() {
+      if (mobileMenu) {
+        mobileMenu.classList.remove('translate-x-0');
+        mobileMenu.classList.add('-translate-x-full');
+      }
+    }
+
+    if (navbarToggler && mobileMenu) {
+      navbarToggler.addEventListener('click', (event) => {
+        event.stopPropagation(); // Prevent click from immediately closing menu if it bubbles to document
+        openMobileMenu();
+      });
+
+      // Close mobile menu when a link inside it is clicked
+      mobileMenu.querySelectorAll('a').forEach((link) => {
+        link.addEventListener('click', () => {
+          closeMobileMenu();
+        });
+      });
+
+      // Close mobile menu when clicking outside of it
+      document.addEventListener('click', (event) => {
+        const isClickInsideMenu = mobileMenu.contains(event.target);
+        const isClickOnToggler = navbarToggler.contains(event.target);
+        const isMenuOpen = mobileMenu.classList.contains('translate-x-0');
+
+        if (isMenuOpen && !isClickInsideMenu && !isClickOnToggler) {
+          closeMobileMenu();
+        }
+      });
+
+      // Prevent clicks inside the menu from closing it (if they bubble up to document)
+      mobileMenu.addEventListener('click', (event) => {
+        event.stopPropagation();
+      });
+    }
   </script>
 </body>
 
