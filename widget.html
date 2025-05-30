@@ -81,13 +81,29 @@
       './pepe-pepesalute.gif', // Default Tier 2 GIF
       './pepe-pepesalute.gif', // Default Tier 3 GIF
     ];
-    let audioTierFiles = [
-      './public/sounds/sound-1.mp3', // Default Tier 1 Audio
-      './public/sounds/sound-1.mp3', // Default Tier 2 Audio
-      './public/sounds/sound-1.mp3', // Default Tier 3 Audio
-    ];
-    let defaultGifDuration = 3; // Default gif duration in seconds if specific GIF parsing fails or not configured
-    let tierActionTexts = ['bought', 'aped', 'blasted']; // Default action texts
+
+    // NEW: Audio Preset Mapping
+    const audioPresetMapping = {
+      clean: {
+        tier1: './public/sounds/sound-1.mp3',
+        tier2: './public/sounds/sound-1.mp3',
+        tier3: './public/sounds/sound-1.mp3',
+      },
+      brainrot: {
+        // Example: Replace with actual paths
+        tier1: './public/sounds/sound-1.mp3',
+        tier2: './public/sounds/sound-1.mp3',
+        tier3: './public/sounds/sound-1.mp3',
+      },
+      'anime-girl': {
+        // Example: Replace with actual paths
+        tier1: './public/sounds/sound-1.mp3',
+        tier2: './public/sounds/sound-1.mp3',
+        tier3: './public/sounds/sound-1.mp3',
+      },
+      // 'off' state is handled by activeAudioPresetFiles being null
+    };
+    let activeAudioPresetFiles = null; // Will hold the files for the selected preset, if any.
 
     let solPriceCache = { price: null, timestamp: 0, isFetching: false };
     const SOL_PRICE_CACHE_DURATION = 60 * 1000; // Cache SOL price for 1 minute
@@ -274,7 +290,11 @@
 
       // Get the GIF and Audio for the current tier
       const currentGifUrl = gifTierUrls[currentTierIndex];
-      const currentAudioFile = audioTierFiles[currentTierIndex];
+      let currentAudioFile = null;
+      if (activeAudioPresetFiles) {
+        const tierKey = `tier${currentTierIndex + 1}`; // e.g., 'tier1', 'tier2', 'tier3'
+        currentAudioFile = activeAudioPresetFiles[tierKey];
+      }
 
       // 1. Cancel any ongoing/pending flash operations
       if (activeRafId) {
@@ -303,10 +323,21 @@
       flashOverlay.style.transform = 'scale(0.8)'; // Force to initial scale
       flashOverlay.innerHTML = ''; // Clear any previous content immediately
 
-      // Create a new audio element for *this* flash instance.
-      const newAudioForThisFlash = new Audio(currentAudioFile); // Use tier-specific audio
-      newAudioForThisFlash.preload = 'auto';
-      activeAudioElement = newAudioForThisFlash; // This is now the globally "active" audio
+      // Create a new audio element for *this* flash instance, only if currentAudioFile is set.
+      let newAudioForThisFlash = null;
+      if (currentAudioFile) {
+        newAudioForThisFlash = new Audio(currentAudioFile);
+        newAudioForThisFlash.preload = 'auto';
+        activeAudioElement = newAudioForThisFlash; // This is now the globally "active" audio
+      } else {
+        // If there was a previously active audio, ensure it's stopped and cleared
+        if (activeAudioElement) {
+          activeAudioElement.pause();
+          activeAudioElement.currentTime = 0;
+          activeAudioElement = null;
+          console.log('Previous sound stopped (no new audio for this flash).');
+        }
+      }
 
       // Capture current global values for this specific flash instance
       const currentEffectiveDefaultGifDuration = defaultGifDuration; // Use the global default
@@ -369,8 +400,8 @@
         flashOverlay.style.transform = ''; // Remove inline style, let CSS class 'flash-visible' control transform
         flashOverlay.classList.add('flash-visible');
 
-        // Start playing sound, only if this audio is still the active one
-        if (activeAudioElement === newAudioForThisFlash) {
+        // Start playing sound, only if this audio is for this flash and an audio element was created
+        if (newAudioForThisFlash && activeAudioElement === newAudioForThisFlash) {
           try {
             await newAudioForThisFlash.play();
             console.log('Sound started playing for current flash.');
@@ -393,6 +424,7 @@
 
           // Stop sound if it's for this flash and still playing
           if (
+            newAudioForThisFlash && // Check if audio was even initialized for this flash
             activeAudioElement === newAudioForThisFlash &&
             !newAudioForThisFlash.paused &&
             !newAudioForThisFlash.ended
@@ -469,17 +501,15 @@
       if (gifTier3Query) gifTierUrls[2] = gifTier3Query;
       console.log(`GIF URLs set to: T1: ${gifTierUrls[0]}, T2: ${gifTierUrls[1]}, T3: ${gifTierUrls[2]}`);
 
-      // Parse Tiered Audio
-      const audioTier1Query = params.get('audioTier1');
-      if (audioTier1Query)
-        audioTierFiles[0] = audioTier1Query.startsWith('./') ? audioTier1Query : `./${audioTier1Query}`;
-      const audioTier2Query = params.get('audioTier2');
-      if (audioTier2Query)
-        audioTierFiles[1] = audioTier2Query.startsWith('./') ? audioTier2Query : `./${audioTier2Query}`;
-      const audioTier3Query = params.get('audioTier3');
-      if (audioTier3Query)
-        audioTierFiles[2] = audioTier3Query.startsWith('./') ? audioTier3Query : `./${audioTier3Query}`;
-      console.log(`Audio files set to: T1: ${audioTierFiles[0]}, T2: ${audioTierFiles[1]}, T3: ${audioTierFiles[2]}`);
+      // Parse 'audio' preset parameter
+      const audioPresetQuery = params.get('audio');
+      if (audioPresetQuery && audioPresetMapping[audioPresetQuery]) {
+        activeAudioPresetFiles = audioPresetMapping[audioPresetQuery];
+        console.log(`Audio preset activated: ${audioPresetQuery}. Files:`, activeAudioPresetFiles);
+      } else {
+        activeAudioPresetFiles = null; // No audio or 'off'
+        console.log(`Audio preset: Off or not specified (query was: ${audioPresetQuery}).`);
+      }
 
       // Parse Tiered Action Texts
       const textTier1Query = params.get('textTier1');

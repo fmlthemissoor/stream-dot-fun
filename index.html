@@ -121,7 +121,7 @@
             Submit
           </button>
         </div>
-        <p id="accessErrorMessage" class="text-rose-500 mt-3 text-sm h-5 text-left ml-2"></p>
+        <p id="accessErrorMessage" class="text-rose-500 mt-3 text-base h-5 text-left ml-2"></p>
       </div>
     </div>
   </div>
@@ -197,12 +197,6 @@
             <!-- Audio player will be dynamically inserted here -->
           </div>
         </div>
-
-        <!-- Hidden original fields -->
-        <div class="hidden">
-          <input type="url" id="gifUrl" />
-          <input type="number" id="gifDuration" />
-        </div>
       </div>
 
       <!-- Preview and URL Wrapper -->
@@ -215,7 +209,7 @@
           <div class="flex flex-col">
             <div id="previewTabsContainer" class="flex flex-row gap-2 mb-2"></div>
             <div
-              class="preview-box w-full h-60 md:h-72 rounded-lg border-2 border-custom-pink flex flex-col items-center justify-center text-config-placeholder-text text-sm p-4">
+              class="preview-box w-full rounded-lg border-2 border-custom-pink flex flex-col items-center justify-center text-config-placeholder-text text-sm p-4 aspect-square">
               <img id="previewGif" src="https://media.tenor.com/2jyXimGaXXkAAAAj/peepo-hyperyump.gif" alt="Preview GIF"
                 class="max-w-[80%] max-h-[60%] object-contain mb-3" />
               <div class="gif-text-preview text-white font-semibold text-base md:text-lg text-center px-2">
@@ -306,7 +300,7 @@
       valueThresholdInput3;
     let valueThreshold1ErrorLabel, valueThreshold2ErrorLabel, valueThreshold3ErrorLabel;
     let valueThreshold1ErrorText, valueThreshold2ErrorText, valueThreshold3ErrorText;
-    let gifUrlInput, gifDurationInput, audioPlayerContainer, gifTextPreviewDiv, copyBtnElement;
+    let audioPlayerContainer, gifTextPreviewDiv, copyBtnElement;
     const defaultUrlMessage = 'Enter your token address to get a widget link';
 
     function renderPreviewTabs() {
@@ -555,7 +549,6 @@
         !valueThresholdInput2 ||
         !valueThresholdInput3 ||
         !generatedUrlElement ||
-        !gifDurationInput ||
         !copyBtnElement
       )
         return;
@@ -589,7 +582,6 @@
         params.set('textTier1', defaultActionTexts[0]);
         params.set('textTier2', defaultActionTexts[1]);
         params.set('textTier3', defaultActionTexts[2]);
-        params.delete('gif');
         params.delete('gifTier1');
         params.delete('gifTier2');
         params.delete('gifTier3');
@@ -599,20 +591,18 @@
             params.set(`gifTier${index + 1}`, gifOption.url);
           }
         });
-        const gifDuration = gifDurationInput.value.trim();
-        if (gifDuration && !isNaN(parseFloat(gifDuration))) {
-          params.set('duration', parseFloat(gifDuration));
-        }
+
         const currentAudioPreset = audioOptions.find((a) => a.id === selectedAudioId);
-        params.delete('audio');
         params.delete('audioTier1');
         params.delete('audioTier2');
         params.delete('audioTier3');
-        if (currentAudioPreset && currentAudioPreset.files) {
-          params.set('audioTier1', currentAudioPreset.files.tier1);
-          params.set('audioTier2', currentAudioPreset.files.tier2);
-          params.set('audioTier3', currentAudioPreset.files.tier3);
+
+        if (currentAudioPreset && currentAudioPreset.id !== 'audio4') {
+          // 'audio4' is the ID for 'Off'
+          const audioPresetName = currentAudioPreset.name.toLowerCase().replace(/\s+/g, '-');
+          params.set('audio', audioPresetName);
         }
+
         const finalUrl = params.toString() ? `${baseUrl}?${params.toString()}` : baseUrl;
         generatedUrlElement.textContent = finalUrl;
         copyBtnElement.style.display = '';
@@ -622,11 +612,9 @@
         }
       } else {
         params.delete('token');
-        params.delete('gif');
         params.delete('gifTier1');
         params.delete('gifTier2');
         params.delete('gifTier3');
-        params.delete('audio');
         params.delete('audioTier1');
         params.delete('audioTier2');
         params.delete('audioTier3');
@@ -759,8 +747,6 @@
         valueThreshold1ErrorText = document.getElementById('valueThreshold1ErrorText');
         valueThreshold2ErrorText = document.getElementById('valueThreshold2ErrorText');
         valueThreshold3ErrorText = document.getElementById('valueThreshold3ErrorText');
-        gifUrlInput = document.getElementById('gifUrl');
-        gifDurationInput = document.getElementById('gifDuration');
         audioPlayerContainer = document.getElementById('audioPlayerContainer');
         gifTextPreviewDiv = document.querySelector('#configurationSection .gif-text-preview div:last-child');
         copyBtnElement = document.getElementById('copyBtn'); // Assign here
