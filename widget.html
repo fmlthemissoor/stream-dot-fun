@@ -8,17 +8,17 @@
     body {
       margin: 0;
       overflow: hidden;
-      /* background: lightgrey; */
-      width: 600px;
-      height: 600px;
+      background: lightgrey;
+      width: 400px;
+      height: 400px;
     }
 
     #flash-overlay {
       position: absolute;
       top: 0;
       left: 0;
-      width: 600px;
-      height: 600px;
+      width: 400px;
+      height: 400px;
       z-index: 10;
       opacity: 0;
       transform: scale(0.8);
@@ -77,10 +77,12 @@
     // Tiered configuration
     let valueTierThresholds = [500, 1000, 2000]; // Default USD thresholds for Tier 1, Tier 2, Tier 3
     let gifTierUrls = [
-      './pepe-pepesalute.gif', // Default Tier 1 GIF
-      './pepe-pepesalute.gif', // Default Tier 2 GIF
-      './pepe-pepesalute.gif', // Default Tier 3 GIF
+      'https://media.tenor.com/2jyXimGaXXkAAAAj/peepo-hyperyump.gif', // Default Tier 1 GIF
+      'https://media.tenor.com/2jyXimGaXXkAAAAj/peepo-hyperyump.gif', // Default Tier 2 GIF
+      'https://media.tenor.com/2jyXimGaXXkAAAAj/peepo-hyperyump.gif', // Default Tier 3 GIF
     ];
+    let tierActionTexts = ['bought', 'aped', 'blasted'];
+    const defaultGifDuration = 2; // Default GIF duration in seconds
 
     // NEW: Audio Preset Mapping
     const audioPresetMapping = {

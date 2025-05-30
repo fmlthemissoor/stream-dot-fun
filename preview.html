@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html data-theme="dark">
+
+<head>
+  <meta charset="utf-8" />
+  <title>streamdotfun - Preview</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@latest/dist/full.css" rel="stylesheet" type="text/css" />
+  <style>
+    html,
+    body {
+      margin: 0;
+      overflow: hidden;
+      background-color: black;
+      width: 100vw;
+      /* Use viewport units for full screen */
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #flash-overlay {
+      position: relative;
+      /* Changed from absolute to relative for centering within body */
+      width: 400px;
+      /* Fixed width for the flash content area */
+      height: 400px;
+      /* Fixed height for the flash content area */
+      z-index: 10;
+      opacity: 0;
+      transform: scale(0.8);
+      pointer-events: none;
+      transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+      display: flex;
+      /* Added for centering content */
+      flex-direction: column;
+      /* Added for centering content */
+      justify-content: center;
+      /* Added for centering content */
+      align-items: center;
+      /* Added for centering content */
+      border: 1px solid #af1f5a;
+      background-color: transparent;
+      border-radius: 16px;
+    }
+
+    #flash-overlay.flash-visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    #flash-overlay.gif-flash {
+      /* This class might not be strictly needed if flash-overlay handles all styling */
+      opacity: 1;
+      /* Ensure visible when gif-flash is active */
+    }
+
+    #flash-overlay img {
+      max-width: 80%;
+      max-height: 60%;
+      object-fit: contain;
+      margin-bottom: 20px;
+    }
+
+    #flash-overlay .gif-text {
+      color: #fff;
+      font: bold 24px/1.4 sans-serif;
+      text-align: center;
+      padding: 0 20px;
+    }
+
+    #flash-overlay .gif-text div {
+      margin-bottom: 0.5em;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="flash-overlay"></div>
+
+  <script>
+    const flashOverlay = document.getElementById('flash-overlay');
+
+    let activeFlashTimeoutId = null;
+    let activeCleanupTimeoutId = null;
+    let activeAudioElement = null;
+    let currentPreviewTierIndex = 0;
+    const PREVIEW_SOL_AMOUNTS = [1, 5, 10]; // SOL amounts for Tier 1, 2, 3
+    const PREVIEW_USD_AMOUNTS = [170, 850, 1700]; // Corresponding USD, assuming $170/SOL for preview
+    const PAUSE_BETWEEN_FLASHES_MS = 1000;
+    const DEFAULT_GIF_DURATION_SECONDS = 3; // Default duration if GIF parsing fails or is very short
+
+    // Tiered configuration (will be populated from URL params)
+    let gifTierUrls = [
+      'https://media.tenor.com/2jyXimGaXXkAAAAj/peepo-hyperyump.gif', // Default Tier 1
+      'https://media.tenor.com/6IMNnDDZ_owAAAAi/peepodj.gif', // Default Tier 2
+      'https://media.tenor.com/WdQclWElveUAAAAi/peeposhake.gif', // Default Tier 3
+    ];
+    let tierActionTexts = ['bought', 'aped', 'blasted']; // Default action texts
+
+    const audioPresetMapping = {
+      clean: {
+        tier1: './public/sounds/sound-1.mp3',
+        tier2: './public/sounds/sound-1.mp3',
+        tier3: './public/sounds/sound-1.mp3',
+      },
+      brainrot: {
+        tier1: './public/sounds/sound-1.mp3', // Placeholder
+        tier2: './public/sounds/sound-1.mp3', // Placeholder
+        tier3: './public/sounds/sound-1.mp3', // Placeholder
+      },
+      'anime-girl': {
+        tier1: './public/sounds/sound-1.mp3', // Placeholder
+        tier2: './public/sounds/sound-1.mp3', // Placeholder
+        tier3: './public/sounds/sound-1.mp3', // Placeholder
+      },
+    };
+    let activeAudioPresetFiles = null;
+
+    // Simplified GIF duration cache for preview page
+    const gifDurationCache = {}; // Store by URL
+
+    async function parseGifDuration(url) {
+      // Using a simplified check or assuming a fixed duration for preview if parsing is complex/error-prone
+      // For a robust solution, the full parsing logic from widget.html can be used.
+      // Here, we'll use a default and try a very basic fetch to see if it's an image.
+      if (gifDurationCache[url]) return gifDurationCache[url];
+
+      try {
+        const response = await fetch(url, { method: 'HEAD' }); // HEAD request to check content type
+        if (response.ok && response.headers.get('Content-Type')?.startsWith('image/gif')) {
+          // Actual duration parsing is complex. For preview, we might rely on a default
+          // or a manually set duration if full parsing is too heavy.
+          // Let's assume a default of 3 seconds if we can't parse.
+          // The full parser from widget.html can be integrated here if precise durations are critical.
+          // Fallback to full parsing if available, else default.
+          const fullParseFn = window.parseGifDurationFromWidget; // Check if full parser was loaded
+          if (typeof fullParseFn === 'function') {
+            const duration = await fullParseFn(url);
+            if (duration) {
+              gifDurationCache[url] = Math.max(duration, 0.5); // Ensure at least 0.5s
+              return gifDurationCache[url];
+            }
+          }
+        }
+      } catch (error) {
+        console.warn('Could not fetch/parse GIF for duration, using default:', url, error);
+      }
+      gifDurationCache[url] = DEFAULT_GIF_DURATION_SECONDS;
+      return DEFAULT_GIF_DURATION_SECONDS;
+    }
+
+    const triggerFlashPreview = async () => {
+      // Clear any existing timeouts and audio
+      if (activeFlashTimeoutId) clearTimeout(activeFlashTimeoutId);
+      if (activeCleanupTimeoutId) clearTimeout(activeCleanupTimeoutId);
+      if (activeAudioElement) {
+        activeAudioElement.pause();
+        activeAudioElement.currentTime = 0;
+        activeAudioElement = null;
+      }
+
+      flashOverlay.classList.remove('gif-flash', 'flash-visible');
+      flashOverlay.style.opacity = '0';
+      flashOverlay.style.transform = 'scale(0.8)';
+      flashOverlay.innerHTML = '';
+
+      const solAmount = PREVIEW_SOL_AMOUNTS[currentPreviewTierIndex];
+      const usdValue = PREVIEW_USD_AMOUNTS[currentPreviewTierIndex]; // Using pre-calculated USD for simplicity
+      const currentGifUrl = gifTierUrls[currentPreviewTierIndex];
+      const actionText = tierActionTexts[currentPreviewTierIndex];
+
+      let currentAudioFile = null;
+      if (activeAudioPresetFiles) {
+        const tierKey = `tier${currentPreviewTierIndex + 1}`;
+        currentAudioFile = activeAudioPresetFiles[tierKey];
+      }
+
+      if (currentAudioFile) {
+        activeAudioElement = new Audio(currentAudioFile);
+        activeAudioElement.preload = 'auto';
+      }
+
+      // Use rAF for smoother visual updates
+      requestAnimationFrame(async () => {
+        flashOverlay.innerHTML = ''; // Clear again before adding
+        flashOverlay.classList.add('gif-flash');
+
+        const img = document.createElement('img');
+        img.src = currentGifUrl;
+        img.alt = `Tier ${currentPreviewTierIndex + 1} Preview`;
+        img.onerror = () => {
+          console.error('Failed to load GIF for preview:', currentGifUrl);
+          img.src =
+            'https://i.giphy.com/media/v1.Y2lkPTc5MGI3NjExbHNqZm1yaWhovemQ1N3ZlMHB0NnNnaGdtZGI3dXQ5dGZzNW51ZHBmcyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/3o6ZtpxSZbQRR7d0gU/giphy.gif'; // Fallback
+        };
+        flashOverlay.appendChild(img);
+
+        const textContainer = document.createElement('div');
+        textContainer.className = 'gif-text';
+        const traderNameDiv = document.createElement('div');
+        traderNameDiv.textContent = 'StreamDotFun'; // Example trader name
+        traderNameDiv.style.color = '#CBF8D8';
+        const tradeActionDiv = document.createElement('div');
+        const solAmountFormatted = solAmount < 10 ? solAmount.toFixed(2) : solAmount.toFixed(1);
+        tradeActionDiv.innerHTML = `<span style="color: white;">${actionText}</span> <span style="color: #E7FFB4;">${solAmountFormatted} SOL ($${usdValue})</span>`;
+        textContainer.appendChild(traderNameDiv);
+        textContainer.appendChild(tradeActionDiv);
+        flashOverlay.appendChild(textContainer);
+
+        let gifDurationSeconds = await parseGifDuration(currentGifUrl);
+        const displayDurationMs = Math.max(gifDurationSeconds, DEFAULT_GIF_DURATION_SECONDS) * 1000;
+
+        flashOverlay.style.opacity = '';
+        flashOverlay.style.transform = '';
+        flashOverlay.classList.add('flash-visible');
+
+        if (activeAudioElement) {
+          try {
+            await activeAudioElement.play();
+          } catch (error) {
+            console.warn('Audio play interrupted or failed:', error);
+          }
+        }
+
+        activeFlashTimeoutId = setTimeout(() => {
+          flashOverlay.classList.remove('flash-visible'); // Start fade out
+
+          if (activeAudioElement && !activeAudioElement.paused) {
+            activeAudioElement.pause();
+            activeAudioElement.currentTime = 0;
+          }
+          activeCleanupTimeoutId = setTimeout(() => {
+            flashOverlay.style.opacity = '0';
+            flashOverlay.style.transform = 'scale(0.8)';
+            flashOverlay.innerHTML = '';
+            flashOverlay.classList.remove('gif-flash');
+
+            // Move to next tier and schedule next flash
+            currentPreviewTierIndex = (currentPreviewTierIndex + 1) % 3;
+            setTimeout(triggerFlashPreview, PAUSE_BETWEEN_FLASHES_MS);
+          }, 200); // Matches CSS transition
+        }, displayDurationMs);
+      });
+    };
+
+    function parseUrlParameters() {
+      const params = new URLSearchParams(window.location.search);
+
+      // Tiered GIFs
+      const gifTier1Query = params.get('gifTier1');
+      if (gifTier1Query) gifTierUrls[0] = gifTier1Query;
+      const gifTier2Query = params.get('gifTier2');
+      if (gifTier2Query) gifTierUrls[1] = gifTier2Query;
+      const gifTier3Query = params.get('gifTier3');
+      if (gifTier3Query) gifTierUrls[2] = gifTier3Query;
+      console.log(`Preview GIF URLs: T1: ${gifTierUrls[0]}, T2: ${gifTierUrls[1]}, T3: ${gifTierUrls[2]}`);
+
+      // Audio preset
+      const audioPresetQuery = params.get('audio');
+      if (audioPresetQuery && audioPresetMapping[audioPresetQuery]) {
+        activeAudioPresetFiles = audioPresetMapping[audioPresetQuery];
+        console.log(`Preview audio preset: ${audioPresetQuery}`);
+      } else {
+        activeAudioPresetFiles = null;
+        console.log(`Preview audio: Off or not specified (query: ${audioPresetQuery})`);
+      }
+
+      // Tiered Action Texts
+      const textTier1Query = params.get('textTier1');
+      if (textTier1Query) tierActionTexts[0] = textTier1Query;
+      const textTier2Query = params.get('textTier2');
+      if (textTier2Query) tierActionTexts[1] = textTier2Query;
+      const textTier3Query = params.get('textTier3');
+      if (textTier3Query) tierActionTexts[2] = textTier3Query;
+      console.log(
+        `Preview action texts: T1: "${tierActionTexts[0]}", T2: "${tierActionTexts[1]}", T3: "${tierActionTexts[2]}"`,
+      );
+    }
+
+    // Attempt to copy the full GIF parser from widget.html if it's somehow loaded or provide a stub
+    // This is a simplified approach; a better way would be to share the function via a module.
+    if (typeof window.parseGifDurationFromWidget !== 'function') {
+      window.parseGifDurationFromWidget = async function (url) {
+        // This is a fallback/stub. Ideally, the actual parser from widget.html should be used.
+        // For preview, if the full parser isn't available, we rely on the simplified one above.
+        console.warn('Full GIF parser from widget.html not available. Using simplified duration logic for preview.');
+        return null; // Indicates that the simplified parser in this file should take over
+      };
+    }
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', () => {
+      parseUrlParameters();
+      triggerFlashPreview(); // Start the loop
+    });
+  </script>
+</body>
+
+</html>

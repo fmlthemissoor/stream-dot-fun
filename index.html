@@ -99,6 +99,16 @@
       /* Ensure z-index applies correctly for content above spheres */
       z-index: 10;
     }
+
+    /* Style for the custom pink checkmark */
+    .checkbox-custom-pink:checked {
+      /* Sets the checkbox background to custom pink */
+      --chkbg: #af1f5a;
+      /* Sets the checkmark color to white */
+      --chkfg: #ffffff;
+      /* Ensures border matches the pink background */
+      border-color: #af1f5a;
+    }
   </style>
 </head>
 
@@ -224,9 +234,19 @@
         <div class="url-section bg-config-url-section-bg rounded-lg p-4 border border-config-form-border md:col-span-1">
           <h2 class="text-lg font-semibold mb-2 text-white">Widget URL</h2>
           <div
-            class="url-display bg-config-form-bg border border-config-input-border rounded-md p-3 font-mono text-xs break-all mb-3 text-white"
+            class="url-display bg-config-form-bg border border-config-input-border rounded-md p-3 font-mono text-xs break-all mb-4 text-white"
             id="generatedUrl">
             Enter your token address to get a widget link
+          </div>
+          <div class="mb-3 ml-1 space-y-3">
+            <label class="flex items-center space-x-2 cursor-pointer">
+              <input type="checkbox" id="generatePreviewLinkCheckbox"
+                class="checkbox checkbox-sm checkbox-custom-pink" />
+              <span class="text-sm text-white">Generate temporary preview link</span>
+            </label>
+            <p class="text-xs text-config-help-text mt-1 ml-1">
+              The preview link will cycle through all tiers indefinitely instead of reacting to live trades.
+            </p>
           </div>
           <button
             class="btn border-none text-white w-full copy-btn bg-custom-pink bg-opacity-75 hover:bg-custom-pink/50 transition-colors"
@@ -301,6 +321,7 @@
     let valueThreshold1ErrorLabel, valueThreshold2ErrorLabel, valueThreshold3ErrorLabel;
     let valueThreshold1ErrorText, valueThreshold2ErrorText, valueThreshold3ErrorText;
     let audioPlayerContainer, gifTextPreviewDiv, copyBtnElement;
+    let generatePreviewLinkCheckbox;
     const defaultUrlMessage = 'Enter your token address to get a widget link';
 
     function renderPreviewTabs() {
@@ -549,11 +570,13 @@
         !valueThresholdInput2 ||
         !valueThresholdInput3 ||
         !generatedUrlElement ||
-        !copyBtnElement
+        !copyBtnElement ||
+        !generatePreviewLinkCheckbox
       )
         return;
 
-      const baseUrl = 'https://streamdotfun.com/widget';
+      const shouldUsePreviewLink = generatePreviewLinkCheckbox.checked;
+      const baseUrl = 'https://streamdotfun.com' + (shouldUsePreviewLink ? '/preview' : '/widget');
       const params = new URLSearchParams();
       const tokenAddress = tokenAddressInput.value.trim();
       const allTiersAreValid = validateTierValues();
@@ -749,7 +772,8 @@
         valueThreshold3ErrorText = document.getElementById('valueThreshold3ErrorText');
         audioPlayerContainer = document.getElementById('audioPlayerContainer');
         gifTextPreviewDiv = document.querySelector('#configurationSection .gif-text-preview div:last-child');
-        copyBtnElement = document.getElementById('copyBtn'); // Assign here
+        copyBtnElement = document.getElementById('copyBtn');
+        generatePreviewLinkCheckbox = document.getElementById('generatePreviewLinkCheckbox');
       }
 
       function initializeConfigurationPageOnce() {
@@ -763,7 +787,8 @@
           !generatedUrlElement ||
           !tokenAddressInput ||
           !valueThresholdInput1 ||
-          !copyBtnElement
+          !copyBtnElement ||
+          !generatePreviewLinkCheckbox
         ) {
           console.error('Core configuration page elements not found. Cannot initialize.');
           showAccessSection(true);
@@ -805,7 +830,8 @@
             validateTierValues();
             generateUrl();
           });
-        if (copyBtnElement) copyBtnElement.addEventListener('click', copyToClipboard); // Attach event listener for copy button
+        if (copyBtnElement) copyBtnElement.addEventListener('click', copyToClipboard);
+        if (generatePreviewLinkCheckbox) generatePreviewLinkCheckbox.addEventListener('change', generateUrl);
 
         validateTierValues(); // Initial validation
         configInitialized = true;
