@@ -20,12 +20,6 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 15px;
-      box-sizing: border-box;
-    }
-
-    html {
-      background: white;
     }
 
     /* DaisyUI Progress Bar Customization - THESE MUST REMAIN */
@@ -127,13 +121,15 @@
     function updateDisplay() {
       let formattedMarketCap;
       if (currentMarketCap > 0) {
-        if (currentMarketCap < 10000) {
+        if (currentMarketCap >= 1000000) {
+          formattedMarketCap = `${(currentMarketCap / 1000000).toFixed(2)}m`;
+        } else if (currentMarketCap >= 10000) {
+          formattedMarketCap = `${(currentMarketCap / 1000).toFixed(0)}k`;
+        } else {
           formattedMarketCap = currentMarketCap.toLocaleString(undefined, {
             minimumFractionDigits: 0,
             maximumFractionDigits: 0,
           });
-        } else {
-          formattedMarketCap = `${(currentMarketCap / 1000).toFixed(0)}k`;
         }
         marketCapDisplay.textContent = `Market Cap: $${formattedMarketCap}`;
 
