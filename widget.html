@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8" />
+  <style>
+    html,
+    body {
+      margin: 0;
+      overflow: hidden;
+      /* background: lightgrey; */
+      width: 600px;
+      height: 600px;
+    }
+
+    #flash-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 600px;
+      height: 600px;
+      z-index: 10;
+      opacity: 0;
+      transform: scale(0.8);
+      /* Initial: slightly scaled down */
+      pointer-events: none;
+      /* Animate both opacity and transform */
+      transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+    }
+
+    #flash-overlay.flash-visible {
+      opacity: 1;
+      transform: scale(1);
+      /* Visible: normal size */
+    }
+
+    #flash-overlay.gif-flash {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      opacity: 1;
+    }
+
+    #flash-overlay img {
+      max-width: 80%;
+      max-height: 60%;
+      object-fit: contain;
+      margin-bottom: 20px;
+    }
+
+    #flash-overlay .gif-text {
+      color: #fff;
+      font: bold 24px/1.4 sans-serif;
+      text-align: center;
+      padding: 0 20px;
+    }
+
+    #flash-overlay .gif-text div {
+      margin-bottom: 0.5em;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="flash-overlay"></div>
+
+  <script>
+    const flashOverlay = document.getElementById('flash-overlay');
+
+    // Renamed and added global state variables for managing the active flash
+    let activeFlashMainDurationTimeoutId = null;
+    let activeFlashFinalCleanupTimeoutId = null;
+    let activeAudioElement = null;
+    let activeRafId = null;
+
+    // Tiered configuration
+    let valueTierThresholds = [500, 1000, 2000]; // Default USD thresholds for Tier 1, Tier 2, Tier 3
+    let gifTierUrls = [
+      './pepe-pepesalute.gif', // Default Tier 1 GIF
+      './pepe-pepesalute.gif', // Default Tier 2 GIF
+      './pepe-pepesalute.gif', // Default Tier 3 GIF
+    ];
+    let audioTierFiles = [
+      './public/sounds/sound-1.mp3', // Default Tier 1 Audio
+      './public/sounds/sound-1.mp3', // Default Tier 2 Audio
+      './public/sounds/sound-1.mp3', // Default Tier 3 Audio
+    ];
+    let defaultGifDuration = 3; // Default gif duration in seconds if specific GIF parsing fails or not configured
+    let tierActionTexts = ['bought', 'aped', 'blasted']; // Default action texts
+
+    let solPriceCache = { price: null, timestamp: 0, isFetching: false };
+    const SOL_PRICE_CACHE_DURATION = 60 * 1000; // Cache SOL price for 1 minute
+    let gifDurationCache = { url: null, duration: null, timestamp: 0 }; // Cache for current GIF only
+    const GIF_DURATION_CACHE_DURATION = 60 * 60 * 1000; // Cache GIF duration for 60 minutes
+
+    // Function to get GIF duration by parsing the GIF file
+    async function parseGifDuration(url) {
+      try {
+        const response = await fetch(url);
+        const arrayBuffer = await response.arrayBuffer();
+        const bytes = new Uint8Array(arrayBuffer);
+
+        // Check if it's a valid GIF
+        if (bytes[0] !== 0x47 || bytes[1] !== 0x49 || bytes[2] !== 0x46) {
+          throw new Error('Not a valid GIF file');
+        }
+
+        // bytes[10] is the Packed Fields byte from the Logical Screen Descriptor
+        const packedFields = bytes[10];
+        const hasGlobalColorTable = (packedFields & 0x80) !== 0; // Check MSB (Global Color Table Flag)
+
+        let index = 13; // Start index after GIF Header (6 bytes) and Logical Screen Descriptor (7 bytes)
+
+        if (hasGlobalColorTable) {
+          // Bits 0-2 of Packed Fields determine GCT size
+          const gctSizeExponent = (packedFields & 0x07) + 1;
+          const gctEntryCount = 1 << gctSizeExponent; // 2^(value + 1)
+          const gctSizeBytes = gctEntryCount * 3; // Each entry is 3 bytes (R,G,B)
+          index += gctSizeBytes; // Advance index past the Global Color Table
+          // console.log(`Skipped Global Color Table: ${gctSizeBytes} bytes at index ${13}`);
+        }
+
+        let totalDuration = 0;
+        let frameCount = 0;
+
+        // Parse through the GIF data blocks
+        while (index < bytes.length) {
+          const blockType = bytes[index];
+
+          if (blockType === 0x21) {
+            // Extension introducer
+            const label = bytes[index + 1];
+
+            if (label === 0xf9) {
+              const delayTime = bytes[index + 4] | (bytes[index + 5] << 8);
+              totalDuration += delayTime * 10;
+              frameCount++;
+              // GCE structure: 21 F9 04(size) PP DL DM 00 (terminator) -> 7 bytes total
+              index += 7; // Correctly skip the 7-byte GCE block
+            } else {
+              // Skip other extensions (e.g., Comment, Application)
+              index += 2;
+              let subBlockSize = bytes[index];
+              while (subBlockSize > 0) {
+                index += subBlockSize + 1; // Skip data sub-block + its size byte
+                subBlockSize = bytes[index];
+              }
+              index++; // Skip the zero-length sub-block (block terminator for the extension)
+            }
+          } else if (blockType === 0x2c) {
+            // Image descriptor
+            index += 10; // Skip image descriptor (10 bytes)
+
+            // Check for Local Color Table and skip if present
+            const imagePackedFields = bytes[index - 1]; // Last byte of image descriptor
+            if (imagePackedFields & 0x80) {
+              // LCT Flag (MSB)
+              const lctSizeExponent = (imagePackedFields & 0x07) + 1;
+              const lctEntryCount = 1 << lctSizeExponent;
+              index += lctEntryCount * 3; // Skip LCT
+            }
+
+            index++; // Skip LZW minimum code size
+
+            // Skip image data sub-blocks
+            let subBlockSize = bytes[index];
+            while (subBlockSize > 0) {
+              index += subBlockSize + 1;
+              subBlockSize = bytes[index];
+            }
+            index++; // Skip the zero-length sub-block
+          } else if (blockType === 0x3b) {
+            // Trailer
+            break; // End of GIF
+          } else {
+            index++;
+          }
+        }
+
+        const durationInSeconds = totalDuration / 1000;
+        console.log(`GIF analysis: ${frameCount} frames, ${durationInSeconds.toFixed(2)} seconds duration`);
+        return durationInSeconds;
+      } catch (error) {
+        console.error('Error parsing GIF duration:', error);
+        return null;
+      }
+    }
+
+    // Cached version of GIF duration getter
+    async function getGifDuration(url) {
+      // Check cache first
+      const now = Date.now();
+
+      if (
+        gifDurationCache.url === url &&
+        gifDurationCache.duration !== null &&
+        now - gifDurationCache.timestamp < GIF_DURATION_CACHE_DURATION
+      ) {
+        console.log('Using cached GIF duration:', gifDurationCache.duration);
+        return gifDurationCache.duration;
+      }
+
+      // Parse GIF duration and cache the result
+      console.log('Fetching GIF duration for:', url);
+      const duration = await parseGifDuration(url);
+      if (duration !== null) {
+        gifDurationCache.url = url;
+        gifDurationCache.duration = duration;
+        gifDurationCache.timestamp = now;
+        console.log('Cached GIF duration:', duration);
+      }
+
+      return duration;
+    }
+
+    async function fetchAndCacheSolPriceUSD() {
+      if (solPriceCache.isFetching) {
+        // Another fetch is already in progress, wait for it by checking cache periodically
+        // This is a simple way to handle it; a more robust solution might use a promise queue
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        return solPriceCache.price; // Return potentially updated price
+      }
+
+      solPriceCache.isFetching = true;
+      try {
+        const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd');
+        if (!response.ok) {
+          throw new Error(`CoinGecko API request failed: ${response.statusText}`);
+        }
+
+        const data = await response.json();
+        if (data && data.solana && data.solana.usd) {
+          solPriceCache.price = data.solana.usd;
+          solPriceCache.timestamp = Date.now();
+
+          return solPriceCache.price;
+        } else {
+          throw new Error('Invalid data format from CoinGecko API');
+        }
+      } catch (error) {
+        console.error('Error fetching SOL price:', error);
+        return solPriceCache.price;
+      } finally {
+        solPriceCache.isFetching = false;
+      }
+    }
+
+    async function getSolPriceUSD() {
+      if (solPriceCache.price !== null && Date.now() - solPriceCache.timestamp < SOL_PRICE_CACHE_DURATION) {
+        return solPriceCache.price;
+      }
+
+      return await fetchAndCacheSolPriceUSD();
+    }
+
+    const triggerFlash = async (usdAmount, tradeLines) => {
+      // Determine which tier this trade falls into
+      let currentTierIndex = -1; // -1 means no tier met
+      for (let i = valueTierThresholds.length - 1; i >= 0; i--) {
+        if (usdAmount > valueTierThresholds[i]) {
+          currentTierIndex = i;
+          break;
+        }
+      }
+
+      // If no tier threshold is met, do nothing
+      if (currentTierIndex === -1) {
+        console.log(`Trade USD amount $${usdAmount.toFixed(2)} did not meet any tier threshold.`);
+        return;
+      }
+
+      console.log(`Trade USD amount $${usdAmount.toFixed(2)} hit Tier ${currentTierIndex + 1}`);
+
+      // Get the GIF and Audio for the current tier
+      const currentGifUrl = gifTierUrls[currentTierIndex];
+      const currentAudioFile = audioTierFiles[currentTierIndex];
+
+      // 1. Cancel any ongoing/pending flash operations
+      if (activeRafId) {
+        cancelAnimationFrame(activeRafId);
+        activeRafId = null;
+      }
+      if (activeFlashMainDurationTimeoutId) {
+        clearTimeout(activeFlashMainDurationTimeoutId);
+        activeFlashMainDurationTimeoutId = null;
+      }
+      if (activeFlashFinalCleanupTimeoutId) {
+        clearTimeout(activeFlashFinalCleanupTimeoutId);
+        activeFlashFinalCleanupTimeoutId = null;
+      }
+
+      if (activeAudioElement) {
+        activeAudioElement.pause();
+        activeAudioElement.currentTime = 0;
+        activeAudioElement = null; // Important to nullify
+        console.log('Previous sound stopped and audio element discarded.');
+      }
+
+      // Immediately reset and hide the overlay, and clear content
+      flashOverlay.classList.remove('gif-flash', 'flash-visible');
+      flashOverlay.style.opacity = '0'; // Force to transparent to stop/reset transitions
+      flashOverlay.style.transform = 'scale(0.8)'; // Force to initial scale
+      flashOverlay.innerHTML = ''; // Clear any previous content immediately
+
+      // Create a new audio element for *this* flash instance.
+      const newAudioForThisFlash = new Audio(currentAudioFile); // Use tier-specific audio
+      newAudioForThisFlash.preload = 'auto';
+      activeAudioElement = newAudioForThisFlash; // This is now the globally "active" audio
+
+      // Capture current global values for this specific flash instance
+      const currentEffectiveDefaultGifDuration = defaultGifDuration; // Use the global default
+
+      activeRafId = requestAnimationFrame(async () => {
+        // Ensure overlay is clean again right before adding new content inside rAF
+        flashOverlay.innerHTML = '';
+        // flashOverlay.style.opacity = '0'; // Already done, but ensures it starts hidden
+
+        flashOverlay.classList.add('gif-flash'); // Base styling for GIF flash
+
+        // Create and configure img element
+        const img = document.createElement('img');
+        img.src = currentGifUrl;
+        img.alt = 'Trade celebration GIF';
+        img.onerror = () => {
+          console.error('Failed to load GIF:', currentGifUrl);
+          flashOverlay.classList.remove('flash-visible', 'gif-flash');
+          flashOverlay.style.opacity = '0';
+          flashOverlay.style.transform = 'scale(0.8)';
+          flashOverlay.innerHTML = '';
+          // If this flash's audio is active, stop it
+          if (activeAudioElement === newAudioForThisFlash && !newAudioForThisFlash.paused) {
+            newAudioForThisFlash.pause();
+            newAudioForThisFlash.currentTime = 0;
+          }
+          if (activeAudioElement === newAudioForThisFlash) {
+            activeAudioElement = null;
+          }
+        };
+        flashOverlay.appendChild(img);
+
+        // Add text below the gif
+        const textContainer = document.createElement('div');
+        textContainer.className = 'gif-text';
+        tradeLines.forEach((line, index) => {
+          const div = document.createElement('div');
+          if (index === 0) {
+            // Trader ID line
+            div.textContent = line;
+            div.style.color = '#CBF8D8';
+          } else {
+            // The action text + amount line
+            div.innerHTML = line; // Use innerHTML to render the styled HTML string
+          }
+          textContainer.appendChild(div);
+        });
+        flashOverlay.appendChild(textContainer);
+
+        // Try to get actual GIF duration, fallback to manual/default
+        let actualGifDurationSeconds = await getGifDuration(currentGifUrl);
+        if (actualGifDurationSeconds === null) {
+          actualGifDurationSeconds = currentEffectiveDefaultGifDuration;
+        }
+
+        const displayDurationMs = Math.max(actualGifDurationSeconds, currentEffectiveDefaultGifDuration) * 1000;
+
+        // Make the overlay visible (starts CSS transition for opacity and transform)
+        flashOverlay.style.opacity = ''; // Remove inline style, let CSS class 'flash-visible' control opacity
+        flashOverlay.style.transform = ''; // Remove inline style, let CSS class 'flash-visible' control transform
+        flashOverlay.classList.add('flash-visible');
+
+        // Start playing sound, only if this audio is still the active one
+        if (activeAudioElement === newAudioForThisFlash) {
+          try {
+            await newAudioForThisFlash.play();
+            console.log('Sound started playing for current flash.');
+          } catch (error) {
+            if (activeAudioElement !== newAudioForThisFlash) {
+              console.warn('Sound play for this flash was interrupted by a newer flash, as expected:', error.message);
+            } else {
+              console.error('Failed to play sound:', error);
+            }
+          }
+        } else {
+          console.log('Sound play skipped; this flash instance was superseded by a newer one.');
+        }
+
+        activeRafId = null; // This rAF has now executed
+
+        // Set timeout to hide flash and stop sound after duration
+        activeFlashMainDurationTimeoutId = setTimeout(() => {
+          flashOverlay.classList.remove('flash-visible'); // Start fade out via CSS transition
+
+          // Stop sound if it's for this flash and still playing
+          if (
+            activeAudioElement === newAudioForThisFlash &&
+            !newAudioForThisFlash.paused &&
+            !newAudioForThisFlash.ended
+          ) {
+            newAudioForThisFlash.pause();
+            newAudioForThisFlash.currentTime = 0;
+            console.log('Sound stopped (flash duration ended for this flash).');
+          }
+          activeFlashMainDurationTimeoutId = null; // This timeout has run
+
+          // Schedule the final cleanup after the CSS transition (0.2s)
+          activeFlashFinalCleanupTimeoutId = setTimeout(() => {
+            flashOverlay.style.opacity = '0'; // Ensure fully transparent
+            flashOverlay.style.transform = 'scale(0.8)'; // Ensure fully scaled out
+            flashOverlay.innerHTML = ''; // Final clear of content
+            flashOverlay.classList.remove('gif-flash'); // Remove specific flash styling
+            console.log('Flash fully cleaned up.');
+            activeFlashFinalCleanupTimeoutId = null; // This cleanup timeout has run
+          }, 200); // CSS transition is 0.2s (from your #flash-overlay style)
+        }, displayDurationMs);
+      });
+    };
+
+    const ws = new WebSocket('wss://pumpportal.fun/api/data');
+
+    ws.addEventListener('open', () => {
+      console.log('✅ WS open - attempting to subscribe to token events');
+
+      const params = new URLSearchParams(window.location.search);
+      const tokenFromQuery = params.get('token');
+      const defaultToken = 'A3ZCEmG33dR6g29xjPZVvStei1RDNrQ4uDuvdY9pump';
+      const tokenToSubscribe = tokenFromQuery || defaultToken;
+
+      // Parse Tiered Value Thresholds
+      const valueQueryT1 = params.get('value1');
+      const parsedValueT1 = parseFloat(valueQueryT1);
+
+      if (!isNaN(parsedValueT1) && parsedValueT1 > 0) {
+        valueTierThresholds[0] = parsedValueT1;
+
+        const valueQueryT2 = params.get('value2');
+        const parsedValueT2 = parseFloat(valueQueryT2);
+        if (!isNaN(parsedValueT2) && parsedValueT2 > valueTierThresholds[0]) {
+          valueTierThresholds[1] = parsedValueT2;
+        } else {
+          valueTierThresholds[1] = valueTierThresholds[0] * 2; // Derive T2 if value2 is invalid or not provided
+          console.log('Derived Tier 2 threshold');
+        }
+
+        const valueQueryT3 = params.get('value3');
+        const parsedValueT3 = parseFloat(valueQueryT3);
+        if (!isNaN(parsedValueT3) && parsedValueT3 > valueTierThresholds[1]) {
+          valueTierThresholds[2] = parsedValueT3;
+        } else {
+          valueTierThresholds[2] = valueTierThresholds[0] * 4; // Derive T3 if value3 is invalid or not provided (based on T1)
+          console.log('Derived Tier 3 threshold');
+        }
+        console.log(
+          `USD value thresholds set via URL: T1: $${valueTierThresholds[0]}, T2: $${valueTierThresholds[1]}, T3: $${valueTierThresholds[2]}`,
+        );
+      } else {
+        // If valueQueryT1 is not valid, use default thresholds
+        console.log(
+          `Using default USD value thresholds: T1: $${valueTierThresholds[0]}, T2: $${valueTierThresholds[1]}, T3: $${valueTierThresholds[2]}`,
+        );
+      }
+
+      // Parse Tiered GIFs
+      const gifTier1Query = params.get('gifTier1');
+      if (gifTier1Query) gifTierUrls[0] = gifTier1Query;
+      const gifTier2Query = params.get('gifTier2');
+      if (gifTier2Query) gifTierUrls[1] = gifTier2Query;
+      const gifTier3Query = params.get('gifTier3');
+      if (gifTier3Query) gifTierUrls[2] = gifTier3Query;
+      console.log(`GIF URLs set to: T1: ${gifTierUrls[0]}, T2: ${gifTierUrls[1]}, T3: ${gifTierUrls[2]}`);
+
+      // Parse Tiered Audio
+      const audioTier1Query = params.get('audioTier1');
+      if (audioTier1Query)
+        audioTierFiles[0] = audioTier1Query.startsWith('./') ? audioTier1Query : `./${audioTier1Query}`;
+      const audioTier2Query = params.get('audioTier2');
+      if (audioTier2Query)
+        audioTierFiles[1] = audioTier2Query.startsWith('./') ? audioTier2Query : `./${audioTier2Query}`;
+      const audioTier3Query = params.get('audioTier3');
+      if (audioTier3Query)
+        audioTierFiles[2] = audioTier3Query.startsWith('./') ? audioTier3Query : `./${audioTier3Query}`;
+      console.log(`Audio files set to: T1: ${audioTierFiles[0]}, T2: ${audioTierFiles[1]}, T3: ${audioTierFiles[2]}`);
+
+      // Parse Tiered Action Texts
+      const textTier1Query = params.get('textTier1');
+      if (textTier1Query) tierActionTexts[0] = textTier1Query;
+      const textTier2Query = params.get('textTier2');
+      if (textTier2Query) tierActionTexts[1] = textTier2Query;
+      const textTier3Query = params.get('textTier3');
+      if (textTier3Query) tierActionTexts[2] = textTier3Query;
+      console.log(
+        `Action texts set to: T1: "${tierActionTexts[0]}", T2: "${tierActionTexts[1]}", T3: "${tierActionTexts[2]}"`,
+      );
+
+      console.log(`Subscribing to token: ${tokenToSubscribe}`);
+
+      ws.send(
+        JSON.stringify({
+          method: 'subscribeTokenTrade',
+          keys: [tokenToSubscribe],
+        }),
+      );
+    });
+
+    ws.addEventListener('message', async (evt) => {
+      try {
+        const data = JSON.parse(evt.data);
+
+        if (data && data.txType === 'buy') {
+          const tradeInfoToShow = [];
+          const solPriceUSD = await getSolPriceUSD();
+
+          if (data.traderPublicKey) {
+            tradeInfoToShow.push(
+              `${data.traderPublicKey.substring(0, 6)}`, // Only first 6 characters
+            );
+          }
+
+          if (data.solAmount) {
+            const solAmount = parseFloat(data.solAmount);
+            const solAmountFormatted = solAmount < 10 ? solAmount.toFixed(2) : solAmount.toFixed(1);
+            if (solPriceUSD !== null) {
+              const usdAmount = parseFloat(data.solAmount) * solPriceUSD;
+              // Determine which tier this trade falls into to select the correct action text
+              let currentTierIndexForText = -1;
+              for (let i = valueTierThresholds.length - 1; i >= 0; i--) {
+                if (usdAmount > valueTierThresholds[i]) {
+                  currentTierIndexForText = i;
+                  break;
+                }
+              }
+              const actionText =
+                currentTierIndexForText !== -1 ? tierActionTexts[currentTierIndexForText] : tierActionTexts[0]; // Fallback to Tier 1 text if needed
+
+              tradeInfoToShow.push(
+                `<span style="color: white;">${actionText}</span> <span style="color: #E7FFB4;">${solAmountFormatted} SOL ($${usdAmount.toFixed(
+                  0,
+                )})</span>`,
+              );
+              triggerFlash(usdAmount, tradeInfoToShow);
+            } else {
+              // Fallback if USD price is not available
+              const actionText = tierActionTexts[0]; // Default to Tier 1 text if no USD amount
+              tradeInfoToShow.push(
+                `<span style="color: white;">${actionText}</span> <span style="color: #E7FFB4;">${solAmountFormatted} SOL</span>`,
+              );
+              // Decide if flash should trigger without USD value, for now, it won't if usdAmount is not calculated
+            }
+          }
+          // Market Cap information removed from display
+        }
+      } catch (err) {
+        console.error('⚠️ Failed to parse message or process trade:', err, evt.data); // Log errors to console
+      }
+    });
+
+    ws.addEventListener('error', (err) => {
+      console.error('❌ WS error:', err); // Log errors to console
+    });
+
+    ws.addEventListener('close', () => {
+      console.log('🚪 WS closed'); // Log to console
+    });
+  </script>
+</body>
+
+</html>

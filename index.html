@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html data-theme="dark">
+
+<head>
+  <meta charset="utf-8" />
+  <title>streamdotfun</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'custom-pink': '#af1f5a',
+            'config-form-bg': 'rgba(0, 0, 0, 0.1)',
+            'config-form-border': 'rgba(100, 100, 100, 0.7)',
+            'config-input-bg': 'rgba(0, 0, 0, 0.1)',
+            'config-input-border': 'rgba(120, 120, 120, 0.8)',
+            'config-url-section-bg': 'rgba(0, 0, 0, 0.1)',
+            'config-placeholder-text': 'rgba(255, 255, 255, 0.5)',
+            'config-help-text': 'rgba(255, 255, 255, 0.8)',
+          },
+        },
+      },
+    };
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="./favicon.png" />
+
+  <!-- Primary Meta Tags -->
+  <meta name="title" content="streamdotfun" />
+  <meta name="description" content="streamdotfun - your next favorite streaming utility." />
+
+  <!-- Twitter -->
+  <meta property="twitter:card" content="summary_large_image" />
+  <meta property="twitter:url" content="https://www.streamdotfun.com/" />
+  <meta property="twitter:title" content="streamdotfun" />
+  <meta property="twitter:description" content="streamdotfun - your next favorite streaming utility." />
+  <meta property="twitter:image" content="https://www.streamdotfun.com/metadata_21.png" />
+
+  <!-- Open Graph / Facebook -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://www.streamdotfun.com/" />
+  <meta property="og:title" content="streamdotfun" />
+  <meta property="og:description" content="streamdotfun - your next favorite streaming utility." />
+  <meta property="og:image" content="https://www.streamdotfun.com/metadata_facebook.png" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:site_name" content="streamdotfun" />
+
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@latest/dist/full.css" rel="stylesheet" type="text/css" />
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet" />
+  <style>
+    body {
+      background-color: rgba(0, 0, 0, 1);
+      /* Ensure body takes up at least screen height for consistent background */
+      min-height: 100vh;
+    }
+
+    .pulsating-sphere {
+      position: fixed;
+      width: 33vw;
+      height: 33vw;
+      z-index: 1;
+      animation: pulse 5s infinite alternate;
+    }
+
+    .top-left {
+      top: 0;
+      left: 0;
+      background: radial-gradient(circle at 0% 0%, #af1f5a 30%, transparent 70%);
+      transform-origin: left top;
+    }
+
+    .bottom-right {
+      bottom: 0;
+      right: 0;
+      background: radial-gradient(circle at 100% 100%, #af1f5a 30%, transparent 70%);
+      animation-delay: -2.5s;
+      transform-origin: right bottom;
+    }
+
+    @keyframes pulse {
+      0% {
+        transform: scale(0.85);
+        opacity: 0.35;
+      }
+
+      100% {
+        transform: scale(1.1);
+        opacity: 0.6;
+      }
+    }
+
+    #accessSection,
+    #configurationSection {
+      position: relative;
+      /* Ensure z-index applies correctly for content above spheres */
+      z-index: 10;
+    }
+  </style>
+</head>
+
+<body class="text-white min-h-screen font-sans">
+  <!-- Pulsating Spheres -->
+  <div class="pulsating-sphere top-left"></div>
+  <div class="pulsating-sphere bottom-right"></div>
+
+  <!-- Access Code Section (Initially Visible) -->
+  <div id="accessSection" class="min-h-screen flex flex-col items-center justify-center p-4" style="display: none">
+    <div class="w-full max-w-xs sm:max-w-md text-center">
+      <img src="./logo_png_wide.png" alt="streamdotfun logo" class="mx-auto mb-8" />
+      <div class="mt-8 sm:mt-10">
+        <div class="flex items-stretch space-x-3">
+          <input type="text" id="accessCodeInput" placeholder="Enter your code"
+            class="flex-grow h-12 sm:h-14 px-3 sm:px-4 text-sm sm:text-base bg-black bg-opacity-10 border border-neutral-600 rounded-lg text-white placeholder-neutral-400 focus:outline-none focus:border-[#af1f5a] focus:ring-1 focus:ring-[#af1f5a] transition-colors"
+            aria-label="Early access code" />
+          <button id="submitAccessCodeBtn"
+            class="h-12 sm:h-14 px-6 sm:px-8 text-sm sm:text-base font-semibold bg-[#af1f5a] text-white rounded-lg hover:bg-[#931a4f] focus:outline-none focus:ring-2 focus:ring-[#af1f5a] focus:ring-offset-2 focus:ring-offset-black transition-colors">
+            Submit
+          </button>
+        </div>
+        <p id="accessErrorMessage" class="text-rose-500 mt-3 text-sm h-5 text-left ml-2"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Configuration Section (Initially Hidden) -->
+  <div id="configurationSection" style="display: none">
+    <div
+      class="container mx-auto flex flex-col xl:grid xl:grid-cols-3 xl:gap-10 items-start max-w-7xl p-4 md:p-8 pt-8 md:pt-12">
+      <div
+        class="form-section w-full order-2 xl:order-1 xl:col-span-2 bg-config-form-bg p-6 md:p-8 rounded-xl border border-config-form-border shadow-xl space-y-8 mt-6 md:mt-10 xl:mt-0">
+        <h1 class="text-3xl font-bold mb-8 text-white text-center">Buy Bot Widget Configuration</h1>
+        <!-- Section 1: Token CA -->
+        <div>
+          <h2 class="text-xl font-semibold mb-4 text-white">1. Enter token's CA</h2>
+          <div class="form-control w-full">
+            <input type="text" id="tokenAddress" placeholder="A3ZCEmG33dR6g29xjPZVvStei1RDNrQ4uDuvdY9pump"
+              class="input w-full bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+          </div>
+        </div>
+
+        <!-- Section 2: Buy Size Tiers -->
+        <div>
+          <h2 class="text-xl font-semibold mb-4 text-white">2. Select the buy size for each tier</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="form-control w-full">
+              <input type="text" id="valueThreshold1" placeholder="$500"
+                class="input w-full bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+              <label class="label" id="valueThreshold1ErrorLabel" style="display: none">
+                <span class="label-text-alt text-rose-500 ml-2 text-base" id="valueThreshold1ErrorText"></span>
+              </label>
+            </div>
+            <div class="form-control w-full">
+              <input type="text" id="valueThreshold2" placeholder="$1000"
+                class="input w-full bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+              <label class="label" id="valueThreshold2ErrorLabel" style="display: none">
+                <span class="label-text-alt text-rose-500 ml-2 text-base" id="valueThreshold2ErrorText"></span>
+              </label>
+            </div>
+            <div class="form-control w-full">
+              <input type="text" id="valueThreshold3" placeholder="$2000"
+                class="input w-full bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+              <label class="label" id="valueThreshold3ErrorLabel" style="display: none">
+                <span class="label-text-alt text-rose-500 ml-2 text-base" id="valueThreshold3ErrorText"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: Choose your animation -->
+        <div>
+          <h2 class="text-xl font-semibold mb-4 text-white">3. Choose your animation</h2>
+          <div id="selectedTierGifsContainer" class="mb-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <!-- Tier 1, 2, 3 selected GIFs will be rendered here -->
+          </div>
+          <p class="text-sm text-config-help-text mb-4 text-center">
+            Click a GIF below to assign it to the next available tier (Tier 1 &rarr; Tier 2 &rarr; Tier 3).<br />
+            Use the '&#x2715;' button on a selection above to remove it.
+          </p>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4" id="gifOptionsContainer">
+            <!-- GIF options will be dynamically inserted here by JavaScript -->
+          </div>
+        </div>
+
+        <!-- Section 4: Choose audio -->
+        <div>
+          <div class="flex justify-between items-center mb-4">
+            <h2 class="text-xl font-semibold text-white">4. Choose audio</h2>
+          </div>
+          <div class="grid grid-cols-2 gap-4" id="audioOptionsContainer">
+            <!-- Audio options will be dynamically inserted here by JavaScript -->
+          </div>
+          <div id="audioPlayerContainer" class="mt-4">
+            <!-- Audio player will be dynamically inserted here -->
+          </div>
+        </div>
+
+        <!-- Hidden original fields -->
+        <div class="hidden">
+          <input type="url" id="gifUrl" />
+          <input type="number" id="gifDuration" />
+        </div>
+      </div>
+
+      <!-- Preview and URL Wrapper -->
+      <div
+        class="w-full order-1 xl:order-2 xl:col-span-1 grid grid-cols-1 md:grid-cols-2 xl:flex xl:flex-col gap-6 md:gap-10 xl:gap-4 xl:sticky xl:top-8">
+        <!-- Actual Preview Content -->
+        <div
+          class="actual-preview-content bg-config-form-bg p-6 md:p-8 rounded-xl border border-config-form-border shadow-xl space-y-6 md:col-span-1">
+          <h2 class="text-xl font-semibold text-white">Preview</h2>
+          <div class="flex flex-col">
+            <div id="previewTabsContainer" class="flex flex-row gap-2 mb-2"></div>
+            <div
+              class="preview-box w-full h-60 md:h-72 rounded-lg border-2 border-custom-pink flex flex-col items-center justify-center text-config-placeholder-text text-sm p-4">
+              <img id="previewGif" src="https://media.tenor.com/2jyXimGaXXkAAAAj/peepo-hyperyump.gif" alt="Preview GIF"
+                class="max-w-[80%] max-h-[60%] object-contain mb-3" />
+              <div class="gif-text-preview text-white font-semibold text-base md:text-lg text-center px-2">
+                <div class="text-[#CBF8D8] mb-0.5">Yje2ax</div>
+                <div>bought <span style="color: #e7ffb4">1.5 sol (255$)</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- URL Section -->
+        <div class="url-section bg-config-url-section-bg rounded-lg p-4 border border-config-form-border md:col-span-1">
+          <h2 class="text-lg font-semibold mb-2 text-white">Widget URL</h2>
+          <div
+            class="url-display bg-config-form-bg border border-config-input-border rounded-md p-3 font-mono text-xs break-all mb-3 text-white"
+            id="generatedUrl">
+            Enter your token address to get a widget link
+          </div>
+          <button
+            class="btn border-none text-white w-full copy-btn bg-custom-pink bg-opacity-75 hover:bg-custom-pink/50 transition-colors"
+            id="copyBtn">
+            📋 Copy
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const EARLY_ACCESS_CODE = 'TEST';
+    const ACCESS_DURATION_SECONDS = 24 * 60 * 60; // Cache duration: 24 hours
+
+    // --- Configuration Page JS (variables, functions, element getters) ---
+    const defaultPreviewGif =
+      'https://i.giphy.com/media/v1.Y2lkPTc5MGI3NjExbHNqZm1yaWhovemQ1N3ZlMHB0NnNnaGdtZGI3dXQ5dGZzNW51ZHBmcyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/3o6ZtpxSZbQRR7d0gU/giphy.gif';
+    let selectedGifForTier = [null, null, null];
+    let activePreviewTierIndex = 0;
+    let selectedAudioId = 'audio1';
+
+    const gifOptions = [
+      { id: 'gif1', name: 'GIF name 1', url: 'https://media.tenor.com/2jyXimGaXXkAAAAj/peepo-hyperyump.gif' },
+      { id: 'gif2', name: 'GIF name 2', url: 'https://media.tenor.com/6IMNnDDZ_owAAAAi/peepodj.gif' },
+      { id: 'gif3', name: 'GIF name 3', url: 'https://media.tenor.com/WdQclWElveUAAAAi/peeposhake.gif' },
+      { id: 'gif4', name: 'GIF name 4', url: 'https://media.tenor.com/OSWzzKQ_ox4AAAAi/salami-pepo.gif' },
+      { id: 'gif5', name: 'GIF name 5', url: 'https://media.tenor.com/6IMNnDDZ_owAAAAi/peepodj.gif' },
+      { id: 'gif6', name: 'GIF name 6', url: 'https://media.tenor.com/WdQclWElveUAAAAi/peeposhake.gif' },
+      { id: 'gif7', name: 'GIF name 7', url: 'https://media.tenor.com/OSWzzKQ_ox4AAAAi/salami-pepo.gif' },
+      { id: 'gif8', name: 'GIF name 8', url: 'https://media.tenor.com/2jyXimGaXXkAAAAj/peepo-hyperyump.gif' },
+    ];
+
+    const audioOptions = [
+      {
+        id: 'audio1',
+        name: 'Clean',
+        files: {
+          tier1: './public/sounds/sound-1.mp3',
+          tier2: './public/sounds/sound-1.mp3',
+          tier3: './public/sounds/sound-1.mp3',
+        },
+      },
+      {
+        id: 'audio2',
+        name: 'Brainrot',
+        files: {
+          tier1: './public/sounds/sound-1.mp3',
+          tier2: './public/sounds/sound-1.mp3',
+          tier3: './public/sounds/sound-1.mp3',
+        },
+      },
+      {
+        id: 'audio3',
+        name: 'Anime girl',
+        files: {
+          tier1: './public/sounds/sound-1.mp3',
+          tier2: './public/sounds/sound-1.mp3',
+          tier3: './public/sounds/sound-1.mp3',
+        },
+      },
+      { id: 'audio4', name: 'Off', files: null },
+    ];
+
+    // Element getters will be assigned in initializeConfigurationPageOnce.
+    let previewGifElement,
+      generatedUrlElement,
+      tokenAddressInput,
+      valueThresholdInput1,
+      valueThresholdInput2,
+      valueThresholdInput3;
+    let valueThreshold1ErrorLabel, valueThreshold2ErrorLabel, valueThreshold3ErrorLabel;
+    let valueThreshold1ErrorText, valueThreshold2ErrorText, valueThreshold3ErrorText;
+    let gifUrlInput, gifDurationInput, audioPlayerContainer, gifTextPreviewDiv, copyBtnElement;
+    const defaultUrlMessage = 'Enter your token address to get a widget link';
+
+    function renderPreviewTabs() {
+      const tabsContainer = document.getElementById('previewTabsContainer');
+      if (!tabsContainer) return;
+      if (tabsContainer.children.length === 3) {
+        for (let i = 0; i < 3; i++) {
+          const tab = tabsContainer.children[i];
+          let tabClasses =
+            'btn normal-case flex-1 h-12 text-sm font-semibold text-white rounded-lg border hover:border-custom-pink/70';
+          if (i === activePreviewTierIndex) {
+            tabClasses += ' bg-custom-pink/20 border-custom-pink';
+          } else {
+            tabClasses += ' bg-config-input-bg border-config-input-border';
+          }
+          tab.className = tabClasses;
+        }
+        return;
+      }
+      tabsContainer.innerHTML = '';
+      for (let i = 0; i < 3; i++) {
+        const tab = document.createElement('a');
+        let tabClasses =
+          'btn normal-case flex-1 h-12 text-sm font-semibold text-white rounded-lg border hover:border-custom-pink/70';
+        if (i === activePreviewTierIndex) {
+          tabClasses += ' bg-custom-pink/20 border-custom-pink';
+        } else {
+          tabClasses += ' bg-config-input-bg border-config-input-border';
+        }
+        tab.className = tabClasses;
+        tab.textContent = `Tier ${i + 1}`;
+        tab.href = '#';
+        tab.addEventListener('click', (e) => {
+          e.preventDefault();
+          if (activePreviewTierIndex === i) return;
+          activePreviewTierIndex = i;
+          renderPreviewTabs();
+          updatePreviewGif();
+          updatePreviewText();
+        });
+        tabsContainer.appendChild(tab);
+      }
+    }
+
+    function renderSelectedTierGifs() {
+      const container = document.getElementById('selectedTierGifsContainer');
+      if (!container) return;
+      container.innerHTML = '';
+      for (let i = 0; i < 3; i++) {
+        const tierDiv = document.createElement('div');
+        tierDiv.className =
+          'tier-selection-slot p-3 bg-config-input-bg border border-config-input-border rounded-lg shadow-md flex flex-col items-center justify-between h-48';
+        const tierLabel = document.createElement('h3');
+        tierLabel.className = 'text-md font-semibold text-white mb-2';
+        tierLabel.textContent = `Tier ${i + 1} GIF:`;
+        tierDiv.appendChild(tierLabel);
+        const gifPreview = document.createElement('img');
+        gifPreview.className = 'w-full h-24 object-contain rounded-md mb-2';
+        const removeButtonContainer = document.createElement('div');
+        removeButtonContainer.className = 'w-full flex justify-center';
+        if (selectedGifForTier[i]) {
+          const selectedGifObject = gifOptions.find((g) => g.id === selectedGifForTier[i]);
+          if (selectedGifObject) {
+            gifPreview.src = selectedGifObject.url;
+            gifPreview.alt = `Tier ${i + 1} - ${selectedGifObject.name}`;
+          } else {
+            gifPreview.src = defaultPreviewGif;
+            gifPreview.alt = `Tier ${i + 1} - Invalid GIF`;
+          }
+          const removeBtn = document.createElement('button');
+          removeBtn.innerHTML = '&#x2715;';
+          removeBtn.className = 'btn btn-xs btn-circle btn-error btn-outline mt-1';
+          removeBtn.title = `Remove Tier ${i + 1} GIF`;
+          removeBtn.addEventListener('click', (event) => {
+            event.stopPropagation();
+            selectedGifForTier[i] = null;
+            renderSelectedTierGifs();
+            renderGifOptions();
+            updatePreviewGif();
+            generateUrl();
+          });
+          removeButtonContainer.appendChild(removeBtn);
+        } else {
+          gifPreview.src = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
+          gifPreview.alt = `Tier ${i + 1} - Not Selected`;
+          const placeholderText = document.createElement('p');
+          placeholderText.className =
+            'text-xs text-config-placeholder-text text-center flex-grow flex items-center justify-center';
+          placeholderText.textContent = 'Click a GIF below to assign';
+          tierDiv.appendChild(placeholderText);
+        }
+        tierDiv.insertBefore(gifPreview, tierDiv.childNodes[1]);
+        tierDiv.appendChild(removeButtonContainer);
+        container.appendChild(tierDiv);
+      }
+    }
+
+    function renderGifOptions() {
+      const container = document.getElementById('gifOptionsContainer');
+      if (!container) return;
+      container.innerHTML = '';
+      gifOptions.forEach((gif) => {
+        const clickedGifId = gif.id;
+        const card = document.createElement('div');
+        const isSelectedForAnyTier = selectedGifForTier.includes(clickedGifId);
+        card.className = `card bg-config-input-bg border ${isSelectedForAnyTier ? 'border-custom-pink' : 'border-config-input-border hover:border-custom-pink/70'
+          } rounded-lg cursor-pointer transition-all duration-200 ease-in-out relative group`;
+        let badgeHTML = '';
+        let assignedTiersStrings = [];
+        selectedGifForTier.forEach((assignedGifIdInTier, index) => {
+          if (assignedGifIdInTier === clickedGifId) {
+            assignedTiersStrings.push(`Tier ${index + 1}`);
+          }
+        });
+        if (assignedTiersStrings.length > 0) {
+          badgeHTML = `<div class="badge bg-custom-pink text-white absolute top-1 left-1 text-xs p-2.5">${assignedTiersStrings.join(
+            ', ',
+          )}</div>`;
+        }
+        card.innerHTML = `
+          <figure class="p-2 h-32 sm:h-40 flex items-center justify-center">
+            <img src="${gif.url}" alt="${gif.name}" class="max-h-full max-w-full object-contain rounded-md">
+          </figure>
+          ${badgeHTML}
+        `;
+        card.addEventListener('click', () => {
+          const firstEmptyTierIndex = selectedGifForTier.findIndex((g) => g === null);
+          if (firstEmptyTierIndex !== -1) {
+            selectedGifForTier[firstEmptyTierIndex] = clickedGifId;
+          }
+          renderSelectedTierGifs();
+          renderGifOptions();
+          updatePreviewGif();
+          generateUrl();
+        });
+        container.appendChild(card);
+      });
+    }
+
+    function updatePreviewGif() {
+      if (!previewGifElement) return;
+      let urlToShow = defaultPreviewGif;
+      const tierGifId = selectedGifForTier[activePreviewTierIndex];
+      if (tierGifId) {
+        const gifOption = gifOptions.find((g) => g.id === tierGifId);
+        if (gifOption && gifOption.url) {
+          urlToShow = gifOption.url;
+        }
+      }
+      previewGifElement.src = urlToShow;
+      previewGifElement.onerror = () => {
+        previewGifElement.src = defaultPreviewGif;
+      };
+    }
+
+    function updatePreviewText() {
+      if (!gifTextPreviewDiv) return;
+      const traderName = 'Yje2ax';
+      let solAmount, usdValue;
+      if (activePreviewTierIndex === 0) {
+        solAmount = 1;
+        usdValue = '170';
+      } else if (activePreviewTierIndex === 1) {
+        solAmount = 5;
+        usdValue = '850';
+      } else {
+        solAmount = 10;
+        usdValue = '1700';
+      }
+      const solAmountFormatted = solAmount < 10 ? solAmount.toFixed(2) : solAmount.toFixed(1);
+      const defaultTexts = ['bought', 'aped', 'blasted'];
+      let actionText = defaultTexts[activePreviewTierIndex] || 'bought';
+      gifTextPreviewDiv.innerHTML = `<span style="color: white;">${actionText}</span> <span style="color: #E7FFB4;">${solAmountFormatted} sol (${usdValue}$)</span>`;
+      const traderNameDiv = document.querySelector('#configurationSection .gif-text-preview div:first-child');
+      if (traderNameDiv) traderNameDiv.textContent = traderName;
+    }
+
+    function updateAudioPlayer() {
+      if (!audioPlayerContainer) return;
+      audioPlayerContainer.innerHTML = '';
+      audioPlayerContainer.className = 'mt-4 space-y-4';
+      const currentAudioOption = audioOptions.find((opt) => opt.id === selectedAudioId);
+      if (currentAudioOption && currentAudioOption.files) {
+        const tiers = ['tier1', 'tier2', 'tier3'];
+        tiers.forEach((tier, index) => {
+          const tierName = `Tier ${index + 1}`;
+          const audioFile = currentAudioOption.files[tier];
+          if (audioFile) {
+            const playerWrapper = document.createElement('div');
+            playerWrapper.className = 'p-3 bg-config-input-bg border border-config-input-border rounded-lg shadow-md';
+            const label = document.createElement('label');
+            label.textContent = `${tierName} Audio:`;
+            label.className = 'block text-sm font-medium text-white mb-1';
+            playerWrapper.appendChild(label);
+            const audioElement = document.createElement('audio');
+            audioElement.src = audioFile;
+            audioElement.controls = true;
+            audioElement.className = 'w-full block';
+            playerWrapper.appendChild(audioElement);
+            audioPlayerContainer.appendChild(playerWrapper);
+          }
+        });
+      }
+    }
+
+    function renderAudioOptions() {
+      const container = document.getElementById('audioOptionsContainer');
+      if (!container) return;
+      container.innerHTML = '';
+      audioOptions.forEach((audio) => {
+        const button = document.createElement('button');
+        button.id = `audio-option-${audio.id}`;
+        button.className = `btn h-20 text-lg font-semibold border border-config-input-border rounded-lg relative group text-white bg-config-input-bg hover:border-custom-pink/70`;
+        button.textContent = audio.name;
+        if (audio.id === selectedAudioId) {
+          button.classList.add('bg-custom-pink/20');
+          button.innerHTML =
+            audio.name +
+            '<div class="absolute top-1 right-1 bg-custom-pink text-white rounded-full p-0.5 w-5 h-5 flex items-center justify-center text-xs"><i class="fas fa-check"></i></div>';
+        }
+        button.addEventListener('click', () => {
+          const clickedAudioId = audio.id;
+          if (clickedAudioId === selectedAudioId) return;
+          const prevButton = document.getElementById(`audio-option-${selectedAudioId}`);
+          const prevAudioOption = audioOptions.find((opt) => opt.id === selectedAudioId);
+          if (prevButton && prevAudioOption) {
+            prevButton.classList.remove('bg-custom-pink/20');
+            prevButton.innerHTML = prevAudioOption.name;
+          }
+          button.classList.add('bg-custom-pink/20');
+          button.innerHTML =
+            audio.name +
+            '<div class="absolute top-1 right-1 bg-custom-pink text-white rounded-full p-0.5 w-5 h-5 flex items-center justify-center text-xs"><i class="fas fa-check"></i></div>';
+          selectedAudioId = clickedAudioId;
+          updateAudioPlayer();
+          generateUrl();
+        });
+        container.appendChild(button);
+      });
+    }
+
+    function generateUrl() {
+      if (
+        !tokenAddressInput ||
+        !valueThresholdInput1 ||
+        !valueThresholdInput2 ||
+        !valueThresholdInput3 ||
+        !generatedUrlElement ||
+        !gifDurationInput ||
+        !copyBtnElement
+      )
+        return;
+
+      const baseUrl = 'https://streamdotfun.com/widget';
+      const params = new URLSearchParams();
+      const tokenAddress = tokenAddressInput.value.trim();
+      const allTiersAreValid = validateTierValues();
+      const allTierInputsFilled =
+        valueThresholdInput1.value.trim() !== '' &&
+        valueThresholdInput2.value.trim() !== '' &&
+        valueThresholdInput3.value.trim() !== '';
+      const threeGifsSelected = selectedGifForTier.every((gifId) => gifId !== null);
+      let canGenerateUrl = tokenAddress && allTiersAreValid && allTierInputsFilled && threeGifsSelected;
+
+      if (canGenerateUrl) {
+        params.set('token', tokenAddress);
+        const valueThreshold1_val = valueThresholdInput1.value.trim().replace(/[^\d.-]/g, '');
+        if (valueThreshold1_val && !isNaN(parseFloat(valueThreshold1_val))) {
+          params.set('value1', parseFloat(valueThreshold1_val));
+        }
+        const valueThreshold2_val = valueThresholdInput2.value.trim().replace(/[^\d.-]/g, '');
+        if (valueThreshold2_val && !isNaN(parseFloat(valueThreshold2_val))) {
+          params.set('value2', parseFloat(valueThreshold2_val));
+        }
+        const valueThreshold3_val = valueThresholdInput3.value.trim().replace(/[^\d.-]/g, '');
+        if (valueThreshold3_val && !isNaN(parseFloat(valueThreshold3_val))) {
+          params.set('value3', parseFloat(valueThreshold3_val));
+        }
+        const defaultActionTexts = ['bought', 'aped', 'blasted'];
+        params.set('textTier1', defaultActionTexts[0]);
+        params.set('textTier2', defaultActionTexts[1]);
+        params.set('textTier3', defaultActionTexts[2]);
+        params.delete('gif');
+        params.delete('gifTier1');
+        params.delete('gifTier2');
+        params.delete('gifTier3');
+        selectedGifForTier.forEach((gifId, index) => {
+          const gifOption = gifOptions.find((g) => g.id === gifId);
+          if (gifOption && gifOption.url) {
+            params.set(`gifTier${index + 1}`, gifOption.url);
+          }
+        });
+        const gifDuration = gifDurationInput.value.trim();
+        if (gifDuration && !isNaN(parseFloat(gifDuration))) {
+          params.set('duration', parseFloat(gifDuration));
+        }
+        const currentAudioPreset = audioOptions.find((a) => a.id === selectedAudioId);
+        params.delete('audio');
+        params.delete('audioTier1');
+        params.delete('audioTier2');
+        params.delete('audioTier3');
+        if (currentAudioPreset && currentAudioPreset.files) {
+          params.set('audioTier1', currentAudioPreset.files.tier1);
+          params.set('audioTier2', currentAudioPreset.files.tier2);
+          params.set('audioTier3', currentAudioPreset.files.tier3);
+        }
+        const finalUrl = params.toString() ? `${baseUrl}?${params.toString()}` : baseUrl;
+        generatedUrlElement.textContent = finalUrl;
+        copyBtnElement.style.display = '';
+        copyBtnElement.disabled = false;
+        if (copyBtnElement.innerHTML == '✅ Copied!') {
+          copyBtnElement.innerHTML = '📋 Copy';
+        }
+      } else {
+        params.delete('token');
+        params.delete('gif');
+        params.delete('gifTier1');
+        params.delete('gifTier2');
+        params.delete('gifTier3');
+        params.delete('audio');
+        params.delete('audioTier1');
+        params.delete('audioTier2');
+        params.delete('audioTier3');
+        let message = defaultUrlMessage;
+        if (!tokenAddress) message = 'Enter your token address.';
+        else if (!allTierInputsFilled) message = 'Please fill in all three buy size tiers.';
+        else if (!allTiersAreValid) message = 'Please fix tier validation errors (must be numeric and ascending).';
+        else if (!threeGifsSelected) message = 'Please select 3 GIFs for the tiers.';
+        else message = 'Please complete all configuration steps.';
+        generatedUrlElement.textContent = message;
+        copyBtnElement.style.display = 'none';
+        copyBtnElement.disabled = true;
+        if (copyBtnElement.innerHTML == '✅ Copied!') {
+          copyBtnElement.innerHTML = '📋 Copy';
+        }
+      }
+      if (previewGifElement) {
+        previewGifElement.onerror = () => {
+          previewGifElement.src = defaultPreviewGif;
+        };
+      }
+    }
+
+    async function copyToClipboard() {
+      // This function is now attached via event listener
+      if (!generatedUrlElement || !copyBtnElement || copyBtnElement.disabled) return;
+      const urlText = generatedUrlElement.textContent;
+      try {
+        await navigator.clipboard.writeText(urlText);
+        copyBtnElement.innerHTML = '✅ Copied!';
+        setTimeout(() => {
+          if (copyBtnElement) copyBtnElement.innerHTML = '📋 Copy';
+        }, 2000);
+      } catch (err) {
+        const textArea = document.createElement('textarea');
+        textArea.value = urlText;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
+        copyBtnElement.innerHTML = '✅ Copied!';
+        setTimeout(() => {
+          if (copyBtnElement) copyBtnElement.innerHTML = '📋 Copy';
+        }, 2000);
+      }
+    }
+
+    function validateTierValues() {
+      if (
+        !valueThresholdInput1 ||
+        !valueThresholdInput2 ||
+        !valueThresholdInput3 ||
+        !valueThreshold1ErrorLabel ||
+        !valueThreshold1ErrorText ||
+        !valueThreshold2ErrorLabel ||
+        !valueThreshold2ErrorText ||
+        !valueThreshold3ErrorLabel ||
+        !valueThreshold3ErrorText
+      )
+        return true;
+
+      const val1Str = valueThresholdInput1.value.replace(/[^\d.-]/g, '');
+      const val2Str = valueThresholdInput2.value.replace(/[^\d.-]/g, '');
+      const val3Str = valueThresholdInput3.value.replace(/[^\d.-]/g, '');
+      const val1 = parseFloat(val1Str);
+      const val2 = parseFloat(val2Str);
+      const val3 = parseFloat(val3Str);
+      let isValid = true;
+
+      valueThreshold1ErrorLabel.style.display = 'none';
+      valueThreshold1ErrorText.textContent = '';
+      valueThresholdInput1.classList.remove('input-error', 'border-error');
+      valueThreshold2ErrorLabel.style.display = 'none';
+      valueThreshold2ErrorText.textContent = '';
+      valueThresholdInput2.classList.remove('input-error', 'border-error');
+      valueThreshold3ErrorLabel.style.display = 'none';
+      valueThreshold3ErrorText.textContent = '';
+      valueThresholdInput3.classList.remove('input-error', 'border-error');
+
+      if (valueThresholdInput1.value.trim() !== '' && isNaN(val1)) {
+        valueThreshold1ErrorLabel.style.display = 'block';
+        valueThreshold1ErrorText.textContent = 'Tier 1 must be a valid number.';
+        valueThresholdInput1.classList.add('input-error', 'border-error');
+        isValid = false;
+      }
+      if (valueThresholdInput2.value.trim() !== '' && isNaN(val2)) {
+        valueThreshold2ErrorLabel.style.display = 'block';
+        valueThreshold2ErrorText.textContent = 'Tier 2 must be a valid number.';
+        valueThresholdInput2.classList.add('input-error', 'border-error');
+        isValid = false;
+      } else if (!isNaN(val1) && !isNaN(val2) && val2 <= val1) {
+        valueThreshold2ErrorLabel.style.display = 'block';
+        valueThreshold2ErrorText.textContent = 'Tier 2 must be > Tier 1.';
+        valueThresholdInput2.classList.add('input-error', 'border-error');
+        isValid = false;
+      }
+      if (valueThresholdInput3.value.trim() !== '' && isNaN(val3)) {
+        valueThreshold3ErrorLabel.style.display = 'block';
+        valueThreshold3ErrorText.textContent = 'Tier 3 must be a valid number.';
+        valueThresholdInput3.classList.add('input-error', 'border-error');
+        isValid = false;
+      } else if (!isNaN(val2) && !isNaN(val3) && val3 <= val2) {
+        valueThreshold3ErrorLabel.style.display = 'block';
+        valueThreshold3ErrorText.textContent = 'Tier 3 must be > Tier 2.';
+        valueThresholdInput3.classList.add('input-error', 'border-error');
+        isValid = false;
+      }
+      return isValid;
+    }
+
+    // --- Main Application Logic (Access Control & Initialization) ---
+    document.addEventListener('DOMContentLoaded', () => {
+      const accessSection = document.getElementById('accessSection');
+      const configurationSection = document.getElementById('configurationSection');
+      const accessCodeInput = document.getElementById('accessCodeInput');
+      const submitAccessCodeBtn = document.getElementById('submitAccessCodeBtn');
+      const accessErrorMessage = document.getElementById('accessErrorMessage');
+      let configInitialized = false;
+
+      function assignConfigurationElements() {
+        previewGifElement = document.getElementById('previewGif');
+        generatedUrlElement = document.getElementById('generatedUrl');
+        tokenAddressInput = document.getElementById('tokenAddress');
+        valueThresholdInput1 = document.getElementById('valueThreshold1');
+        valueThresholdInput2 = document.getElementById('valueThreshold2');
+        valueThresholdInput3 = document.getElementById('valueThreshold3');
+        valueThreshold1ErrorLabel = document.getElementById('valueThreshold1ErrorLabel');
+        valueThreshold2ErrorLabel = document.getElementById('valueThreshold2ErrorLabel');
+        valueThreshold3ErrorLabel = document.getElementById('valueThreshold3ErrorLabel');
+        valueThreshold1ErrorText = document.getElementById('valueThreshold1ErrorText');
+        valueThreshold2ErrorText = document.getElementById('valueThreshold2ErrorText');
+        valueThreshold3ErrorText = document.getElementById('valueThreshold3ErrorText');
+        gifUrlInput = document.getElementById('gifUrl');
+        gifDurationInput = document.getElementById('gifDuration');
+        audioPlayerContainer = document.getElementById('audioPlayerContainer');
+        gifTextPreviewDiv = document.querySelector('#configurationSection .gif-text-preview div:last-child');
+        copyBtnElement = document.getElementById('copyBtn'); // Assign here
+      }
+
+      function initializeConfigurationPageOnce() {
+        if (configInitialized) return;
+
+        assignConfigurationElements(); // Assign DOM elements
+
+        // Critical check for core elements needed for initialization
+        if (
+          !previewGifElement ||
+          !generatedUrlElement ||
+          !tokenAddressInput ||
+          !valueThresholdInput1 ||
+          !copyBtnElement
+        ) {
+          console.error('Core configuration page elements not found. Cannot initialize.');
+          showAccessSection(true);
+          if (accessErrorMessage) accessErrorMessage.textContent = 'Error loading configuration. Please try again.';
+          return;
+        }
+
+        selectedGifForTier = [null, null, null];
+        activePreviewTierIndex = 0;
+        selectedAudioId = 'audio1';
+
+        renderPreviewTabs();
+        renderSelectedTierGifs();
+        renderGifOptions();
+        updatePreviewGif();
+        updatePreviewText();
+        renderAudioOptions();
+        updateAudioPlayer();
+        generateUrl(); // Initial URL generation
+
+        // Add event listeners (ensure elements exist before adding listeners)
+        if (tokenAddressInput)
+          tokenAddressInput.addEventListener('input', () => {
+            validateTierValues();
+            generateUrl();
+          });
+        if (valueThresholdInput1)
+          valueThresholdInput1.addEventListener('input', () => {
+            validateTierValues();
+            generateUrl();
+          });
+        if (valueThresholdInput2)
+          valueThresholdInput2.addEventListener('input', () => {
+            validateTierValues();
+            generateUrl();
+          });
+        if (valueThresholdInput3)
+          valueThresholdInput3.addEventListener('input', () => {
+            validateTierValues();
+            generateUrl();
+          });
+        if (copyBtnElement) copyBtnElement.addEventListener('click', copyToClipboard); // Attach event listener for copy button
+
+        validateTierValues(); // Initial validation
+        configInitialized = true;
+      }
+
+      function showConfiguration() {
+        if (accessSection) accessSection.style.display = 'none';
+        if (configurationSection) configurationSection.style.display = 'block';
+        initializeConfigurationPageOnce();
+      }
+
+      function showAccessSection(clearCache = false) {
+        if (accessSection) accessSection.style.display = 'flex'; // Use flex for centering
+        if (configurationSection) configurationSection.style.display = 'none';
+        if (accessCodeInput) accessCodeInput.value = '';
+        if (clearCache) {
+          localStorage.removeItem('lastAccessTime');
+        }
+        configInitialized = false;
+      }
+
+      function checkAccess() {
+        const lastAccessTime = localStorage.getItem('lastAccessTime');
+        if (lastAccessTime) {
+          const timeSinceAccess = (Date.now() - parseInt(lastAccessTime, 10)) / 1000;
+          if (timeSinceAccess < ACCESS_DURATION_SECONDS) {
+            showConfiguration();
+            return true;
+          } else {
+            localStorage.removeItem('lastAccessTime');
+          }
+        }
+        return false;
+      }
+
+      if (submitAccessCodeBtn) {
+        submitAccessCodeBtn.addEventListener('click', () => {
+          if (accessErrorMessage) accessErrorMessage.textContent = '';
+          if (accessCodeInput && accessCodeInput.value.trim().toUpperCase() === EARLY_ACCESS_CODE) {
+            localStorage.setItem('lastAccessTime', Date.now().toString());
+            showConfiguration();
+          } else {
+            if (accessErrorMessage) accessErrorMessage.textContent = 'Invalid access code. Please try again.';
+            if (accessCodeInput) {
+              accessCodeInput.value = '';
+              accessCodeInput.focus();
+            }
+          }
+        });
+      }
+
+      // Also allow pressing Enter in the input field
+      if (accessCodeInput) {
+        accessCodeInput.addEventListener('keypress', function (event) {
+          if (event.key === 'Enter') {
+            event.preventDefault(); // Prevent default form submission if it were in a form
+            if (submitAccessCodeBtn) submitAccessCodeBtn.click();
+          }
+        });
+      }
+
+      if (!checkAccess()) {
+        showAccessSection();
+      }
+    });
+  </script>
+</body>
+
+</html>
