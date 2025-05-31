@@ -3,54 +3,120 @@
 
 <head>
   <meta charset="utf-8" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://cdn.jsdelivr.net/npm/daisyui@latest/dist/full.css" rel="stylesheet" type="text/css" />
   <style>
     html,
     body {
       margin: 0;
       overflow: hidden;
       background: transparent;
-      /* Light text */
       font-family: 'Arial', sans-serif;
       width: 400px;
       height: 400px;
-      /* Adjusted height for content */
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      /* Base font size for rem calculation */
+    }
+
+    #widget-container {
+      width: 100%;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      /* Replaces space-y-3 */
+      gap: 0.75rem;
+    }
+
+    #market-cap-display {
+      /* text-3xl */
+      font-size: 1.875rem;
+      line-height: 2.25rem;
+      /* font-bold */
+      font-weight: 700;
+      /* Existing color */
+      color: #a3be8c;
+    }
+
+    #goal-display {
+      /* text-xl */
+      font-size: 1.25rem;
+      line-height: 1.75rem;
+      /* Existing color */
+      color: #b48ead;
+    }
+
+    #progress-section {
+      width: 100%;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
     }
 
-    /* DaisyUI Progress Bar Customization - THESE MUST REMAIN */
+    /* Custom Progress Bar Styles */
+    #marketCapProgress {
+      display: block;
+      appearance: none;
+      -webkit-appearance: none;
+      width: 70%;
+      height: 0.7rem;
+      margin-top: 0.5rem;
+      border-radius: 0.5rem;
+      overflow: hidden;
+      background-color: #e5e7eb;
+    }
+
     #marketCapProgress::-webkit-progress-bar {
-      background-color: white;
+      background-color: #e5e7eb;
       border-radius: 0.5rem;
     }
 
     #marketCapProgress::-webkit-progress-value {
       background-color: #af1f5a;
-      /* Custom pink */
       border-radius: 0.5rem;
     }
 
     #marketCapProgress::-moz-progress-bar {
+      /* Styles the filled part in Firefox */
       background-color: #af1f5a;
-      /* Custom pink */
       border-radius: 0.5rem;
+    }
+
+    #progress-text {
+      /* text-lg */
+      font-size: 1.125rem;
+      line-height: 1.75rem;
+      /* mt-2 */
+      margin-top: 0.5rem;
+      /* Existing color */
+      color: #2e3440;
+    }
+
+    #error-message {
+      /* Existing color */
+      color: #bf616a;
+      /* text-base */
+      font-size: 1rem;
+      line-height: 1.5rem;
+      /* mt-1 */
+      margin-top: 0.25rem;
     }
   </style>
 </head>
 
 <body>
-  <div id="widget-container" class="w-full text-center flex flex-col items-center justify-center space-y-3">
-    <div id="market-cap-display" class="text-3xl font-bold text-[#a3be8c]">Market Cap: Loading...</div>
-    <div id="goal-display" class="text-xl text-[#b48ead]">Goal: $<span id="cap-goal-display">N/A</span></div>
-    <div id="progress-section" class="w-full flex items-center justify-center flex-col">
-      <progress id="marketCapProgress" class="progress w-[70%] mt-2" value="0" max="100"></progress>
-      <span id="progress-text" class="text-lg mt-2 text-[#2e3440]">0%</span>
+  <div id="widget-container">
+    <div id="market-cap-display">Market Cap: Loading...</div>
+    <div id="goal-display">Goal: $<span id="cap-goal-display">N/A</span></div>
+    <div id="progress-section">
+      <progress id="marketCapProgress" value="0" max="100"></progress>
+      <span id="progress-text">0%</span>
     </div>
-    <div id="error-message" class="text-[#bf616a] text-base mt-1" style="display: none">Error</div>
+    <div id="error-message" style="display: none">Error</div>
   </div>
 
   <script>
