@@ -9,16 +9,22 @@
       margin: 0;
       overflow: hidden;
       background: transparent;
-      width: 400px;
-      height: 400px;
+      width: 600px;
+      height: 600px;
+      font-size: 16px;
     }
 
+    /* html {
+      background: white;
+    } */
+
     #flash-overlay {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 400px;
-      height: 400px;
+      position: relative;
+      /* Needed to contain absolute overlay */
+      overflow: hidden;
+      /* Needed to clip overlay if it's larger */
+      width: 600px;
+      height: 600px;
       z-index: 10;
       opacity: 0;
       transform: scale(0.8);
@@ -26,6 +32,11 @@
       pointer-events: none;
       /* Animate both opacity and transform */
       transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+      /* Ensure this is a flex container for centering content */
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
     }
 
     #flash-overlay.flash-visible {
@@ -43,27 +54,52 @@
     }
 
     #flash-overlay img {
-      max-width: 80%;
-      max-height: 60%;
+      width: 30%;
+      height: 30%;
       object-fit: contain;
-      margin-bottom: 20px;
+      margin-bottom: 1.875rem;
+      position: relative;
+      /* Ensure it's on top of the new overlay */
+      z-index: 1;
     }
 
     #flash-overlay .gif-text {
       color: #fff;
-      font: bold 24px/1.4 sans-serif;
+      /* Default, will be overridden by presets */
+      font: bold 2.25rem/1.4 sans-serif;
       text-align: center;
-      padding: 0 20px;
+      padding: 0 1.875rem;
+      position: relative;
+      /* Ensure it's on top of the new overlay */
+      z-index: 1;
     }
 
     #flash-overlay .gif-text div {
       margin-bottom: 0.5em;
     }
+
+    #widgetBackgroundOpacityOverlay {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      background-image: url('./public/images/opaque-background.png');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      /* Behind content */
+      z-index: 0;
+      /* Initially hidden */
+      display: none;
+    }
   </style>
 </head>
 
 <body>
-  <div id="flash-overlay"></div>
+  <div id="flash-overlay">
+    <div id="widgetBackgroundOpacityOverlay"></div>
+    <!-- New overlay div -->
+    <!-- Existing img and text will be dynamically added here by JS -->
+  </div>
 
   <script>
     const flashOverlay = document.getElementById('flash-overlay');
@@ -83,6 +119,27 @@
     ];
     let tierActionTexts = ['bought', 'aped', 'blasted'];
     const defaultGifDuration = 2; // Default GIF duration in seconds
+
+    // Color Presets (copied from index.html)
+    const colorPresets = [
+      {
+        id: 'light',
+        name: 'Light',
+        colors: { walletAddress: '#cbf8d8', actionWord: '#FFFFFF', buyAmount: '#e7ffb4' },
+      },
+      {
+        id: 'dark',
+        name: 'Dark',
+        colors: { walletAddress: '#00640e', actionWord: '#000000', buyAmount: '#a78d24' },
+      },
+      {
+        id: 'bright',
+        name: 'Bright',
+        colors: { walletAddress: '#8dff9d', actionWord: '#FFFFFF', buyAmount: '#ffe166' },
+      },
+    ];
+    let activeColorPreset = colorPresets[0]; // Default to light
+    let applyBackgroundOpacity = false;
 
     // NEW: Audio Preset Mapping
     const audioPresetMapping = {
@@ -323,7 +380,11 @@
       flashOverlay.classList.remove('gif-flash', 'flash-visible');
       flashOverlay.style.opacity = '0'; // Force to transparent to stop/reset transitions
       flashOverlay.style.transform = 'scale(0.8)'; // Force to initial scale
-      flashOverlay.innerHTML = ''; // Clear any previous content immediately
+      while (flashOverlay.children.length > 1) {
+        if (flashOverlay.lastChild.id !== 'widgetBackgroundOpacityOverlay') {
+          flashOverlay.removeChild(flashOverlay.lastChild);
+        }
+      }
 
       // Create a new audio element for *this* flash instance, only if currentAudioFile is set.
       let newAudioForThisFlash = null;
@@ -345,13 +406,23 @@
       const currentEffectiveDefaultGifDuration = defaultGifDuration; // Use the global default
 
       activeRafId = requestAnimationFrame(async () => {
-        // Ensure overlay is clean again right before adding new content inside rAF
-        flashOverlay.innerHTML = '';
-        // flashOverlay.style.opacity = '0'; // Already done, but ensures it starts hidden
+        // Selectively clear previous dynamic content (image and text), LEAVE the overlay div
+        while (flashOverlay.children.length > 1) {
+          // Keep the first child (the overlay)
+          if (flashOverlay.lastChild.id !== 'widgetBackgroundOpacityOverlay') {
+            flashOverlay.removeChild(flashOverlay.lastChild);
+          }
+        }
+        // If for some reason the overlay isn't the first child, or to be super safe, ensure it exists or re-add it.
+        // For simplicity now, we assume it's there and the first child from initial HTML.
 
-        flashOverlay.classList.add('gif-flash'); // Base styling for GIF flash
+        const widgetOverlayElement = document.getElementById('widgetBackgroundOpacityOverlay');
+        if (widgetOverlayElement) {
+          widgetOverlayElement.style.display = applyBackgroundOpacity ? 'block' : 'none';
+        }
 
-        // Create and configure img element
+        flashOverlay.classList.add('gif-flash');
+
         const img = document.createElement('img');
         img.src = currentGifUrl;
         img.alt = 'Trade celebration GIF';
@@ -375,15 +446,33 @@
         // Add text below the gif
         const textContainer = document.createElement('div');
         textContainer.className = 'gif-text';
+        // Apply base text color from preset, individual parts can override
+        textContainer.style.color = activeColorPreset.colors.actionWord;
+
         tradeLines.forEach((line, index) => {
           const div = document.createElement('div');
           if (index === 0) {
             // Trader ID line
             div.textContent = line;
-            div.style.color = '#CBF8D8';
+            div.style.color = activeColorPreset.colors.walletAddress;
           } else {
-            // The action text + amount line
-            div.innerHTML = line; // Use innerHTML to render the styled HTML string
+            // The action text + amount line - contains spans that need specific colors
+            // The structure is: <span style="color: white;">ACTION</span> <span style="color: #E7FFB4;">AMOUNT</span>
+            // We need to parse this or, ideally, receive action and amount separately to color them.
+            // For now, let's assume the line is pre-formatted with spans, and we override those spans.
+            // A better approach would be to separate action and amount text before this point.
+
+            // Create a temporary div to parse the HTML string
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = line; // line is like: <span style="color: white;">bought</span> <span style="color: #E7FFB4;">1.00 SOL ($170)</span>
+
+            const actionSpan = tempDiv.children[0];
+            const amountSpan = tempDiv.children[1];
+
+            if (actionSpan) actionSpan.style.color = activeColorPreset.colors.actionWord;
+            if (amountSpan) amountSpan.style.color = activeColorPreset.colors.buyAmount;
+
+            div.innerHTML = tempDiv.innerHTML; // Use the modified HTML
           }
           textContainer.appendChild(div);
         });
@@ -439,10 +528,19 @@
 
           // Schedule the final cleanup after the CSS transition (0.2s)
           activeFlashFinalCleanupTimeoutId = setTimeout(() => {
-            flashOverlay.style.opacity = '0'; // Ensure fully transparent
-            flashOverlay.style.transform = 'scale(0.8)'; // Ensure fully scaled out
-            flashOverlay.innerHTML = ''; // Final clear of content
-            flashOverlay.classList.remove('gif-flash'); // Remove specific flash styling
+            flashOverlay.style.opacity = '0';
+            flashOverlay.style.transform = 'scale(0.8)';
+            // Selectively clear dynamic content again, leave overlay div
+            while (flashOverlay.children.length > 1) {
+              if (flashOverlay.lastChild.id !== 'widgetBackgroundOpacityOverlay') {
+                flashOverlay.removeChild(flashOverlay.lastChild);
+              }
+            }
+            flashOverlay.classList.remove('gif-flash');
+
+            const widgetOverlayElementCleanup = document.getElementById('widgetBackgroundOpacityOverlay');
+            if (widgetOverlayElementCleanup) widgetOverlayElementCleanup.style.display = 'none';
+
             console.log('Flash fully cleaned up.');
             activeFlashFinalCleanupTimeoutId = null; // This cleanup timeout has run
           }, 200); // CSS transition is 0.2s (from your #flash-overlay style)
@@ -513,6 +611,26 @@
         console.log(`Audio preset: Off or not specified (query was: ${audioPresetQuery}).`);
       }
 
+      // Parse Color Preset
+      const colorPresetQuery = params.get('colorPreset');
+      const foundPreset = colorPresets.find((p) => p.id === colorPresetQuery);
+      if (foundPreset) {
+        activeColorPreset = foundPreset;
+        console.log(`Color preset activated: ${activeColorPreset.name}`);
+      } else {
+        console.log(`Color preset: Default (Light) or not specified (query was: ${colorPresetQuery})`);
+      }
+
+      // Parse Background Opacity
+      const bgOpacityQuery = params.get('bgOpacity');
+      if (bgOpacityQuery === 'true') {
+        applyBackgroundOpacity = true;
+        console.log('Background opacity: Enabled');
+      } else {
+        applyBackgroundOpacity = false;
+        console.log('Background opacity: Disabled');
+      }
+
       // Parse Tiered Action Texts
       const textTier1Query = params.get('textTier1');
       if (textTier1Query) tierActionTexts[0] = textTier1Query;
@@ -562,20 +680,18 @@
                 }
               }
               const actionText =
-                currentTierIndexForText !== -1 ? tierActionTexts[currentTierIndexForText] : tierActionTexts[0]; // Fallback to Tier 1 text if needed
+                currentTierIndexForText !== -1 ? tierActionTexts[currentTierIndexForText] : tierActionTexts[0];
 
+              // Construct the second line with spans for dynamic coloring
+              // Note: The colors here are placeholders; they will be overridden by the preset in triggerFlash.
               tradeInfoToShow.push(
-                `<span style="color: white;">${actionText}</span> <span style="color: #E7FFB4;">${solAmountFormatted} SOL ($${usdAmount.toFixed(
-                  0,
-                )})</span>`,
+                `<span>${actionText}</span> <span>${solAmountFormatted} SOL ($${usdAmount.toFixed(0)})</span>`,
               );
               triggerFlash(usdAmount, tradeInfoToShow);
             } else {
               // Fallback if USD price is not available
               const actionText = tierActionTexts[0]; // Default to Tier 1 text if no USD amount
-              tradeInfoToShow.push(
-                `<span style="color: white;">${actionText}</span> <span style="color: #E7FFB4;">${solAmountFormatted} SOL</span>`,
-              );
+              tradeInfoToShow.push(`<span>${actionText}</span> <span>${solAmountFormatted} SOL</span>`);
               // Decide if flash should trigger without USD value, for now, it won't if usdAmount is not calculated
             }
           }
