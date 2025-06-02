@@ -554,9 +554,7 @@
       console.log('✅ WS open - attempting to subscribe to token events');
 
       const params = new URLSearchParams(window.location.search);
-      const tokenFromQuery = params.get('token');
-      const defaultToken = 'A3ZCEmG33dR6g29xjPZVvStei1RDNrQ4uDuvdY9pump';
-      const tokenToSubscribe = tokenFromQuery || defaultToken;
+      const tokenToSubscribe = params.get('token') || 'A3ZCEmG33dR6g29xjPZVvStei1RDNrQ4uDuvdY9pump';
 
       // Parse Tiered Value Thresholds
       const valueQueryT1 = params.get('value1');
@@ -622,25 +620,7 @@
       }
 
       // Parse Background Opacity
-      const bgOpacityQuery = params.get('bgOpacity');
-      if (bgOpacityQuery === 'true') {
-        applyBackgroundOpacity = true;
-        console.log('Background opacity: Enabled');
-      } else {
-        applyBackgroundOpacity = false;
-        console.log('Background opacity: Disabled');
-      }
-
-      // Parse Tiered Action Texts
-      const textTier1Query = params.get('textTier1');
-      if (textTier1Query) tierActionTexts[0] = textTier1Query;
-      const textTier2Query = params.get('textTier2');
-      if (textTier2Query) tierActionTexts[1] = textTier2Query;
-      const textTier3Query = params.get('textTier3');
-      if (textTier3Query) tierActionTexts[2] = textTier3Query;
-      console.log(
-        `Action texts set to: T1: "${tierActionTexts[0]}", T2: "${tierActionTexts[1]}", T3: "${tierActionTexts[2]}"`,
-      );
+      applyBackgroundOpacity = params.get('bgOpacity') === 'true';
 
       console.log(`Subscribing to token: ${tokenToSubscribe}`);
 

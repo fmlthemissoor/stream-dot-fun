@@ -347,25 +347,7 @@
       }
 
       // Background Opacity from URL
-      const bgOpacityQuery = params.get('bgOpacity');
-      if (bgOpacityQuery === 'true') {
-        applyBackgroundOpacity = true;
-        console.log('Preview background opacity: Enabled');
-      } else {
-        applyBackgroundOpacity = false;
-        console.log('Preview background opacity: Disabled');
-      }
-
-      // Tiered Action Texts
-      const textTier1Query = params.get('textTier1');
-      if (textTier1Query) tierActionTexts[0] = textTier1Query;
-      const textTier2Query = params.get('textTier2');
-      if (textTier2Query) tierActionTexts[1] = textTier2Query;
-      const textTier3Query = params.get('textTier3');
-      if (textTier3Query) tierActionTexts[2] = textTier3Query;
-      console.log(
-        `Preview action texts: T1: "${tierActionTexts[0]}", T2: "${tierActionTexts[1]}", T3: "${tierActionTexts[2]}"`,
-      );
+      applyBackgroundOpacity = params.get('bgOpacity') === 'true';
     }
 
     // Attempt to copy the full GIF parser from widget.html if it's somehow loaded or provide a stub

@@ -810,13 +810,7 @@
         if (valueThreshold3_val && !isNaN(parseFloat(valueThreshold3_val))) {
           params.set('value3', parseFloat(valueThreshold3_val));
         }
-        const defaultActionTexts = ['bought', 'aped', 'blasted'];
-        params.set('textTier1', defaultActionTexts[0]);
-        params.set('textTier2', defaultActionTexts[1]);
-        params.set('textTier3', defaultActionTexts[2]);
-        params.delete('gifTier1');
-        params.delete('gifTier2');
-        params.delete('gifTier3');
+
         selectedGifForTier.forEach((gifId, index) => {
           const gifOption = gifOptions.find((g) => g.id === gifId);
           if (gifOption && gifOption.url) {
@@ -825,10 +819,6 @@
         });
 
         const currentAudioPreset = audioOptions.find((a) => a.id === selectedAudioId);
-        params.delete('audioTier1');
-        params.delete('audioTier2');
-        params.delete('audioTier3');
-
         if (currentAudioPreset && currentAudioPreset.id !== 'audio4') {
           // 'audio4' is the ID for 'Off'
           const audioPresetName = currentAudioPreset.name.toLowerCase().replace(/\s+/g, '-');
@@ -850,12 +840,13 @@
         }
       } else {
         params.delete('token');
+        params.delete('value1');
+        params.delete('value2');
+        params.delete('value3');
         params.delete('gifTier1');
         params.delete('gifTier2');
         params.delete('gifTier3');
-        params.delete('audioTier1');
-        params.delete('audioTier2');
-        params.delete('audioTier3');
+        params.delete('audio');
         params.delete('colorPreset');
         params.delete('bgOpacity');
         let message = defaultUrlMessage;

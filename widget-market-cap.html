@@ -4,20 +4,45 @@
 <head>
   <meta charset="utf-8" />
   <style>
+    :root {
+      /* Default pink */
+      --market-cap-text-color: #a3be8c;
+      --goal-text-color: #b48ead;
+      --progress-bar-fill-color: #af1f5a;
+      --progress-percent-text-color: #2e3440;
+    }
+
     html,
     body {
       margin: 0;
       overflow: hidden;
       background: transparent;
       font-family: 'Arial', sans-serif;
-      width: 400px;
-      height: 400px;
+      width: 600px;
+      height: 600px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      font-size: 16px;
+      font-size: 24px;
       /* Base font size for rem calculation */
+      position: relative;
+      /* For overlay positioning */
+    }
+
+    #background-opacity-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-image: url('./public/images/opaque-background.png');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      display: none;
+      z-index: -1;
+      /* Behind content */
     }
 
     #widget-container {
@@ -29,6 +54,9 @@
       justify-content: center;
       /* Replaces space-y-3 */
       gap: 0.75rem;
+      position: relative;
+      /* Ensure content is above overlay */
+      z-index: 1;
     }
 
     #market-cap-display {
@@ -37,16 +65,15 @@
       line-height: 2.25rem;
       /* font-bold */
       font-weight: 700;
-      /* Existing color */
-      color: #a3be8c;
+      color: var(--market-cap-text-color);
     }
 
     #goal-display {
       /* text-xl */
       font-size: 1.25rem;
       line-height: 1.75rem;
-      /* Existing color */
-      color: #b48ead;
+      color: var(--goal-text-color);
+      font-weight: 600;
     }
 
     #progress-section {
@@ -76,13 +103,13 @@
     }
 
     #marketCapProgress::-webkit-progress-value {
-      background-color: #af1f5a;
+      background-color: var(--progress-bar-fill-color);
       border-radius: 0.5rem;
     }
 
     #marketCapProgress::-moz-progress-bar {
       /* Styles the filled part in Firefox */
-      background-color: #af1f5a;
+      background-color: var(--progress-bar-fill-color);
       border-radius: 0.5rem;
     }
 
@@ -90,10 +117,11 @@
       /* text-lg */
       font-size: 1.125rem;
       line-height: 1.75rem;
+      /* font-semibold */
+      font-weight: 600;
       /* mt-2 */
       margin-top: 0.5rem;
-      /* Existing color */
-      color: #2e3440;
+      color: var(--progress-percent-text-color);
     }
 
     #error-message {
@@ -109,6 +137,7 @@
 </head>
 
 <body>
+  <div id="background-opacity-overlay"></div>
   <div id="widget-container">
     <div id="market-cap-display">Market Cap: Loading...</div>
     <div id="goal-display">Goal: $<span id="cap-goal-display">N/A</span></div>
@@ -127,6 +156,7 @@
     const goalDisplayElement = document.getElementById('goal-display');
     const progressSectionElement = document.getElementById('progress-section');
     const errorMessageDiv = document.getElementById('error-message');
+    const backgroundOpacityOverlayElement = document.getElementById('background-opacity-overlay');
 
     let currentMarketCap = 0;
     let capGoal = 0; // Default, will be overridden by URL param
@@ -135,6 +165,45 @@
     // Cache for SOL to USD price
     let solPriceCache = { price: null, timestamp: 0, isFetching: false };
     const SOL_PRICE_CACHE_DURATION = 60 * 1000; // Cache SOL price for 1 minute
+
+    const marketCapColorPresets = {
+      light: {
+        marketCapText: '#FFFFFF',
+        goalText: '#cbf8d8',
+        progressBarFill: '#cbf8d8',
+        progressPercentText: '#FFFFFF',
+      },
+      dark: {
+        marketCapText: '#000000',
+        goalText: '#8dff9d',
+        progressBarFill: '#8dff9d',
+        progressPercentText: '#000000',
+      },
+      bright: {
+        marketCapText: '#8dff9d',
+        goalText: '#ffe166',
+        progressBarFill: '#ffe166',
+        progressPercentText: '#FFFFFF',
+      },
+    };
+
+    function applyWidgetStyles(presetId = 'light', hasBgOpacity = false) {
+      const preset = marketCapColorPresets[presetId] || marketCapColorPresets.light;
+
+      if (backgroundOpacityOverlayElement) {
+        backgroundOpacityOverlayElement.style.display = hasBgOpacity ? 'block' : 'none';
+      }
+
+      document.documentElement.style.setProperty('--market-cap-text-color', preset.marketCapText);
+      document.documentElement.style.setProperty('--goal-text-color', preset.goalText);
+      document.documentElement.style.setProperty('--progress-percent-text-color', preset.progressPercentText);
+      document.documentElement.style.setProperty('--progress-bar-fill-color', preset.progressBarFill);
+
+      // Re-apply to body directly for immediate effect if needed, though CSS vars should work.
+      if (marketCapDisplay) marketCapDisplay.style.color = preset.marketCapText;
+      if (goalDisplayElement) goalDisplayElement.style.color = preset.goalText;
+      if (progressTextElement) progressTextElement.style.color = preset.progressPercentText;
+    }
 
     async function fetchAndCacheSolPriceUSD() {
       if (solPriceCache.isFetching) {
@@ -198,19 +267,6 @@
           });
         }
         marketCapDisplay.textContent = `Market Cap: $${formattedMarketCap}`;
-
-        if (currentMarketCap < 100000) {
-          marketCapDisplay.style.color = '#ECEFF4'; // White
-        } else if (currentMarketCap >= 100000 && currentMarketCap < 300000) {
-          marketCapDisplay.style.color = '#2FA781';
-        } else {
-          marketCapDisplay.style.color = '#DCC13D';
-        }
-      } else if (marketCapDisplay.textContent.includes('Loading...')) {
-        marketCapDisplay.style.color = '#a3be8c'; // Default loading color
-      } else {
-        marketCapDisplay.textContent = 'Market Cap: N/A';
-        marketCapDisplay.style.color = '#a3be8c'; // Default N/A color
       }
 
       if (capGoal > 0) {
@@ -220,11 +276,21 @@
         const progressPercentage = Math.min((currentMarketCap / capGoal) * 100, 100);
         if (marketCapProgressElement) marketCapProgressElement.value = progressPercentage;
         if (progressTextElement) progressTextElement.textContent = `${progressPercentage.toFixed(0)}%`;
-        if (capGoalDisplaySpan)
-          capGoalDisplaySpan.textContent = capGoal.toLocaleString(undefined, {
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 0,
-          });
+
+        if (capGoalDisplaySpan) {
+          let formattedGoal;
+          if (capGoal >= 1000000) {
+            formattedGoal = `${(capGoal / 1000000).toFixed(2)}m`;
+          } else if (capGoal >= 10000) {
+            formattedGoal = `${(capGoal / 1000).toFixed(0)}k`;
+          } else {
+            formattedGoal = capGoal.toLocaleString(undefined, {
+              minimumFractionDigits: 0,
+              maximumFractionDigits: 0,
+            });
+          }
+          capGoalDisplaySpan.textContent = formattedGoal;
+        }
       } else {
         if (goalDisplayElement) goalDisplayElement.style.display = 'none';
         if (progressSectionElement) progressSectionElement.style.display = 'none';
@@ -260,6 +326,14 @@
         // No error displayed, as it's optional
         capGoal = 0; // Ensure capGoal is 0 if not validly provided
       }
+
+      // Apply styles based on URL parameters
+      let colorPresetParam = params.get('colorPreset');
+      if (!colorPresetParam || !['light', 'dark', 'bright'].includes(colorPresetParam)) {
+        colorPresetParam = 'light'; // Default to 'light' if invalid or not provided
+      }
+      const bgOpacityParam = params.get('bgOpacity') === 'true';
+      applyWidgetStyles(colorPresetParam, bgOpacityParam);
 
       updateDisplay(); // Initial display update with params
 
