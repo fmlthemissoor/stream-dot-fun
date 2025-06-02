@@ -285,12 +285,14 @@
 
             <div class="relative z-10 w-full flex flex-col items-center justify-center text-center space-y-4">
               <!-- Market Cap Text -->
-              <div id="previewMarketCapDisplayMc" class="block text-2xl font-bold leading-tight">{/* Content will be set
-                by JS */}</div>
+              <div id="previewMarketCapDisplayMc" class="block text-2xl font-bold leading-tight">
+                {/* Content will be set by JS */}
+              </div>
 
               <!-- Goal Text -->
-              <div id="previewGoalDisplayMc" class="block text-xl font-semibold leading-tight">{/* Content will be set
-                by JS */}</div>
+              <div id="previewGoalDisplayMc" class="block text-xl font-semibold leading-tight">
+                {/* Content will be set by JS */}
+              </div>
 
               <!-- Progress Bar and Percentage -->
               <div class="w-full flex flex-col items-center justify-center">
@@ -497,7 +499,8 @@
         !previewGoalDisplayMc ||
         !previewProgressBarContainerMc ||
         !previewProgressBarFillMc ||
-        !previewProgressPercentTextMc
+        !previewProgressPercentTextMc ||
+        !marketCapGoalInput
       )
         return;
 
@@ -509,10 +512,8 @@
           marketCapPreviewBoxMc.style.backgroundColor = preset.colors.previewBoxBG;
         }
 
-        // --- Number Formatting Logic (from widget-market-cap.html) ---
-        const exampleMarketCap = 1234567; // Example value for preview
-        const exampleGoal = 2000000; // Example value for preview
-
+        // --- Market Cap Display (always visible) ---
+        const exampleMarketCap = 1234567; // Example value for preview formatting
         let formattedMarketCap;
         if (exampleMarketCap >= 1000000) {
           formattedMarketCap = `${(exampleMarketCap / 1000000).toFixed(2)}m`;
@@ -524,28 +525,57 @@
             maximumFractionDigits: 0,
           });
         }
-
-        let formattedGoal;
-        if (exampleGoal >= 1000000) {
-          formattedGoal = `${(exampleGoal / 1000000).toFixed(2)}m`;
-        } else if (exampleGoal >= 10000) {
-          formattedGoal = `${(exampleGoal / 1000).toFixed(0)}k`;
-        } else {
-          formattedGoal = exampleGoal.toLocaleString(undefined, {
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 0,
-          });
-        }
-        // --- End Number Formatting ---
-
         previewMarketCapDisplayMc.textContent = `Market Cap: $${formattedMarketCap}`;
         previewMarketCapDisplayMc.style.color = preset.colors.marketCapText;
 
-        previewGoalDisplayMc.textContent = `Goal: $${formattedGoal}`;
-        previewGoalDisplayMc.style.color = preset.colors.goalText;
+        // --- Goal and Progress Bar Display (conditional) ---
+        const marketCapGoalRaw = marketCapGoalInput.value.trim();
+        let marketCapGoalVal = null;
+        let isGoalEffectivelySet = false;
 
-        previewProgressBarFillMc.style.backgroundColor = preset.colors.progressBarFill;
-        previewProgressPercentTextMc.style.color = preset.colors.progressPercentText;
+        if (marketCapGoalRaw !== '') {
+          const marketCapGoalStr = marketCapGoalRaw.replace(/[^\d.-]/g, '');
+          const parsedVal = parseFloat(marketCapGoalStr);
+          if (!isNaN(parsedVal) && parsedVal > 0) {
+            marketCapGoalVal = parsedVal;
+            isGoalEffectivelySet = true;
+          }
+        }
+
+        const progressSectionElement = previewProgressBarContainerMc.parentElement;
+
+        if (isGoalEffectivelySet && marketCapGoalVal !== null) {
+          previewGoalDisplayMc.style.display = 'block'; // Or its default display
+          if (progressSectionElement) progressSectionElement.style.display = 'flex'; // Or its default display
+
+          let formattedGoal;
+          if (marketCapGoalVal >= 1000000) {
+            formattedGoal = `${(marketCapGoalVal / 1000000).toFixed(2)}m`;
+          } else if (marketCapGoalVal >= 10000) {
+            formattedGoal = `${(marketCapGoalVal / 1000).toFixed(0)}k`;
+          } else {
+            formattedGoal = marketCapGoalVal.toLocaleString(undefined, {
+              minimumFractionDigits: 0,
+              maximumFractionDigits: 0,
+            });
+          }
+          previewGoalDisplayMc.textContent = `Goal: $${formattedGoal}`;
+          previewGoalDisplayMc.style.color = preset.colors.goalText;
+
+          previewProgressBarFillMc.style.backgroundColor = preset.colors.progressBarFill;
+          // Example progress, real progress would need current market cap
+          previewProgressBarFillMc.style.width = '60%';
+          previewProgressPercentTextMc.textContent = '60%';
+          previewProgressPercentTextMc.style.color = preset.colors.progressPercentText;
+        } else {
+          previewGoalDisplayMc.style.display = 'none';
+          previewGoalDisplayMc.textContent = ''; // Clear content
+          if (progressSectionElement) progressSectionElement.style.display = 'none';
+
+          // Optionally clear progress bar details if they were visible before
+          previewProgressBarFillMc.style.width = '0%';
+          previewProgressPercentTextMc.textContent = '';
+        }
       }
       updateMarketCapPreviewBackgroundOpacityEffect();
     }
@@ -721,11 +751,13 @@
           tokenAddressInput.addEventListener('input', () => {
             validateInputs();
             generateUrl();
+            updateMarketCapPreviewColors();
           });
         if (marketCapGoalInput)
           marketCapGoalInput.addEventListener('input', () => {
             validateInputs();
             generateUrl();
+            updateMarketCapPreviewColors();
           });
         if (copyBtnElement) copyBtnElement.addEventListener('click', copyToClipboard);
 
