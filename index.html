@@ -275,7 +275,12 @@
             Click a GIF below to assign it to the next available tier (Tier 1 &rarr; Tier 2 &rarr; Tier 3).<br />
             Use the '&#x2715;' button on a selection above to remove it.
           </p>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4" id="gifOptionsContainer">
+          <div id="gifCategoryTabsContainer" class="mb-4 flex flex-wrap gap-2 justify-center">
+            <!-- Tabs will be rendered here by JavaScript -->
+          </div>
+          <div
+            class="grid grid-cols-2 sm:grid-cols-4 gap-4 overflow-y-auto max-h-[33.5rem] p-2 border border-config-input-border rounded-lg"
+            id="gifOptionsContainer">
             <!-- GIF options will be dynamically inserted here by JavaScript -->
           </div>
         </div>
@@ -346,16 +351,139 @@
     </div>
   </div>
 
-  <script>
+  <script type="module">
+    const AllGifsFromJs = {
+      Animals: [
+        'https://emoji.discadia.com/emojis/16ea3dff-17b3-4b25-981e-35ff6a4beb12.gif',
+        'https://emoji.discadia.com/emojis/7e5961b3-27f6-416d-952e-5d1d7775dfca.gif',
+        'https://emoji.discadia.com/emojis/051dc44b-36de-4991-9e28-d3d0fa49275b.GIF',
+        'https://emoji.discadia.com/emojis/20742bb2-afa8-472b-a082-f90aa3ba09cc.gif',
+        'https://emoji.discadia.com/emojis/c447f835-6a4d-4057-bf82-0ba0025899be.GIF',
+        'https://emoji.discadia.com/emojis/36ff126c-cc29-4575-9d40-3d2456fad630.gif',
+        'https://emoji.discadia.com/emojis/246c19d8-1553-480d-8dff-807ed51affbe.gif',
+        'https://emoji.discadia.com/emojis/0f645b48-9e74-4a1a-b300-660b549663ad.gif',
+        'https://emoji.discadia.com/emojis/84a25117-5b56-4c47-a41b-46d23600f540.gif',
+        'https://emoji.discadia.com/emojis/abd58804-614d-4c91-8141-8511ba769ce1.gif',
+        'https://emoji.discadia.com/emojis/a80acc00-4589-4eb5-8947-19ff417524fb.gif',
+        'https://emoji.discadia.com/emojis/17744163-e275-4ce3-84e4-d8a1a7cfd402.GIF',
+        'https://emoji.discadia.com/emojis/ab010ffa-5937-4331-9bb3-3e45757f9270.GIF',
+        'https://emoji.discadia.com/emojis/9d030922-3a4f-4890-ae6c-f60927cb46c6.gif',
+        'https://emoji.discadia.com/emojis/ef59a855-f905-432f-8343-1e28ec9eb07d.gif',
+        'https://emoji.discadia.com/emojis/Confused_Dog.gif',
+        'https://emoji.discadia.com/emojis/2b61ca79-dccf-4994-a8e9-5e6a22be72f1.GIF',
+      ],
+      Dance: [
+        'https://emoji.discadia.com/emojis/9fa603df-4864-439b-b78d-544c7f78cdca.gif',
+        'https://emoji.discadia.com/emojis/d3897e57-3a33-4136-a6bb-882343233261.gif',
+        'https://emoji.discadia.com/emojis/0e5a9fc6-c4c6-4dde-a83f-f5305ca7ce7c.gif',
+        'https://emoji.discadia.com/emojis/8c137b4f-d1af-4a61-a3d1-b2709aa50daf.gif',
+        'https://emoji.discadia.com/emojis/79e93a1a-0fdf-41fa-a0ed-a44f125f1fb5.gif',
+        'https://emoji.discadia.com/emojis/f1e6b317-6ffe-40e4-9af8-117d36636c6f.gif',
+        'https://emoji.discadia.com/emojis/ff7b89a9-888e-414e-9f33-b5d585c72eed.gif',
+        'https://emoji.discadia.com/emojis/6f3f493b-fb59-4037-9e48-89373178d4bb.gif',
+        'https://emoji.discadia.com/emojis/5d98a9f3-3566-4f5b-aa45-e35078854d4a.gif',
+        'https://emoji.discadia.com/emojis/0dcfa262-39b8-4d96-b7cf-b1926ad8e9cc.gif',
+        'https://emoji.discadia.com/emojis/cc378f9c-d1b2-4fd6-bad2-295a843f5fc8.gif',
+        'https://emoji.discadia.com/emojis/c3ac06a7-37a8-40dd-aa6f-0cb5129df429.gif',
+        'https://emoji.discadia.com/emojis/13a6621b-cfbe-4040-8ac2-3c5f0ee25be9.gif',
+      ],
+      Memes: [
+        'https://emoji.discadia.com/emojis/7328286e-2ac6-4d86-8b7f-c0f0b49eb6eb.gif',
+        'https://emoji.discadia.com/emojis/79503bd8-dde6-4554-a3cc-435b04284d3d.GIF',
+        'https://emoji.discadia.com/emojis/6c08dbae-5c40-49a2-ae84-3fd0205e7882.GIF',
+        'https://emoji.discadia.com/emojis/efdd6402-4101-4d24-afec-e8494b96dbd5.GIF',
+        'https://emoji.discadia.com/emojis/40e7ae72-0158-488c-905b-53933d82f077.gif',
+        'https://emoji.discadia.com/emojis/ccb09b67-7ee9-4b65-bdb4-5187103536bf.gif',
+        'https://emoji.discadia.com/emojis/c635e692-68d7-47f3-9143-9871b8b00ef2.gif',
+        'https://emoji.discadia.com/emojis/b3f0414d-99df-4c33-bdff-1f847648419d.gif',
+        'https://emoji.discadia.com/emojis/039cbc13-1468-4b0a-bbea-5768e0e23a50.gif',
+        'https://emoji.discadia.com/emojis/25f03d33-40e6-457c-a56c-09420da7ba4d.gif',
+        'https://emoji.discadia.com/emojis/8a5fc00e-6123-4953-b26c-3d92b967c4d6.GIF',
+        'https://emoji.discadia.com/emojis/93c58a39-7e79-4f5d-a7d8-4ddd35063d0d.gif',
+        'https://emoji.discadia.com/emojis/6a89df8a-8efe-4613-8db9-f96f18e57ce4.GIF',
+      ],
+      Money: [
+        'https://emoji.discadia.com/emojis/45a3f5e5-be26-42bd-bbe3-14e13d2a82b3.gif',
+        'https://emoji.discadia.com/emojis/5ef13e78-3a0b-421e-ac28-e77ebbf4d078.GIF',
+        'https://emoji.discadia.com/emojis/bba4850f-b177-412c-8827-e433c18f48f5.gif',
+        'https://emoji.discadia.com/emojis/a4293256-fb21-4341-b8e2-bd216f93cf46.gif',
+        'https://emoji.discadia.com/emojis/a0e70217-4b4d-4416-adef-2c1bde45ae0f.GIF',
+        'https://emoji.discadia.com/emojis/3329c40d-e158-49b7-8afb-e71c993ec3e2.GIF',
+        'https://emoji.discadia.com/emojis/cfb4e148-1662-46c0-affc-66674b85791a.GIF',
+        'https://emoji.discadia.com/emojis/b23c12cb-ac14-4537-8869-7f46e28167e9.GIF',
+        'https://emoji.discadia.com/emojis/f3917355-6d36-431a-992d-3e2ea1ac4678.GIF',
+        'https://emoji.discadia.com/emojis/2bcd87d9-9fab-45a0-a8ca-4ca5ebf36a19.gif',
+        'https://emoji.discadia.com/emojis/7423ce5b-d111-423e-bfcb-c10925f70fdf.gif',
+        'https://emoji.discadia.com/emojis/fad65b2e-e48f-44f7-a89c-71f2317295a4.GIF',
+        'https://emoji.discadia.com/emojis/96c6819f-c57e-4ca6-b5c2-e34210ea4e70.GIF',
+        'https://emoji.discadia.com/emojis/a6b5a066-5a01-48d2-a69c-2569fe982419.GIF',
+        'https://emoji.discadia.com/emojis/72ee21e2-e28b-4f25-baa0-b06870abce7c.GIF',
+        'https://emoji.discadia.com/emojis/ea64a2e3-0527-40dd-af23-4ac91397014e.GIF',
+        'https://emoji.discadia.com/emojis/cc252f92-86d6-4173-b9f0-c8d5ff5f75c7.GIF',
+      ],
+      NSFW: [
+        'https://emoji.discadia.com/emojis/de207f9f-2e1f-43ea-942f-a895daaaaa30.gif',
+        'https://emoji.discadia.com/emojis/62c5eb93-ea63-4aeb-9e29-037367a0dfe8.gif',
+        'https://emoji.discadia.com/emojis/55101801-2d00-4375-ade9-d3cdb76a0855.GIF',
+        'https://emoji.discadia.com/emojis/3849d3ca-fef6-4b30-9742-6460f917ffb7.GIF',
+        'https://emoji.discadia.com/emojis/9dd333bf-bc06-4fca-96e8-cdc03180d255.gif',
+        'https://emoji.discadia.com/emojis/4c2e98d9-bc76-405c-bfe4-beeaa2fc2c97.gif',
+      ],
+      Pepe: [
+        'https://emoji.discadia.com/emojis/7e00c2eb-f51a-4138-a9c9-4b95f04a8ea3.gif',
+        'https://emoji.discadia.com/emojis/eb2878e5-c9cd-4824-89d5-3f8787e9dad2.GIF',
+        'https://emoji.discadia.com/emojis/d67c7e72-fdfb-41d7-aab3-8f8bfc1fc149.gif',
+        'https://emoji.discadia.com/emojis/4220a066-4937-4ccc-b0d9-1cd07e291c80.gif',
+        'https://emoji.discadia.com/emojis/12ac48c6-7b71-41cf-8de7-d9ef6b7aef38.gif',
+        'https://emoji.discadia.com/emojis/2f3ff971-63d9-4b03-b235-d439e41cf30c.gif',
+        'https://emoji.discadia.com/emojis/1975af4c-7b4a-447c-8757-fa4a5ccbbfd8.gif',
+        'https://emoji.discadia.com/emojis/4489a92a-ac18-44ab-8f89-144d4cd2b622.GIF',
+        'https://emoji.discadia.com/emojis/e00f2bce-6fff-4871-aef7-5f63e28a1916.GIF',
+        'https://emoji.discadia.com/emojis/7a64d498-77ab-438b-936a-9154ac941799.GIF',
+        'https://emoji.discadia.com/emojis/10f4752a-6dd3-4c06-a649-797a02bff068.GIF',
+        'https://emoji.discadia.com/emojis/48393dbe-6ee0-4617-9d9d-57881ff3e92c.GIF',
+        'https://emoji.discadia.com/emojis/5ef13e78-3a0b-421e-ac28-e77ebbf4d078.GIF',
+        'https://emoji.discadia.com/emojis/99ac4629-930e-4404-ad0c-4f16ac770495.GIF',
+        'https://emoji.discadia.com/emojis/5ef13e78-3a0b-421e-ac28-e77ebbf4d078.GIF',
+        'https://emoji.discadia.com/emojis/dfbcbd1f-f53a-4561-bcf2-8ad41ac595e4.gif',
+        'https://emoji.discadia.com/emojis/a8045147-fe72-4f1d-8d93-a113ed7fc833.gif',
+        'https://emoji.discadia.com/emojis/89182000-2c6a-47fc-807c-53ba7034a6d4.gif',
+        'https://emoji.discadia.com/emojis/c861ca71-46be-4149-a7a7-974d483083ac.gif',
+        'https://emoji.discadia.com/emojis/86b924f9-452f-415a-bc0e-e4e3cfc56cce.gif',
+        'https://emoji.discadia.com/emojis/72e26cbc-254e-4064-94b9-1daec6a476f8.GIF',
+        'https://emoji.discadia.com/emojis/PepeDab.gif',
+        'https://emoji.discadia.com/emojis/b8341244-65ed-44a8-8367-5acef7d9de1d.GIF',
+        'https://media.tenor.com/2jyXimGaXXkAAAAj/peepo-hyperyump.gif',
+        'https://media.tenor.com/6IMNnDDZ_owAAAAi/peepodj.gif',
+        'https://media.tenor.com/WdQclWElveUAAAAi/peeposhake.gif',
+        'https://media.tenor.com/OSWzzKQ_ox4AAAAi/salami-pepo.gif',
+        'https://media.tenor.com/3OVWEW4Cw50AAAAj/feelsdankman-feelsdank.gif',
+        'https://media.tenor.com/r42sEdmyrcgAAAAi/pepega-pepe-the-frog.gif',
+        'https://media.tenor.com/MKKK91P4LvYAAAAi/petthepeepo-pepe-the-frog.gif',
+      ],
+      Trump: [
+        'https://emoji.discadia.com/emojis/f2b59b66-d22d-49a4-be9d-87281e2bf9d6.GIF',
+        'https://emoji.discadia.com/emojis/2da3a302-dc96-4388-8846-6f0dd839ade0.GIF',
+        'https://emoji.discadia.com/emojis/39640052-9b72-4f9e-a955-6a783ee00187.GIF',
+        'https://emoji.discadia.com/emojis/460f4a66-dff2-48df-a541-88d5676fbc44.gif',
+        'https://emoji.discadia.com/emojis/7e3e7d1f-2859-495c-965e-04da2dfb155b.GIF',
+        'https://emoji.discadia.com/emojis/7cf6863c-6912-47fb-a2ae-7545950158fe.GIF',
+        'https://emoji.discadia.com/emojis/51fd04d7-da4f-4e4c-a4dd-a0da02817303.gif',
+      ],
+    };
+
     const EARLY_ACCESS_CODE = 'STRDF';
     const ACCESS_DURATION_SECONDS = 24 * 60 * 60; // Cache duration: 24 hours
 
     // --- Configuration Page JS (variables, functions, element getters) ---
     const defaultPreviewGif =
       'https://i.giphy.com/media/v1.Y2lkPTc5MGI3NjExbHNqZm1yaWhovemQ1N3ZlMHB0NnNnaGdtZGI3dXQ5dGZzNW51ZHBmcyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/3o6ZtpxSZbQRR7d0gU/giphy.gif';
+    let gifOptions = [];
     let selectedGifForTier = [null, null, null];
     let activePreviewTierIndex = 0;
     let selectedAudioId = 'audio1';
+    let currentGifCategory = 'All';
+    let ALL_GIF_CATEGORIES = ['All'];
 
     const colorPresets = [
       {
@@ -376,21 +504,6 @@
     ];
     let selectedColorPresetId = 'light'; // Default preset
     let addBackgroundOpacity = false;
-
-    const gifOptions = [
-      { id: 'gif1', name: 'GIF name 1', url: 'https://media.tenor.com/2jyXimGaXXkAAAAj/peepo-hyperyump.gif' },
-      { id: 'gif2', name: 'GIF name 2', url: 'https://media.tenor.com/6IMNnDDZ_owAAAAi/peepodj.gif' },
-      { id: 'gif3', name: 'GIF name 3', url: 'https://media.tenor.com/WdQclWElveUAAAAi/peeposhake.gif' },
-      { id: 'gif4', name: 'GIF name 4', url: 'https://media.tenor.com/OSWzzKQ_ox4AAAAi/salami-pepo.gif' },
-      { id: 'gif5', name: 'GIF name 5', url: 'https://media.tenor.com/dPYNJASNrIkAAAAi/pepe-money-rain.gif' },
-      { id: 'gif6', name: 'GIF name 6', url: 'https://media.tenor.com/3OVWEW4Cw50AAAAj/feelsdankman-feelsdank.gif' },
-      { id: 'gif7', name: 'GIF name 7', url: 'https://media.tenor.com/r42sEdmyrcgAAAAi/pepega-pepe-the-frog.gif' },
-      {
-        id: 'gif8',
-        name: 'GIF name 8',
-        url: 'https://media.tenor.com/MKKK91P4LvYAAAAi/petthepeepo-pepe-the-frog.gif',
-      },
-    ];
 
     const audioOptions = [
       {
@@ -536,16 +649,60 @@
       }
     }
 
+    function renderGifCategoryTabs() {
+      const tabsContainer = document.getElementById('gifCategoryTabsContainer');
+      if (!tabsContainer) return;
+      tabsContainer.innerHTML = '';
+
+      ALL_GIF_CATEGORIES.forEach((category) => {
+        const tabButton = document.createElement('button');
+        tabButton.textContent = category;
+        let tabClasses =
+          'btn btn-sm normal-case border hover:border-custom-pink/70 text-white transition-colors duration-150';
+        if (category === currentGifCategory) {
+          tabClasses += ' bg-custom-pink/30 border-custom-pink';
+        } else {
+          tabClasses += ' bg-config-input-bg border-config-input-border';
+        }
+        tabButton.className = tabClasses;
+        tabButton.addEventListener('click', () => {
+          if (currentGifCategory === category) return;
+          currentGifCategory = category;
+          renderGifCategoryTabs();
+          renderGifOptions();
+        });
+        tabsContainer.appendChild(tabButton);
+      });
+    }
+
     function renderGifOptions() {
       const container = document.getElementById('gifOptionsContainer');
       if (!container) return;
       container.innerHTML = '';
-      gifOptions.forEach((gif) => {
+
+      const gifsToRender =
+        currentGifCategory === 'All' || !gifOptions.some((gif) => gif.category === currentGifCategory)
+          ? gifOptions
+          : gifOptions.filter((gif) => gif.category === currentGifCategory);
+
+      if (!gifOptions || gifOptions.length === 0) {
+        container.innerHTML =
+          '<p class="col-span-full text-center text-config-placeholder-text py-10">No GIFs loaded. Check `gifs.js`.</p>';
+        return;
+      }
+
+      if (gifsToRender.length === 0) {
+        container.innerHTML = `<p class="col-span-full text-center text-config-placeholder-text py-10">No GIFs available for the '${currentGifCategory}' category.</p>`;
+        return;
+      }
+
+      gifsToRender.forEach((gif) => {
         const clickedGifId = gif.id;
         const card = document.createElement('div');
         const isSelectedForAnyTier = selectedGifForTier.includes(clickedGifId);
         card.className = `card bg-config-input-bg border ${isSelectedForAnyTier ? 'border-custom-pink' : 'border-config-input-border hover:border-custom-pink/70'
           } rounded-lg cursor-pointer transition-all duration-200 ease-in-out relative group`;
+
         let badgeHTML = '';
         let assignedTiersStrings = [];
         selectedGifForTier.forEach((assignedGifIdInTier, index) => {
@@ -553,8 +710,9 @@
             assignedTiersStrings.push(`Tier ${index + 1}`);
           }
         });
+
         if (assignedTiersStrings.length > 0) {
-          badgeHTML = `<div class="badge bg-custom-pink text-white absolute top-1 left-1 text-xs p-2.5">${assignedTiersStrings.join(
+          badgeHTML = `<div class="badge bg-custom-pink text-white absolute top-1 left-1 text-xs p-2.5 z-10">${assignedTiersStrings.join(
             ', ',
           )}</div>`;
         }
@@ -994,26 +1152,48 @@
 
         assignConfigurationElements(); // Assign DOM elements
 
-        // Critical check for core elements needed for initialization
-        if (
-          !previewGifElement ||
-          !generatedUrlElement ||
-          !tokenAddressInput ||
-          !valueThresholdInput1 ||
-          !copyBtnElement ||
-          !generatePreviewLinkCheckbox ||
-          !colorPresetOptionsContainer ||
-          !addBackgroundOpacityCheckbox ||
-          !previewWalletAddressElement ||
-          !previewActionWordElement ||
-          !previewBuyAmountElement ||
-          !previewBoxElement ||
-          !backgroundOpacityOverlayElement
-        ) {
-          console.error('Core configuration page elements not found. Cannot initialize.');
-          showAccessSection(true);
-          if (accessErrorMessage) accessErrorMessage.textContent = 'Error loading configuration. Please try again.';
-          return;
+        // Populate gifOptions and ALL_GIF_CATEGORIES from inlined AllGifsFromJs
+        try {
+          let gifIdCounter = 0;
+          gifOptions = []; // Reset/initialize
+          const loadedCategories = new Set();
+
+          if (typeof AllGifsFromJs === 'object' && AllGifsFromJs !== null) {
+            for (const category in AllGifsFromJs) {
+              if (Object.hasOwnProperty.call(AllGifsFromJs, category) && Array.isArray(AllGifsFromJs[category])) {
+                loadedCategories.add(category);
+                AllGifsFromJs[category].forEach((url, index) => {
+                  const gifName = `${category} GIF ${index + 1}`; // Simple name generation
+                  const gifId = `gif_${category.toLowerCase().replace(/[^a-z0-9]/g, '_')}_${index}_${gifIdCounter++}`;
+                  gifOptions.push({
+                    id: gifId,
+                    name: gifName,
+                    url: url,
+                    category: category,
+                  });
+                });
+              }
+            }
+            ALL_GIF_CATEGORIES = ['All', ...Array.from(loadedCategories).sort()];
+          }
+
+          if (gifOptions.length === 0) {
+            // Check if any GIFs were processed
+            console.warn('No GIFs were processed from AllGifsFromJs. Check its structure.');
+            // ALL_GIF_CATEGORIES is already ['All'] if nothing loaded
+            const gifOptionsCont = document.getElementById('gifOptionsContainer');
+            if (gifOptionsCont)
+              gifOptionsCont.innerHTML =
+                '<p class="col-span-full text-center text-config-placeholder-text py-10">No GIFs available. Configuration might be missing.</p>';
+          }
+        } catch (e) {
+          console.error('Error processing inlined GIF data (AllGifsFromJs):', e);
+          gifOptions = [];
+          ALL_GIF_CATEGORIES = ['All']; // Fallback
+          const gifOptionsCont = document.getElementById('gifOptionsContainer');
+          if (gifOptionsCont)
+            gifOptionsCont.innerHTML =
+              '<p class="col-span-full text-center text-config-placeholder-text py-10">Error loading GIFs. Check console.</p>';
         }
 
         selectedGifForTier = [null, null, null];
@@ -1024,15 +1204,16 @@
 
         renderPreviewTabs();
         renderSelectedTierGifs();
+        renderGifCategoryTabs();
         renderGifOptions();
         updatePreviewGif();
-        updatePreviewDynamicTextContent(); // Changed from updatePreviewText
+        updatePreviewDynamicTextContent();
         renderAudioOptions();
         updateAudioPlayer();
         renderColorPresetOptions();
         renderBackgroundOpacityCheckbox();
-        updatePreviewBackgroundOpacityEffect(); // Initialize opacity effect display
-        generateUrl(); // Initial URL generation
+        updatePreviewBackgroundOpacityEffect();
+        generateUrl();
 
         // Add event listeners (ensure elements exist before adding listeners)
         if (tokenAddressInput)
