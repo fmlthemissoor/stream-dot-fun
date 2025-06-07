@@ -1,0 +1,28 @@
+html,
+body {
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+  width: 600px;
+  height: 600px;
+  /* Base font size for rem calculation */
+  font-size: 16px;
+}
+
+/* TODO: move to somewhere else */
+#widgetErrorMessage {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 80%;
+  color: #ff6b6b;
+  text-align: center;
+  font-size: 1.5rem;
+  background-color: rgba(0, 0, 0, 0.85);
+  padding: 1.25rem;
+  border-radius: 0.625rem;
+  z-index: 100;
+  font-family: sans-serif;
+  box-shadow: 0 0 0.9375rem rgba(255, 107, 107, 0.5);
+}
