@@ -273,7 +273,7 @@
       'https://media.tenor.com/2jyXimGaXXkAAAAj/peepo-hyperyump.gif', // Default Tier 3 GIF
     ];
     let tierActionTexts = ['bought', 'aped', 'blasted'];
-    const defaultGifDuration = 2; // Default GIF duration in seconds
+    const gifDurationInSeconds = 2; // Default GIF duration in seconds
 
     // Color Presets (copied from index.html)
     const colorPresets = [
@@ -321,127 +321,10 @@
 
     let solPriceCache = { price: null, timestamp: 0, isFetching: false };
     const SOL_PRICE_CACHE_DURATION = 60 * 1000; // Cache SOL price for 1 minute
-    let gifDurationCache = { url: null, duration: null, timestamp: 0 }; // Cache for current GIF only
-    const GIF_DURATION_CACHE_DURATION = 60 * 60 * 1000; // Cache GIF duration for 60 minutes
-
-    // Function to get GIF duration by parsing the GIF file
-    async function parseGifDuration(url) {
-      try {
-        const response = await fetch(url);
-        const arrayBuffer = await response.arrayBuffer();
-        const bytes = new Uint8Array(arrayBuffer);
-
-        // Check if it's a valid GIF
-        if (bytes[0] !== 0x47 || bytes[1] !== 0x49 || bytes[2] !== 0x46) {
-          throw new Error('Not a valid GIF file');
-        }
-
-        // bytes[10] is the Packed Fields byte from the Logical Screen Descriptor
-        const packedFields = bytes[10];
-        const hasGlobalColorTable = (packedFields & 0x80) !== 0; // Check MSB (Global Color Table Flag)
-
-        let index = 13; // Start index after GIF Header (6 bytes) and Logical Screen Descriptor (7 bytes)
-
-        if (hasGlobalColorTable) {
-          // Bits 0-2 of Packed Fields determine GCT size
-          const gctSizeExponent = (packedFields & 0x07) + 1;
-          const gctEntryCount = 1 << gctSizeExponent; // 2^(value + 1)
-          const gctSizeBytes = gctEntryCount * 3; // Each entry is 3 bytes (R,G,B)
-          index += gctSizeBytes; // Advance index past the Global Color Table
-        }
-
-        let totalDuration = 0;
-        let frameCount = 0;
-
-        // Parse through the GIF data blocks
-        while (index < bytes.length) {
-          const blockType = bytes[index];
-
-          if (blockType === 0x21) {
-            // Extension introducer
-            const label = bytes[index + 1];
-
-            if (label === 0xf9) {
-              const delayTime = bytes[index + 4] | (bytes[index + 5] << 8);
-              totalDuration += delayTime * 10;
-              frameCount++;
-              // GCE structure: 21 F9 04(size) PP DL DM 00 (terminator) -> 7 bytes total
-              index += 7; // Correctly skip the 7-byte GCE block
-            } else {
-              // Skip other extensions (e.g., Comment, Application)
-              index += 2;
-              let subBlockSize = bytes[index];
-              while (subBlockSize > 0) {
-                index += subBlockSize + 1; // Skip data sub-block + its size byte
-                subBlockSize = bytes[index];
-              }
-              index++; // Skip the zero-length sub-block (block terminator for the extension)
-            }
-          } else if (blockType === 0x2c) {
-            // Image descriptor
-            index += 10; // Skip image descriptor (10 bytes)
-
-            // Check for Local Color Table and skip if present
-            const imagePackedFields = bytes[index - 1]; // Last byte of image descriptor
-            if (imagePackedFields & 0x80) {
-              // LCT Flag (MSB)
-              const lctSizeExponent = (imagePackedFields & 0x07) + 1;
-              const lctEntryCount = 1 << lctSizeExponent;
-              index += lctEntryCount * 3; // Skip LCT
-            }
-
-            index++; // Skip LZW minimum code size
-
-            // Skip image data sub-blocks
-            let subBlockSize = bytes[index];
-            while (subBlockSize > 0) {
-              index += subBlockSize + 1;
-              subBlockSize = bytes[index];
-            }
-            index++; // Skip the zero-length sub-block
-          } else if (blockType === 0x3b) {
-            // Trailer
-            break; // End of GIF
-          } else {
-            index++;
-          }
-        }
-
-        const durationInSeconds = totalDuration / 1000;
-        return durationInSeconds;
-      } catch (error) {
-        return null;
-      }
-    }
-
-    // Cached version of GIF duration getter
-    async function getGifDuration(url) {
-      // Check cache first
-      const now = Date.now();
-
-      if (
-        gifDurationCache.url === url &&
-        gifDurationCache.duration !== null &&
-        now - gifDurationCache.timestamp < GIF_DURATION_CACHE_DURATION
-      ) {
-        return gifDurationCache.duration;
-      }
-
-      // Parse GIF duration and cache the result
-      const duration = await parseGifDuration(url);
-      if (duration !== null) {
-        gifDurationCache.url = url;
-        gifDurationCache.duration = duration;
-        gifDurationCache.timestamp = now;
-      }
-
-      return duration;
-    }
 
     async function fetchAndCacheSolPriceUSD() {
       if (solPriceCache.isFetching) {
         // Another fetch is already in progress, wait for it by checking cache periodically
-        // This is a simple way to handle it; a more robust solution might use a promise queue
         await new Promise((resolve) => setTimeout(resolve, 500));
         return solPriceCache.price; // Return potentially updated price
       }
@@ -545,10 +428,7 @@
         }
       }
 
-      // Capture current global values for this specific flash instance
-      const currentEffectiveDefaultGifDuration = defaultGifDuration; // Use the global default
-
-      activeRafId = requestAnimationFrame(async () => {
+      activeRafId = requestAnimationFrame(() => {
         // Selectively clear previous dynamic content (image and text), LEAVE the overlay div
         while (flashOverlay.children.length > 1) {
           // Keep the first child (the overlay)
@@ -621,14 +501,6 @@
         });
         flashOverlay.appendChild(textContainer);
 
-        // Try to get actual GIF duration, fallback to manual/default
-        let actualGifDurationSeconds = await getGifDuration(currentGifUrl);
-        if (actualGifDurationSeconds === null) {
-          actualGifDurationSeconds = currentEffectiveDefaultGifDuration;
-        }
-
-        const displayDurationMs = Math.max(actualGifDurationSeconds, currentEffectiveDefaultGifDuration) * 1000;
-
         // Make the overlay visible (starts CSS transition for opacity and transform)
         flashOverlay.style.opacity = ''; // Remove inline style, let CSS class 'flash-visible' control opacity
         flashOverlay.style.transform = ''; // Remove inline style, let CSS class 'flash-visible' control transform
@@ -636,15 +508,13 @@
 
         // Start playing sound, only if this audio is for this flash and an audio element was created
         if (newAudioForThisFlash && activeAudioElement === newAudioForThisFlash) {
-          try {
-            await newAudioForThisFlash.play();
-          } catch (error) {
+          newAudioForThisFlash.play().catch((error) => {
             if (activeAudioElement !== newAudioForThisFlash) {
               console.warn('Sound play for this flash was interrupted by a newer flash, as expected:', error.message);
             } else {
               console.error('Failed to play sound:', error);
             }
-          }
+          });
         }
 
         activeRafId = null; // This rAF has now executed
@@ -682,7 +552,7 @@
 
             activeFlashFinalCleanupTimeoutId = null; // This cleanup timeout has run
           }, 200); // CSS transition is 0.2s (from your #flash-overlay style)
-        }, displayDurationMs);
+        }, gifDurationInSeconds * 1000);
       });
     };
 
@@ -734,15 +604,38 @@
       }
     }
 
-    async function fetchLatestTrades() {
-      if (!tokenToSubscribe) {
-        return;
+    async function getInitialSignature() {
+      if (!tokenToSubscribe) return;
+
+      console.log('Fetching initial trade signature...');
+      const apiUrl = `https://frontend-api-v3.pump.fun/trades/all/${tokenToSubscribe}?limit=1&offset=0`;
+      const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(apiUrl)}`;
+      try {
+        const response = await fetch(proxyUrl);
+        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+        const trades = await response.json();
+        if (Array.isArray(trades) && trades.length > 0) {
+          latestSeenSignature = trades[0].signature;
+          console.log(`Initial signature set to: ${latestSeenSignature}`);
+        } else {
+          console.warn('Could not fetch initial signature, no trades found yet.');
+        }
+      } catch (error) {
+        console.error('Error fetching initial signature:', error);
       }
+    }
+
+    async function fetchLatestTrades() {
+      if (!tokenToSubscribe || !latestSeenSignature) {
+        return; // Don't run if token or initial signature is missing.
+      }
+
+      console.log('Fetching trades at', new Date().toLocaleTimeString());
 
       const limit = 200;
       const offset = 0;
       const apiUrl = `https://frontend-api-v3.pump.fun/trades/all/${tokenToSubscribe}?limit=${limit}&offset=${offset}`;
-      const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(apiUrl)}`;
+      const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(apiUrl)}`;
 
       try {
         const response = await fetch(proxyUrl);
@@ -760,28 +653,20 @@
         // This ensures we don't re-process trades even if something goes wrong below.
         latestSeenSignature = trades[0].signature;
 
+        const lastSeenIndex = trades.findIndex((trade) => trade.signature === oldSignature);
+
         let newTrades;
-
-        if (oldSignature === null) {
-          // This is the first fetch. We treat the whole payload as potentially "new"
-          // to find the latest eligible one to display, without showing a storm.
-          console.log(`First fetch. Baseline signature: ${latestSeenSignature}. Finding latest eligible trade.`);
-          newTrades = trades;
+        if (lastSeenIndex === 0) {
+          // The latest trade is the one we've seen before, so no new trades.
+          return;
+        } else if (lastSeenIndex > 0) {
+          // We found the last seen trade, so we slice the array to get the new ones.
+          newTrades = trades.slice(0, lastSeenIndex);
         } else {
-          const lastSeenIndex = trades.findIndex((trade) => trade.signature === oldSignature);
-
-          if (lastSeenIndex === 0) {
-            // The latest trade is the one we've seen before, so no new trades.
-            return;
-          } else if (lastSeenIndex > 0) {
-            // We found the last seen trade, so we slice the array to get the new ones.
-            newTrades = trades.slice(0, lastSeenIndex);
-          } else {
-            // lastSeenIndex is -1. The old signature is gone, so >200 trades have occurred.
-            // Treat the entire fetched list as new.
-            newTrades = trades;
-            console.warn(`Last seen signature not found in fetched trades. All ${limit} trades are considered new.`);
-          }
+          // lastSeenIndex is -1. The old signature is gone, so >200 trades have occurred.
+          // Treat the entire fetched list as new.
+          newTrades = trades;
+          console.warn(`Last seen signature not found in fetched trades. All ${limit} trades are considered new.`);
         }
 
         if (newTrades.length > 0) {
@@ -829,7 +714,7 @@
       }
     }
 
-    function initializeWidget() {
+    async function initializeWidget() {
       console.log('✅ Widget initializing...');
 
       let showErrorOverlay = false;
@@ -982,8 +867,9 @@
       // --- End error check ---
 
       // Start the polling
-      fetchLatestTrades(); // Initial fetch
-      setInterval(fetchLatestTrades, 2000); // Poll every second
+      await getInitialSignature(); // 1. Get the latest signature first.
+      fetchLatestTrades(); // 2. Run once immediately to catch up.
+      setInterval(fetchLatestTrades, 5000); // 3. Then, poll.
     }
 
     // Initialize the widget once the DOM is ready
