@@ -270,9 +270,8 @@
         }
 
         const data = await response.json();
-        const filteredData = data
-          .filter((p) => p.dexId !== 'pumpswap' && p.dexId !== 'pumpfun')
-          .sort((a, b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0));
+        let filteredData = data.filter((p) => p.dexId === 'pumpswap' || p.dexId === 'pumpfun');
+        filteredData = filteredData.sort((a, b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0));
 
         let pairData;
         if (Array.isArray(filteredData) && filteredData.length > 0) {
@@ -283,6 +282,7 @@
           const newMarketCapUSD = parseFloat(pairData.marketCap);
           if (!isNaN(newMarketCapUSD)) {
             currentMarketCap = newMarketCapUSD;
+            console.log('currentMarketCap', currentMarketCap, 'at', new Date().toLocaleTimeString());
             updateDisplay();
             if (errorMessageDiv.style.display !== 'none') {
               errorMessageDiv.style.display = 'none'; // Hide error on success
@@ -326,7 +326,7 @@
       updateDisplay();
 
       fetchMarketCap();
-      setInterval(fetchMarketCap, 250); // 0.25 seconds
+      setInterval(fetchMarketCap, 500); // 0.5 seconds
     }
 
     initializeApp();
