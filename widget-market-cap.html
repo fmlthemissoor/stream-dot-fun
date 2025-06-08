@@ -282,7 +282,6 @@
           const newMarketCapUSD = parseFloat(pairData.marketCap);
           if (!isNaN(newMarketCapUSD)) {
             currentMarketCap = newMarketCapUSD;
-            console.log('currentMarketCap', currentMarketCap, 'at', new Date().toLocaleTimeString());
             updateDisplay();
             if (errorMessageDiv.style.display !== 'none') {
               errorMessageDiv.style.display = 'none'; // Hide error on success
