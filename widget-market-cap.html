@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
 
 <head>
@@ -162,10 +162,6 @@
     let capGoal = 0; // Default, will be overridden by URL param
     let tokenToSubscribe = '';
 
-    // Cache for SOL to USD price
-    let solPriceCache = { price: null, timestamp: 0, isFetching: false };
-    const SOL_PRICE_CACHE_DURATION = 60 * 1000; // Cache SOL price for 1 minute
-
     const marketCapColorPresets = {
       light: {
         marketCapText: '#FFFFFF',
@@ -203,45 +199,6 @@
       if (marketCapDisplay) marketCapDisplay.style.color = preset.marketCapText;
       if (goalDisplayElement) goalDisplayElement.style.color = preset.goalText;
       if (progressTextElement) progressTextElement.style.color = preset.progressPercentText;
-    }
-
-    async function fetchAndCacheSolPriceUSD() {
-      if (solPriceCache.isFetching) {
-        // Another fetch is already in progress, wait for it
-        await new Promise((resolve) => setTimeout(resolve, 500));
-        return solPriceCache.price; // Return potentially updated price
-      }
-
-      solPriceCache.isFetching = true;
-      try {
-        const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd');
-        if (!response.ok) {
-          throw new Error(`CoinGecko API request failed: ${response.statusText}`);
-        }
-        const data = await response.json();
-        if (data && data.solana && data.solana.usd) {
-          solPriceCache.price = data.solana.usd;
-          solPriceCache.timestamp = Date.now();
-          console.log(`Fetched SOL price: $${solPriceCache.price}`);
-          return solPriceCache.price;
-        } else {
-          throw new Error('Invalid data format from CoinGecko API');
-        }
-      } catch (error) {
-        console.error('Error fetching SOL price:', error);
-        // Optionally, display an error to the user in the widget
-        // displayError('Could not fetch SOL price.');
-        return solPriceCache.price; // Return old price if available, or null
-      } finally {
-        solPriceCache.isFetching = false;
-      }
-    }
-
-    async function getSolPriceUSD() {
-      if (solPriceCache.price !== null && Date.now() - solPriceCache.timestamp < SOL_PRICE_CACHE_DURATION) {
-        return solPriceCache.price;
-      }
-      return await fetchAndCacheSolPriceUSD();
     }
 
     function displayError(message) {
@@ -300,7 +257,7 @@
       }
     }
 
-    const ws = new WebSocket('wss://pumpportal.fun/api/data');
+    const ws = new WebSocket('wss://ws.gmgn.mobi/quotation');
 
     ws.addEventListener('open', () => {
       console.log('✅ WS open - attempting to subscribe to token events');
@@ -341,15 +298,9 @@
         console.log(`Subscribing to token: ${tokenToSubscribe}`);
         ws.send(
           JSON.stringify({
-            method: 'subscribeTokenTrade', // Assuming this also gives marketCapUsd on each trade
-            keys: [tokenToSubscribe],
-          }),
-        );
-        // Also subscribe to token creation to get initial market cap if available
-        ws.send(
-          JSON.stringify({
-            method: 'subscribeTokenCreation',
-            keys: [tokenToSubscribe],
+            action: 'subscribe',
+            channel: 'token_activity',
+            data: [{ chain: 'sol', addresses: tokenToSubscribe }],
           }),
         );
       }
@@ -357,37 +308,25 @@
 
     ws.addEventListener('message', async (evt) => {
       try {
-        const data = JSON.parse(evt.data);
+        const message = JSON.parse(evt.data);
 
-        let newMarketCapUSD;
+        if (message.channel === 'token_activity' && message.data) {
+          for (const tx of message.data) {
+            let newMarketCapUSD;
 
-        if (data && data.marketCapUsd !== undefined && data.marketCapUsd !== null) {
-          newMarketCapUSD = parseFloat(data.marketCapUsd);
-        } else if (data && data.marketCapSol !== undefined && data.marketCapSol !== null) {
-          // If marketCapUsd is not present, try to calculate from marketCapSol
-          const solPrice = await getSolPriceUSD();
-          if (solPrice !== null) {
-            const marketCapSol = parseFloat(data.marketCapSol);
-            if (!isNaN(marketCapSol)) {
-              newMarketCapUSD = marketCapSol * solPrice;
-              console.log(`Calculated MC USD: ${newMarketCapUSD} (MC SOL: ${marketCapSol}, SOL Price: ${solPrice})`);
+            if (tx.pu !== undefined && tx.pu !== null) {
+              const unitPriceUsd = parseFloat(tx.pu);
+              if (!isNaN(unitPriceUsd)) {
+                // Assuming 1B total supply for market cap calculation, based on python script
+                newMarketCapUSD = unitPriceUsd * 1_000_000_000;
+              }
             }
-          } else {
-            console.warn('Could not calculate Market Cap in USD because SOL price is unavailable.');
-            // Optionally, display a specific error or state in the widget
-          }
-        } else if (data && data.initialMarketCap !== undefined && data.initialMarketCap !== null) {
-          // Handle initial market cap (assuming it's in USD, adjust if it can also be in SOL)
-          const initialMc = parseFloat(data.initialMarketCap);
-          if (!isNaN(initialMc) && currentMarketCap === 0) {
-            // Only set if not already set by a trade
-            newMarketCapUSD = initialMc;
-          }
-        }
 
-        if (newMarketCapUSD !== undefined && !isNaN(newMarketCapUSD)) {
-          currentMarketCap = newMarketCapUSD;
-          updateDisplay();
+            if (newMarketCapUSD !== undefined && !isNaN(newMarketCapUSD)) {
+              currentMarketCap = newMarketCapUSD;
+              updateDisplay();
+            }
+          }
         }
       } catch (err) {
         console.error('⚠️ Failed to parse message or process update:', err, evt.data);
