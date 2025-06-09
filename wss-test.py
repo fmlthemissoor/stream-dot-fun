@@ -1,3 +1,4 @@
+import argparse
 import asyncio
 import json
 import time
@@ -106,6 +107,8 @@ async def subscribe(token_address: str):
 
 
 if __name__ == "__main__":
-    # Example token address
-    token_address = "FnjjnmCmBHv7mfUNxDGpnyzvnYrt5wfryKu7y7Lppump"
-    asyncio.run(subscribe(token_address))
+    parser = argparse.ArgumentParser(description="Subscribe to token activity for a given Solana token address.")
+    parser.add_argument("--token", help="The Solana token address to monitor.")
+    args = parser.parse_args()
+
+    asyncio.run(subscribe(args.token))

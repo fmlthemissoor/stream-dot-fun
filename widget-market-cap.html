@@ -312,6 +312,10 @@
 
         if (message.channel === 'token_activity' && message.data) {
           for (const tx of message.data) {
+            if (tx.ts && tx.ts.includes('sandwich_bot')) {
+              continue;
+            }
+
             let newMarketCapUSD;
 
             if (tx.pu !== undefined && tx.pu !== null) {
