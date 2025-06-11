@@ -254,7 +254,6 @@
         }
       }
     }
-    validGifUrlsSet.add('https://c.tenor.com/Bj_vFJLEs68AAAAd/tenor.gif');
     console.log(`Initialized with ${validGifUrlsSet.size} unique valid GIF URLs.`);
     // --- END: Create a flat list ---
 
@@ -609,38 +608,38 @@
       // Parse Tiered GIFs
       const gifTier1Query = params.get('gifTier1');
       if (gifTier1Query) {
-        if (validGifUrlsSet.has(gifTier1Query)) {
-          gifTierUrls[0] = gifTier1Query;
-        } else {
-          console.warn(
-            `Provided gifTier1 URL "${gifTier1Query}" is not in the approved list. Using default: "${gifTierUrls[0]}"`,
-          );
-          showErrorOverlay = true;
-        }
+        // if (validGifUrlsSet.has(gifTier1Query)) {
+        gifTierUrls[0] = gifTier1Query;
+        // } else {
+        //   console.warn(
+        //     `Provided gifTier1 URL "${gifTier1Query}" is not in the approved list. Using default: "${gifTierUrls[0]}"`,
+        //   );
+        //   showErrorOverlay = true;
+        // }
       }
 
       const gifTier2Query = params.get('gifTier2');
       if (gifTier2Query) {
-        if (validGifUrlsSet.has(gifTier2Query)) {
-          gifTierUrls[1] = gifTier2Query;
-        } else {
-          console.warn(
-            `Provided gifTier2 URL "${gifTier2Query}" is not in the approved list. Using default: "${gifTierUrls[1]}"`,
-          );
-          showErrorOverlay = true;
-        }
+        // if (validGifUrlsSet.has(gifTier2Query)) {
+        gifTierUrls[1] = gifTier2Query;
+        // } else {
+        //   console.warn(
+        //     `Provided gifTier2 URL "${gifTier2Query}" is not in the approved list. Using default: "${gifTierUrls[1]}"`,
+        //   );
+        //   showErrorOverlay = true;
+        // }
       }
 
       const gifTier3Query = params.get('gifTier3');
       if (gifTier3Query) {
-        if (validGifUrlsSet.has(gifTier3Query)) {
-          gifTierUrls[2] = gifTier3Query;
-        } else {
-          console.warn(
-            `Provided gifTier3 URL "${gifTier3Query}" is not in the approved list. Using default: "${gifTierUrls[2]}"`,
-          );
-          showErrorOverlay = true;
-        }
+        // if (validGifUrlsSet.has(gifTier3Query)) {
+        gifTierUrls[2] = gifTier3Query;
+        // } else {
+        //   console.warn(
+        //     `Provided gifTier3 URL "${gifTier3Query}" is not in the approved list. Using default: "${gifTierUrls[2]}"`,
+        //   );
+        //   showErrorOverlay = true;
+        // }
       }
       console.log(
         `Using GIF URLs: T1: ${gifTierUrls[0]}, T2: ${gifTierUrls[1]}, T3: ${gifTierUrls[2]} (may be overridden by error state)`,
