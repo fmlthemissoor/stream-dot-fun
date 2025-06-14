@@ -242,6 +242,14 @@
         'https://emoji.discadia.com/emojis/7cf6863c-6912-47fb-a2ae-7545950158fe.GIF',
         'https://emoji.discadia.com/emojis/51fd04d7-da4f-4e4c-a4dd-a0da02817303.gif',
       ],
+      Collabs: [
+        'https://c.tenor.com/IoO9Y09oQG0AAAAC/tenor.gif',
+        'https://c.tenor.com/CnwJscDOVqMAAAAd/tenor.gif',
+        'https://c.tenor.com/XETSjz5hhREAAAAC/tenor.gif',
+        'https://c.tenor.com/Bj_vFJLEs68AAAAd/tenor.gif',
+        'https://cdn.discordapp.com/attachments/1375975394125283491/1382505470463447151/tier2.gif?ex=684eb1cd&is=684d604d&hm=2e3b1689be1127a9821c421619e89f38386da300a3e910df9a038141f66eab78',
+        'https://cdn.discordapp.com/attachments/1375975394125283491/1382505479217086474/tier3.gif?ex=684eb1cf&is=684d604f&hm=2f98ffa32451a71773b64efedb8a5699d0113813139a27c6097a761a745ec846&',
+      ],
     };
     // --- END: Inlined GIF Data ---
 
@@ -610,38 +618,38 @@
       // Parse Tiered GIFs
       const gifTier1Query = params.get('gifTier1');
       if (gifTier1Query) {
-        // if (validGifUrlsSet.has(gifTier1Query)) {
-        gifTierUrls[0] = gifTier1Query;
-        // } else {
-        //   console.warn(
-        //     `Provided gifTier1 URL "${gifTier1Query}" is not in the approved list. Using default: "${gifTierUrls[0]}"`,
-        //   );
-        //   showErrorOverlay = true;
-        // }
+        if (validGifUrlsSet.has(gifTier1Query)) {
+          gifTierUrls[0] = gifTier1Query;
+        } else {
+          console.warn(
+            `Provided gifTier1 URL "${gifTier1Query}" is not in the approved list. Using default: "${gifTierUrls[0]}"`,
+          );
+          showErrorOverlay = true;
+        }
       }
 
       const gifTier2Query = params.get('gifTier2');
       if (gifTier2Query) {
-        // if (validGifUrlsSet.has(gifTier2Query)) {
-        gifTierUrls[1] = gifTier2Query;
-        // } else {
-        //   console.warn(
-        //     `Provided gifTier2 URL "${gifTier2Query}" is not in the approved list. Using default: "${gifTierUrls[1]}"`,
-        //   );
-        //   showErrorOverlay = true;
-        // }
+        if (validGifUrlsSet.has(gifTier2Query)) {
+          gifTierUrls[1] = gifTier2Query;
+        } else {
+          console.warn(
+            `Provided gifTier2 URL "${gifTier2Query}" is not in the approved list. Using default: "${gifTierUrls[1]}"`,
+          );
+          showErrorOverlay = true;
+        }
       }
 
       const gifTier3Query = params.get('gifTier3');
       if (gifTier3Query) {
-        // if (validGifUrlsSet.has(gifTier3Query)) {
-        gifTierUrls[2] = gifTier3Query;
-        // } else {
-        //   console.warn(
-        //     `Provided gifTier3 URL "${gifTier3Query}" is not in the approved list. Using default: "${gifTierUrls[2]}"`,
-        //   );
-        //   showErrorOverlay = true;
-        // }
+        if (validGifUrlsSet.has(gifTier3Query)) {
+          gifTierUrls[2] = gifTier3Query;
+        } else {
+          console.warn(
+            `Provided gifTier3 URL "${gifTier3Query}" is not in the approved list. Using default: "${gifTierUrls[2]}"`,
+          );
+          showErrorOverlay = true;
+        }
       }
       console.log(
         `Using GIF URLs: T1: ${gifTierUrls[0]}, T2: ${gifTierUrls[1]}, T3: ${gifTierUrls[2]} (may be overridden by error state)`,
