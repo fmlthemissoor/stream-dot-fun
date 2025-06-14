@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
 
 <head>
@@ -27,7 +27,9 @@
       opacity: 0;
       transform: scale(0.8);
       pointer-events: none;
-      transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+      transition:
+        opacity 0.2s ease-out,
+        transform 0.2s ease-out;
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -311,6 +313,7 @@
     let activeAudioPresetFiles = null;
     let activeColorPreset = colorPresets[0]; // Default to light, will be updated by params
     let applyBackgroundOpacity = false;
+    let audioVolume = 1.0; // Default to 100%
 
     // Simplified GIF duration cache for preview page
     const gifDurationCache = {}; // Store by URL
@@ -382,6 +385,7 @@
       if (currentAudioFile) {
         activeAudioElement = new Audio(currentAudioFile);
         activeAudioElement.preload = 'auto';
+        activeAudioElement.volume = audioVolume;
       }
 
       // Use rAF for smoother visual updates
@@ -565,6 +569,16 @@
         activeAudioPresetFiles = null;
         console.log(`Preview audio: Off or not specified (query: ${audioPresetQuery})`);
       }
+
+      // Audio Volume Validation
+      const audioVolumeQuery = params.get('volume');
+      if (audioVolumeQuery !== null) {
+        const parsedVolume = parseFloat(audioVolumeQuery);
+        if (!isNaN(parsedVolume) && parsedVolume >= 0 && parsedVolume <= 1) {
+          audioVolume = parsedVolume;
+        }
+      }
+      console.log(`Preview audio volume set to: ${audioVolume * 100}%`);
 
       // Color Preset Validation
       const colorPresetQuery = params.get('colorPreset');
