@@ -295,6 +295,7 @@
     ];
     let activeColorPreset = colorPresets[0]; // Default to light
     let applyBackgroundOpacity = false;
+    let audioVolume = 1.0; // Default volume: 100%
 
     // NEW: Audio Preset Mapping
     const audioPresetMapping = {
@@ -384,6 +385,7 @@
       if (currentAudioFile) {
         newAudioForThisFlash = new Audio(currentAudioFile);
         newAudioForThisFlash.preload = 'auto';
+        newAudioForThisFlash.volume = audioVolume; // Set the volume
         activeAudioElement = newAudioForThisFlash; // This is now the globally "active" audio
       } else {
         // If there was a previously active audio, ensure it's stopped and cleared
@@ -662,6 +664,16 @@
         activeAudioPresetFiles = null; // No audio or 'off'
         console.log(`Audio preset: Off or not specified (query was: ${audioPresetQuery}).`);
       }
+
+      // Parse Audio Volume
+      const audioVolumeQuery = params.get('volume');
+      if (audioVolumeQuery !== null) {
+        const parsedVolume = parseFloat(audioVolumeQuery);
+        if (!isNaN(parsedVolume) && parsedVolume >= 0 && parsedVolume <= 1) {
+          audioVolume = parsedVolume;
+        }
+      }
+      console.log(`Audio volume set to: ${audioVolume * 100}%`);
 
       // Parse Color Preset
       const colorPresetQuery = params.get('colorPreset');
