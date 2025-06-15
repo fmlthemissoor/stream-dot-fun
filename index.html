@@ -125,6 +125,11 @@
       width: 100%;
       height: 100%;
     }
+
+    /* Custom pink range slider */
+    .range-custom-pink {
+      --range-shdw: #af1f5a;
+    }
   </style>
 </head>
 
@@ -293,6 +298,14 @@
           <div class="grid grid-cols-2 gap-4" id="audioOptionsContainer">
             <!-- Audio options will be dynamically inserted here by JavaScript -->
           </div>
+          <!-- Volume Slider -->
+          <div id="volumeControlContainer" class="mt-6 flex items-center gap-4" style="display: none">
+            <label for="volumeSlider" class="text-sm font-medium text-white whitespace-nowrap">Volume: <span
+                id="volumeValue">100%</span></label>
+            <input type="range" min="0" max="100" value="100"
+              class="range range-xs range-custom-pink filter brightness-75" id="volumeSlider" />
+          </div>
+
           <div id="audioPlayerContainer" class="mt-4">
             <!-- Audio player will be dynamically inserted here -->
           </div>
@@ -492,6 +505,7 @@
     let selectedGifForTier = [null, null, null];
     let activePreviewTierIndex = 0;
     let selectedAudioId = 'audio1';
+    let audioVolume = 1.0;
     let currentGifCategory = 'All';
     let ALL_GIF_CATEGORIES = ['All'];
 
@@ -556,6 +570,7 @@
     let valueThreshold1ErrorLabel, valueThreshold2ErrorLabel, valueThreshold3ErrorLabel;
     let valueThreshold1ErrorText, valueThreshold2ErrorText, valueThreshold3ErrorText;
     let audioPlayerContainer, gifTextPreviewDiv, copyBtnElement;
+    let volumeControlContainer, volumeSlider, volumeValue;
     let generatePreviewLinkCheckbox;
     let colorPresetOptionsContainer, addBackgroundOpacityCheckbox;
     let previewWalletAddressElement, previewActionWordElement, previewBuyAmountElement;
@@ -811,6 +826,14 @@
       updatePreviewTextColors();
     }
 
+    function updateAudioPlayerVolume() {
+      if (!audioPlayerContainer) return;
+      const audioElements = audioPlayerContainer.querySelectorAll('audio');
+      audioElements.forEach((audio) => {
+        audio.volume = audioVolume;
+      });
+    }
+
     function updateAudioPlayer() {
       if (!audioPlayerContainer) return;
       audioPlayerContainer.innerHTML = '';
@@ -831,6 +854,7 @@
             const audioElement = document.createElement('audio');
             audioElement.src = audioFile;
             audioElement.controls = true;
+            audioElement.volume = audioVolume;
             audioElement.className = 'w-full block';
             playerWrapper.appendChild(audioElement);
             audioPlayerContainer.appendChild(playerWrapper);
@@ -868,6 +892,7 @@
             audio.name +
             '<div class="absolute top-1 right-1 bg-custom-pink text-white rounded-full p-0.5 w-5 h-5 flex items-center justify-center text-xs"><i class="fas fa-check"></i></div>';
           selectedAudioId = clickedAudioId;
+          renderVolumeSlider();
           updateAudioPlayer();
           generateUrl();
         });
@@ -989,6 +1014,7 @@
           // 'audio4' is the ID for 'Off'
           const audioPresetName = currentAudioPreset.name.toLowerCase().replace(/\s+/g, '-');
           params.set('audio', audioPresetName);
+          params.set('volume', audioVolume);
         }
 
         const selectedPreset = colorPresets.find((p) => p.id === selectedColorPresetId);
@@ -1145,6 +1171,9 @@
         valueThreshold2ErrorText = document.getElementById('valueThreshold2ErrorText');
         valueThreshold3ErrorText = document.getElementById('valueThreshold3ErrorText');
         audioPlayerContainer = document.getElementById('audioPlayerContainer');
+        volumeControlContainer = document.getElementById('volumeControlContainer');
+        volumeSlider = document.getElementById('volumeSlider');
+        volumeValue = document.getElementById('volumeValue');
         gifTextPreviewDiv = document.querySelector('#configurationSection .gif-text-preview div:last-child');
         copyBtnElement = document.getElementById('copyBtn');
         generatePreviewLinkCheckbox = document.getElementById('generatePreviewLinkCheckbox');
@@ -1219,6 +1248,7 @@
         updatePreviewGif();
         updatePreviewDynamicTextContent();
         renderAudioOptions();
+        renderVolumeSlider();
         updateAudioPlayer();
         renderColorPresetOptions();
         renderBackgroundOpacityCheckbox();
@@ -1246,6 +1276,17 @@
             validateTierValues();
             generateUrl();
           });
+        if (volumeSlider) {
+          volumeSlider.addEventListener('input', (event) => {
+            const volumePercent = event.target.value;
+            audioVolume = volumePercent / 100;
+            if (volumeValue) {
+              volumeValue.textContent = `${volumePercent}%`;
+            }
+            updateAudioPlayerVolume();
+            generateUrl();
+          });
+        }
         if (copyBtnElement) copyBtnElement.addEventListener('click', copyToClipboard);
         if (generatePreviewLinkCheckbox) generatePreviewLinkCheckbox.addEventListener('change', generateUrl);
 
@@ -1361,6 +1402,20 @@
       mobileMenu.addEventListener('click', (event) => {
         event.stopPropagation();
       });
+    }
+
+    function renderVolumeSlider() {
+      if (!volumeControlContainer || !volumeSlider || !volumeValue) return;
+
+      const audioIsOff = selectedAudioId === 'audio4';
+      if (audioIsOff) {
+        volumeControlContainer.style.display = 'none';
+      } else {
+        volumeControlContainer.style.display = 'flex';
+        const volumePercent = Math.round(audioVolume * 100);
+        volumeSlider.value = volumePercent;
+        volumeValue.textContent = `${volumePercent}%`;
+      }
     }
   </script>
 </body>
