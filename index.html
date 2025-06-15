@@ -295,7 +295,7 @@
           <div class="flex justify-between items-center mb-4">
             <h2 class="text-xl font-semibold text-white">5. Choose audio</h2>
           </div>
-          <div class="grid grid-cols-2 gap-4" id="audioOptionsContainer">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="audioOptionsContainer">
             <!-- Audio options will be dynamically inserted here by JavaScript -->
           </div>
           <!-- Volume Slider -->
@@ -506,6 +506,7 @@
     let activePreviewTierIndex = 0;
     let selectedAudioId = 'audio1';
     let audioVolume = 1.0;
+    let tierAudioObjects = [];
     let currentGifCategory = 'All';
     let ALL_GIF_CATEGORIES = ['All'];
 
@@ -530,8 +531,9 @@
     let addBackgroundOpacity = false;
 
     const audioOptions = [
+      { id: 'audio1', name: 'Off', files: null },
       {
-        id: 'audio1',
+        id: 'audio2',
         name: 'Clean',
         files: {
           tier1: './public/sounds/clean-1.mp3',
@@ -540,7 +542,7 @@
         },
       },
       {
-        id: 'audio2',
+        id: 'audio3',
         name: 'Brainrot',
         files: {
           tier1: './public/sounds/brainrot-1.mp3',
@@ -549,7 +551,7 @@
         },
       },
       {
-        id: 'audio3',
+        id: 'audio4',
         name: 'Anime girl',
         files: {
           tier1: './public/sounds/anime-1.mp3',
@@ -557,7 +559,6 @@
           tier3: './public/sounds/anime-3.mp3',
         },
       },
-      { id: 'audio4', name: 'Off', files: null },
     ];
 
     // Element getters will be assigned in initializeConfigurationPageOnce.
@@ -827,9 +828,7 @@
     }
 
     function updateAudioPlayerVolume() {
-      if (!audioPlayerContainer) return;
-      const audioElements = audioPlayerContainer.querySelectorAll('audio');
-      audioElements.forEach((audio) => {
+      tierAudioObjects.forEach((audio) => {
         audio.volume = audioVolume;
       });
     }
@@ -837,7 +836,8 @@
     function updateAudioPlayer() {
       if (!audioPlayerContainer) return;
       audioPlayerContainer.innerHTML = '';
-      audioPlayerContainer.className = 'mt-4 space-y-4';
+      tierAudioObjects = [];
+      audioPlayerContainer.className = 'mt-4 flex flex-col sm:flex-row gap-4';
       const currentAudioOption = audioOptions.find((opt) => opt.id === selectedAudioId);
       if (currentAudioOption && currentAudioOption.files) {
         const tiers = ['tier1', 'tier2', 'tier3'];
@@ -846,18 +846,59 @@
           const audioFile = currentAudioOption.files[tier];
           if (audioFile) {
             const playerWrapper = document.createElement('div');
-            playerWrapper.className = 'p-3 bg-config-input-bg border border-config-input-border rounded-lg shadow-md';
-            const label = document.createElement('label');
-            label.textContent = `${tierName} Audio:`;
-            label.className = 'block text-sm font-medium text-white mb-1';
-            playerWrapper.appendChild(label);
-            const audioElement = document.createElement('audio');
-            audioElement.src = audioFile;
-            audioElement.controls = true;
-            audioElement.volume = audioVolume;
-            audioElement.className = 'w-full block';
-            playerWrapper.appendChild(audioElement);
+            playerWrapper.className =
+              'p-3 bg-config-input-bg border border-config-input-border rounded-lg shadow-md flex items-center justify-center gap-4 flex-1';
+
+            const playButton = document.createElement('button');
+            playButton.className =
+              'btn btn-sm btn-circle bg-transparent border border-gray-600 hover:border-custom-pink hover:bg-custom-pink/20 text-white';
+
+            const playIcon = document.createElement('i');
+            playIcon.className = 'fas fa-play';
+            playButton.appendChild(playIcon);
+
+            const audio = new Audio(audioFile);
+            audio.preload = 'auto';
+            audio.volume = audioVolume; // Set initial volume
+            tierAudioObjects.push(audio); // Store audio object
+
+            audio.addEventListener('play', () => {
+              playIcon.classList.remove('fa-play');
+              playIcon.classList.add('fa-pause');
+            });
+
+            audio.addEventListener('pause', () => {
+              playIcon.classList.remove('fa-pause');
+              playIcon.classList.add('fa-play');
+            });
+
+            audio.addEventListener('ended', () => {
+              playIcon.classList.remove('fa-pause');
+              playIcon.classList.add('fa-play');
+              audio.currentTime = 0; // Reset for next play
+            });
+
+            playButton.addEventListener('click', () => {
+              tierAudioObjects.forEach((a) => {
+                if (a !== audio && !a.paused) {
+                  a.pause();
+                  a.currentTime = 0;
+                }
+              });
+              if (audio.paused) {
+                audio.play();
+              } else {
+                audio.pause();
+              }
+            });
+
+            playerWrapper.appendChild(playButton);
             audioPlayerContainer.appendChild(playerWrapper);
+
+            const label = document.createElement('span');
+            label.textContent = `${tierName}:`;
+            label.className = 'text-sm font-medium text-white';
+            playerWrapper.appendChild(label);
           }
         });
       }
@@ -1010,8 +1051,8 @@
         });
 
         const currentAudioPreset = audioOptions.find((a) => a.id === selectedAudioId);
-        if (currentAudioPreset && currentAudioPreset.id !== 'audio4') {
-          // 'audio4' is the ID for 'Off'
+        if (currentAudioPreset && currentAudioPreset.files) {
+          // files being null is the 'Off' audio option
           const audioPresetName = currentAudioPreset.name.toLowerCase().replace(/\s+/g, '-');
           params.set('audio', audioPresetName);
           params.set('volume', audioVolume);
@@ -1407,7 +1448,8 @@
     function renderVolumeSlider() {
       if (!volumeControlContainer || !volumeSlider || !volumeValue) return;
 
-      const audioIsOff = selectedAudioId === 'audio4';
+      const currentAudioOption = audioOptions.find((opt) => opt.id === selectedAudioId);
+      const audioIsOff = !currentAudioOption || !currentAudioOption.files;
       if (audioIsOff) {
         volumeControlContainer.style.display = 'none';
       } else {
