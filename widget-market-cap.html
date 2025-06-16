@@ -248,14 +248,20 @@
       }
 
       if (goals.length > 0) {
+        // First, update the reached status permanently
+        goals.forEach((goal) => {
+          if (!goal.reached && currentMarketCap >= goal.value) {
+            goal.reached = true;
+          }
+        });
+
         goalsListElement.style.display = 'flex';
         goalsListElement.innerHTML = ''; // Clear previous entries
 
         let nextGoal = null;
-        let previousGoalValue = 0;
 
-        goals.forEach(goal => {
-          const isReached = currentMarketCap >= goal.value;
+        goals.forEach((goal) => {
+          const isReached = goal.reached;
           const goalDiv = document.createElement('div');
           goalDiv.className = 'goal-item';
 
@@ -271,7 +277,6 @@
 
           if (isReached) {
             goalDiv.classList.add('goal-reached');
-            previousGoalValue = goal.value; // Last reached goal
           } else {
             goalDiv.style.color = 'var(--goal-text-color)';
             if (!nextGoal) {
@@ -283,10 +288,8 @@
 
         if (nextGoal) {
           progressSectionElement.style.display = 'flex';
-          const progressPercentage = Math.min(
-            ((currentMarketCap - previousGoalValue) / (nextGoal.value - previousGoalValue)) * 100,
-            100,
-          );
+          const rawPercentage = (currentMarketCap / nextGoal.value) * 100;
+          const progressPercentage = Math.max(0, Math.min(rawPercentage, 100));
           marketCapProgressElement.value = progressPercentage;
           progressTextElement.textContent = `${progressPercentage.toFixed(0)}%`;
         } else if (goals.length > 0) {
@@ -331,6 +334,7 @@
               value: parsedCapGoal,
               text: params.get(`customText${i}`),
               index: i,
+              reached: false,
             });
           }
         }
@@ -346,6 +350,7 @@
         goals.push({
           value: goalParam.value,
           text: goalParam.text || defaultText,
+          reached: goalParam.reached,
         });
       });
 
