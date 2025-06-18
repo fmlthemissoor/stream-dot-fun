@@ -1,4 +1,4 @@
-<!doctype html>
+<!DOCTYPE html>
 <html data-theme="dark">
 
 <head>
@@ -239,50 +239,18 @@
           </div>
         </div>
 
-        <!-- Section 2: Market Cap Goals -->
+        <!-- Section 2: Market Cap Goal -->
         <div>
-          <h2 class="text-xl font-semibold mb-2 text-white">2. Set Market Cap Goals (USD)</h2>
-          <p class="text-xs text-config-help-text mt-3 mb-4">
-            Set up to three market capitalization goals and optional custom text for each. Higher tier goals must be
-            greater than lower ones.
-          </p>
-          <div class="space-y-4">
-            <!-- Goal 1 -->
-            <div>
-              <div class="flex items-center space-x-4">
-                <input type="text" id="marketCapGoal1" placeholder="Market cap goal 1"
-                  class="input w-1/4 bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
-                <input type="text" id="customText1" placeholder="Custom text 1"
-                  class="input w-3/4 bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
-              </div>
-              <label class="label" id="marketCapGoalErrorLabel1" style="display: none">
-                <span class="label-text-alt text-rose-500 ml-2 text-base" id="marketCapGoalErrorText1"></span>
-              </label>
-            </div>
-            <!-- Goal 2 -->
-            <div>
-              <div class="flex items-center space-x-4">
-                <input type="text" id="marketCapGoal2" placeholder="Market cap goal 2"
-                  class="input w-1/4 bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
-                <input type="text" id="customText2" placeholder="Custom text 2"
-                  class="input w-3/4 bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
-              </div>
-              <label class="label" id="marketCapGoalErrorLabel2" style="display: none">
-                <span class="label-text-alt text-rose-500 ml-2 text-base" id="marketCapGoalErrorText2"></span>
-              </label>
-            </div>
-            <!-- Goal 3 -->
-            <div>
-              <div class="flex items-center space-x-4">
-                <input type="text" id="marketCapGoal3" placeholder="Market cap goal 3"
-                  class="input w-1/4 bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
-                <input type="text" id="customText3" placeholder="Custom text 3"
-                  class="input w-3/4 bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
-              </div>
-              <label class="label" id="marketCapGoalErrorLabel3" style="display: none">
-                <span class="label-text-alt text-rose-500 ml-2 text-base" id="marketCapGoalErrorText3"></span>
-              </label>
-            </div>
+          <h2 class="text-xl font-semibold mb-4 text-white">2. Set Market Cap Goal (USD)</h2>
+          <div class="form-control w-full">
+            <input type="text" id="marketCapGoal" placeholder="e.g., 1000000"
+              class="input w-full bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+            <label class="label" id="marketCapGoalErrorLabel" style="display: none">
+              <span class="label-text-alt text-rose-500 ml-2 text-base" id="marketCapGoalErrorText"></span>
+            </label>
+            <p class="text-xs text-config-help-text mt-2 ml-1">
+              Enter the target market capitalization in USD. The widget will show progress towards this goal.
+            </p>
           </div>
         </div>
 
@@ -321,13 +289,13 @@
                 {/* Content will be set by JS */}
               </div>
 
-              <!-- Goals List -->
-              <div id="previewGoalsListMc" class="text-base space-y-1">
-                {/* Goals will be dynamically inserted here */}
+              <!-- Goal Text -->
+              <div id="previewGoalDisplayMc" class="block text-xl font-semibold leading-tight">
+                {/* Content will be set by JS */}
               </div>
 
               <!-- Progress Bar and Percentage -->
-              <div id="previewProgressWrapperMc" class="w-full flex flex-col items-center justify-center">
+              <div class="w-full flex flex-col items-center justify-center">
                 <div id="previewProgressBarContainerMc" class="w-[70%] rounded-full h-3 my-1 overflow-hidden">
                   <div id="previewProgressBarFillMc"
                     class="h-full rounded-full flex items-center justify-center transition-all duration-500 ease-in-out"
@@ -367,17 +335,13 @@
     const defaultUrlMessage = 'Complete the configuration to generate the widget link.';
 
     // Element getters will be assigned in initializeConfigurationPageOnce.
-    let generatedUrlElement, tokenAddressInput, copyBtnElement, urlNoteElement;
-    let tokenAddressErrorLabel, tokenAddressErrorText;
-    const marketCapGoalInputs = [];
-    const customTextInputs = [];
-    const marketCapGoalErrorLabels = [];
-    const marketCapGoalErrorTexts = [];
+    let generatedUrlElement, tokenAddressInput, marketCapGoalInput, copyBtnElement, urlNoteElement;
+    let tokenAddressErrorLabel, tokenAddressErrorText, marketCapGoalErrorLabel, marketCapGoalErrorText;
 
     // NEW: Variables for Color Presets and Background Opacity
     let colorPresetOptionsContainerMc, addBackgroundOpacityCheckboxMc;
     let marketCapPreviewBoxMc, backgroundOpacityOverlayMc;
-    let previewMarketCapDisplayMc, previewGoalsListMc, previewProgressWrapperMc;
+    let previewMarketCapDisplayMc, previewGoalDisplayMc;
     let previewProgressBarContainerMc, previewProgressBarFillMc, previewProgressPercentTextMc;
 
     let selectedColorPresetIdMc = 'light';
@@ -393,7 +357,6 @@
           progressBarFill: '#cbf8d8',
           progressPercentText: '#FFFFFF',
           previewBoxBG: 'rgba(0, 0, 0, 0.1)',
-          goalReachedText: '#a1c6ad',
         },
       },
       {
@@ -405,7 +368,6 @@
           progressBarFill: '#8dff9d',
           progressPercentText: '#000000',
           previewBoxBG: 'rgba(255, 255, 255, 1.0)',
-          goalReachedText: '#6abf7a',
         },
       },
       {
@@ -417,13 +379,19 @@
           progressBarFill: '#ffe166',
           progressPercentText: '#FFFFFF',
           previewBoxBG: 'rgba(0, 0, 0, 0.1)',
-          goalReachedText: '#d9bd56',
         },
       },
     ];
 
     function validateInputs() {
-      if (!tokenAddressInput || !tokenAddressErrorLabel || !tokenAddressErrorText || marketCapGoalInputs.length !== 3)
+      if (
+        !tokenAddressInput ||
+        !marketCapGoalInput ||
+        !tokenAddressErrorLabel ||
+        !tokenAddressErrorText ||
+        !marketCapGoalErrorLabel ||
+        !marketCapGoalErrorText
+      )
         return true;
 
       let isValid = true;
@@ -432,6 +400,9 @@
       tokenAddressErrorLabel.style.display = 'none';
       tokenAddressErrorText.textContent = '';
       tokenAddressInput.classList.remove('input-error', 'border-error');
+      marketCapGoalErrorLabel.style.display = 'none';
+      marketCapGoalErrorText.textContent = '';
+      marketCapGoalInput.classList.remove('input-error', 'border-error');
 
       const tokenAddress = tokenAddressInput.value.trim();
       if (!tokenAddress) {
@@ -441,56 +412,17 @@
         isValid = false;
       }
 
-      const goalValues = [];
-      // Reset goal errors and validate format
-      for (let i = 0; i < 3; i++) {
-        marketCapGoalErrorLabels[i].style.display = 'none';
-        marketCapGoalErrorTexts[i].textContent = '';
-        marketCapGoalInputs[i].classList.remove('input-error', 'border-error');
-
-        const goalRaw = marketCapGoalInputs[i].value.trim();
-        if (goalRaw !== '') {
-          const goalStr = goalRaw.replace(/[^\d.-]/g, '');
-          const goalVal = parseFloat(goalStr);
-          if (isNaN(goalVal) || goalVal <= 0) {
-            marketCapGoalErrorLabels[i].style.display = 'block';
-            marketCapGoalErrorTexts[i].textContent = 'Goal must be a positive number.';
-            marketCapGoalInputs[i].classList.add('input-error', 'border-error');
-            isValid = false;
-          }
-          goalValues[i] = goalVal;
-        } else {
-          goalValues[i] = null;
+      const marketCapGoalRaw = marketCapGoalInput.value.trim();
+      if (marketCapGoalRaw !== '') {
+        const marketCapGoalStr = marketCapGoalRaw.replace(/[^\d.-]/g, '');
+        const marketCapGoalVal = parseFloat(marketCapGoalStr);
+        if (isNaN(marketCapGoalVal) || marketCapGoalVal <= 0) {
+          marketCapGoalErrorLabel.style.display = 'block';
+          marketCapGoalErrorText.textContent = 'If set, goal must be a positive number.';
+          marketCapGoalInput.classList.add('input-error', 'border-error');
+          isValid = false;
         }
       }
-
-      // Validate dependencies and order
-      if (goalValues[1] !== null && goalValues[0] === null) {
-        marketCapGoalErrorLabels[0].style.display = 'block';
-        marketCapGoalErrorTexts[0].textContent = 'Goal 1 must be set to use Goal 2.';
-        marketCapGoalInputs[0].classList.add('input-error', 'border-error');
-        isValid = false;
-      }
-      if (goalValues[2] !== null && (goalValues[1] === null || goalValues[0] === null)) {
-        marketCapGoalErrorLabels[1].style.display = 'block';
-        marketCapGoalErrorTexts[1].textContent = 'Goal 1 & 2 must be set to use Goal 3.';
-        marketCapGoalInputs[1].classList.add('input-error', 'border-error');
-        isValid = false;
-      }
-
-      if (goalValues[0] !== null && goalValues[1] !== null && goalValues[1] <= goalValues[0]) {
-        marketCapGoalErrorLabels[1].style.display = 'block';
-        marketCapGoalErrorTexts[1].textContent = 'Goal 2 must be greater than Goal 1.';
-        marketCapGoalInputs[1].classList.add('input-error', 'border-error');
-        isValid = false;
-      }
-      if (goalValues[1] !== null && goalValues[2] !== null && goalValues[2] <= goalValues[1]) {
-        marketCapGoalErrorLabels[2].style.display = 'block';
-        marketCapGoalErrorTexts[2].textContent = 'Goal 3 must be greater than Goal 2.';
-        marketCapGoalInputs[2].classList.add('input-error', 'border-error');
-        isValid = false;
-      }
-
       return isValid;
     }
 
@@ -550,12 +482,11 @@
       if (
         !marketCapPreviewBoxMc ||
         !previewMarketCapDisplayMc ||
-        !previewGoalsListMc ||
-        !previewProgressWrapperMc ||
+        !previewGoalDisplayMc ||
         !previewProgressBarContainerMc ||
         !previewProgressBarFillMc ||
         !previewProgressPercentTextMc ||
-        marketCapGoalInputs.length !== 3
+        !marketCapGoalInput
       )
         return;
 
@@ -567,49 +498,8 @@
           marketCapPreviewBoxMc.style.backgroundColor = preset.colors.previewBoxBG;
         }
 
-        // --- Goals and Progress Bar Display (conditional) ---
-        previewGoalsListMc.innerHTML = ''; // Clear previous goals
-        const goalInputsData = [];
-        for (let i = 0; i < 3; i++) {
-          const goalRaw = marketCapGoalInputs[i].value.trim();
-          if (goalRaw) {
-            const goalStr = goalRaw.replace(/[^\d.-]/g, '');
-            const goalVal = parseFloat(goalStr);
-            if (!isNaN(goalVal) && goalVal > 0) {
-              goalInputsData.push({
-                value: goalVal,
-                text: customTextInputs[i].value.trim(),
-                index: i + 1,
-              });
-            }
-          }
-        }
-
-        const goalData = goalInputsData.map((g) => {
-          let defaultText;
-          if (goalInputsData.length > 1) {
-            defaultText = `Market cap goal ${g.index}`;
-          } else {
-            defaultText = 'Market cap goal';
-          }
-          return {
-            value: g.value,
-            text: g.text || defaultText,
-          };
-        });
-
-        let exampleMarketCap = 250000;
-        if (goalData.length > 0) {
-          if (goalData.length > 1 && goalData[0].value < goalData[1].value) {
-            // Set example MC between first and second goal to show one as reached and progress towards next
-            exampleMarketCap = goalData[0].value + (goalData[1].value - goalData[0].value) * 0.5;
-          } else {
-            // Set example MC to 50% of the first goal
-            exampleMarketCap = goalData[0].value * 0.5;
-          }
-        }
-
         // --- Market Cap Display (always visible) ---
+        const exampleMarketCap = 1234567; // Example value for preview formatting
         let formattedMarketCap;
         if (exampleMarketCap >= 1000000) {
           formattedMarketCap = `${(exampleMarketCap / 1000000).toFixed(2)}m`;
@@ -624,58 +514,53 @@
         previewMarketCapDisplayMc.textContent = `Market Cap: $${formattedMarketCap}`;
         previewMarketCapDisplayMc.style.color = preset.colors.marketCapText;
 
-        if (goalData.length > 0) {
-          previewProgressWrapperMc.style.display = 'flex';
-          let nextGoal = null;
-          let prevGoalValue = 0;
+        // --- Goal and Progress Bar Display (conditional) ---
+        const marketCapGoalRaw = marketCapGoalInput.value.trim();
+        let marketCapGoalVal = null;
+        let isGoalEffectivelySet = false;
 
-          goalData.forEach((goal) => {
-            const isReached = exampleMarketCap >= goal.value;
-            const goalElement = document.createElement('div');
-            goalElement.classList.add('font-semibold');
-
-            let formattedGoalValue;
-            if (goal.value >= 1000000) {
-              formattedGoalValue = `${(goal.value / 1000000).toFixed(2)}m`;
-            } else if (goal.value >= 10000) {
-              formattedGoalValue = `${(goal.value / 1000).toFixed(0)}k`;
-            } else {
-              formattedGoalValue = goal.value.toLocaleString();
-            }
-            goalElement.textContent = `$${formattedGoalValue} - ${goal.text}`;
-
-            if (isReached) {
-              goalElement.style.color = preset.colors.goalReachedText;
-              goalElement.style.textDecoration = 'line-through';
-              prevGoalValue = goal.value;
-            } else {
-              goalElement.style.color = preset.colors.goalText;
-              if (!nextGoal) {
-                nextGoal = goal;
-              }
-            }
-            previewGoalsListMc.appendChild(goalElement);
-          });
-
-          if (nextGoal) {
-            const progress = Math.min(
-              ((exampleMarketCap - prevGoalValue) / (nextGoal.value - prevGoalValue)) * 100,
-              100,
-            );
-            previewProgressBarFillMc.style.width = `${progress}%`;
-            previewProgressPercentTextMc.textContent = `${progress.toFixed(0)}%`;
-            previewProgressBarFillMc.style.backgroundColor = preset.colors.progressBarFill;
-            previewProgressPercentTextMc.style.color = preset.colors.progressPercentText;
-          } else if (goalData.length > 0) {
-            // All goals reached
-            previewProgressBarFillMc.style.width = '100%';
-            previewProgressPercentTextMc.textContent = 'All Goals Reached!';
-          } else {
-            previewProgressWrapperMc.style.display = 'none';
+        if (marketCapGoalRaw !== '') {
+          const marketCapGoalStr = marketCapGoalRaw.replace(/[^\d.-]/g, '');
+          const parsedVal = parseFloat(marketCapGoalStr);
+          if (!isNaN(parsedVal) && parsedVal > 0) {
+            marketCapGoalVal = parsedVal;
+            isGoalEffectivelySet = true;
           }
+        }
+
+        const progressSectionElement = previewProgressBarContainerMc.parentElement;
+
+        if (isGoalEffectivelySet && marketCapGoalVal !== null) {
+          previewGoalDisplayMc.style.display = 'block'; // Or its default display
+          if (progressSectionElement) progressSectionElement.style.display = 'flex'; // Or its default display
+
+          let formattedGoal;
+          if (marketCapGoalVal >= 1000000) {
+            formattedGoal = `${(marketCapGoalVal / 1000000).toFixed(2)}m`;
+          } else if (marketCapGoalVal >= 10000) {
+            formattedGoal = `${(marketCapGoalVal / 1000).toFixed(0)}k`;
+          } else {
+            formattedGoal = marketCapGoalVal.toLocaleString(undefined, {
+              minimumFractionDigits: 0,
+              maximumFractionDigits: 0,
+            });
+          }
+          previewGoalDisplayMc.textContent = `Goal: $${formattedGoal}`;
+          previewGoalDisplayMc.style.color = preset.colors.goalText;
+
+          previewProgressBarFillMc.style.backgroundColor = preset.colors.progressBarFill;
+          // Example progress, real progress would need current market cap
+          previewProgressBarFillMc.style.width = '60%';
+          previewProgressPercentTextMc.textContent = '60%';
+          previewProgressPercentTextMc.style.color = preset.colors.progressPercentText;
         } else {
-          previewGoalsListMc.innerHTML = '';
-          previewProgressWrapperMc.style.display = 'none';
+          previewGoalDisplayMc.style.display = 'none';
+          previewGoalDisplayMc.textContent = ''; // Clear content
+          if (progressSectionElement) progressSectionElement.style.display = 'none';
+
+          // Optionally clear progress bar details if they were visible before
+          previewProgressBarFillMc.style.width = '0%';
+          previewProgressPercentTextMc.textContent = '';
         }
       }
       updateMarketCapPreviewBackgroundOpacityEffect();
@@ -688,19 +573,25 @@
     }
 
     function generateUrl() {
-      if (
-        !generatedUrlElement ||
-        !tokenAddressInput ||
-        marketCapGoalInputs.length !== 3 ||
-        !copyBtnElement ||
-        !urlNoteElement
-      )
+      if (!generatedUrlElement || !tokenAddressInput || !marketCapGoalInput || !copyBtnElement || !urlNoteElement)
         return;
 
       const inputsAreValid = validateInputs();
       const tokenAddress = tokenAddressInput.value.trim();
+      const marketCapGoalRaw = marketCapGoalInput.value.trim();
+      let marketCapGoalVal = null;
+      let isGoalSetAndValid = false;
 
       urlNoteElement.textContent = ''; // Clear previous note
+
+      if (marketCapGoalRaw !== '') {
+        const marketCapGoalStr = marketCapGoalRaw.replace(/[^\d.-]/g, '');
+        const parsedVal = parseFloat(marketCapGoalStr);
+        if (!isNaN(parsedVal) && parsedVal > 0) {
+          marketCapGoalVal = parsedVal;
+          isGoalSetAndValid = true;
+        }
+      }
 
       let canGenerateUrl = tokenAddress && inputsAreValid;
 
@@ -708,22 +599,11 @@
         const baseUrl = 'https://www.streamdotfun.com/widget-market-cap';
         const params = new URLSearchParams();
         params.set('token', tokenAddress);
-
-        let goalsSet = 0;
-        for (let i = 0; i < 3; i++) {
-          const goalRaw = marketCapGoalInputs[i].value.trim();
-          if (goalRaw !== '') {
-            const goalStr = goalRaw.replace(/[^\d.-]/g, '');
-            const goalVal = parseFloat(goalStr);
-            if (!isNaN(goalVal) && goalVal > 0) {
-              params.set(`capGoal${i + 1}`, goalVal);
-              goalsSet++;
-              const customText = customTextInputs[i].value.trim();
-              if (customText) {
-                params.set(`customText${i + 1}`, customText);
-              }
-            }
-          }
+        if (isGoalSetAndValid && marketCapGoalVal !== null) {
+          params.set('capGoal', marketCapGoalVal);
+        } else if (marketCapGoalRaw === '') {
+          urlNoteElement.textContent =
+            'Note: Market cap goal is not set. Widget will only display current market cap.';
         }
 
         // Add new params
@@ -741,8 +621,12 @@
         let message = defaultUrlMessage;
         if (!tokenAddress) {
           message = 'Enter the token address.';
+        } else if (marketCapGoalRaw !== '' && !isGoalSetAndValid) {
+          message = 'If set, market cap goal must be a positive number. Clear the field if no goal is desired.';
+        } else if (!inputsAreValid) {
+          message = 'Please fix the errors above.';
         } else {
-          message = 'Please fix input errors.';
+          message = 'Enter a valid token address to generate the URL.';
         }
 
         generatedUrlElement.textContent = message;
@@ -795,22 +679,13 @@
       function assignConfigurationElements() {
         generatedUrlElement = document.getElementById('generatedUrl');
         tokenAddressInput = document.getElementById('tokenAddress');
+        marketCapGoalInput = document.getElementById('marketCapGoal');
         copyBtnElement = document.getElementById('copyBtn');
         urlNoteElement = document.getElementById('urlNote');
         tokenAddressErrorLabel = document.getElementById('tokenAddressErrorLabel');
         tokenAddressErrorText = document.getElementById('tokenAddressErrorText');
-
-        // Clear and populate goal-related element arrays
-        marketCapGoalInputs.length = 0;
-        customTextInputs.length = 0;
-        marketCapGoalErrorLabels.length = 0;
-        marketCapGoalErrorTexts.length = 0;
-        for (let i = 1; i <= 3; i++) {
-          marketCapGoalInputs.push(document.getElementById(`marketCapGoal${i}`));
-          customTextInputs.push(document.getElementById(`customText${i}`));
-          marketCapGoalErrorLabels.push(document.getElementById(`marketCapGoalErrorLabel${i}`));
-          marketCapGoalErrorTexts.push(document.getElementById(`marketCapGoalErrorText${i}`));
-        }
+        marketCapGoalErrorLabel = document.getElementById('marketCapGoalErrorLabel');
+        marketCapGoalErrorText = document.getElementById('marketCapGoalErrorText');
 
         colorPresetOptionsContainerMc = document.getElementById('colorPresetOptionsContainerMc');
         addBackgroundOpacityCheckboxMc = document.getElementById('addBackgroundOpacityCheckboxMc');
@@ -819,8 +694,7 @@
 
         // Updated to get combined display elements
         previewMarketCapDisplayMc = document.getElementById('previewMarketCapDisplayMc');
-        previewGoalsListMc = document.getElementById('previewGoalsListMc');
-        previewProgressWrapperMc = document.getElementById('previewProgressWrapperMc');
+        previewGoalDisplayMc = document.getElementById('previewGoalDisplayMc');
 
         previewProgressBarContainerMc = document.getElementById('previewProgressBarContainerMc');
         previewProgressBarFillMc = document.getElementById('previewProgressBarFillMc');
@@ -835,7 +709,7 @@
         if (
           !generatedUrlElement ||
           !tokenAddressInput ||
-          marketCapGoalInputs.some((input) => !input) ||
+          !marketCapGoalInput ||
           !copyBtnElement ||
           !urlNoteElement ||
           !colorPresetOptionsContainerMc ||
@@ -865,23 +739,12 @@
             generateUrl();
             updateMarketCapPreviewColors();
           });
-
-        marketCapGoalInputs.forEach((input) => {
-          if (input)
-            input.addEventListener('input', () => {
-              validateInputs();
-              generateUrl();
-              updateMarketCapPreviewColors();
-            });
-        });
-        customTextInputs.forEach((input) => {
-          if (input)
-            input.addEventListener('input', () => {
-              generateUrl();
-              updateMarketCapPreviewColors();
-            });
-        });
-
+        if (marketCapGoalInput)
+          marketCapGoalInput.addEventListener('input', () => {
+            validateInputs();
+            generateUrl();
+            updateMarketCapPreviewColors();
+          });
         if (copyBtnElement) copyBtnElement.addEventListener('click', copyToClipboard);
 
         validateInputs(); // Initial validation
