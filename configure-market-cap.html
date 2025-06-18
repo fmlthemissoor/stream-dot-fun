@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html data-theme="dark">
 
 <head>
@@ -199,27 +199,8 @@
   <div class="pulsating-sphere top-left"></div>
   <div class="pulsating-sphere bottom-right"></div>
 
-  <!-- Access Code Section (Initially Visible) -->
-  <div id="accessSection" class="min-h-screen flex flex-col items-center justify-center p-4" style="display: none">
-    <div class="w-full max-w-xs sm:max-w-md text-center">
-      <img src="./public/images/logo_wide.png" alt="streamdotfun logo" class="mx-auto mb-8" />
-      <div class="mt-8 sm:mt-10">
-        <div class="flex items-stretch space-x-3">
-          <input type="text" id="accessCodeInput" placeholder="Enter your code"
-            class="flex-grow h-12 sm:h-14 px-3 sm:px-4 text-sm sm:text-base bg-black bg-opacity-10 border border-neutral-600 rounded-lg text-white placeholder-neutral-400 focus:outline-none focus:border-[#af1f5a] focus:ring-1 focus:ring-[#af1f5a] transition-colors"
-            aria-label="Early access code" />
-          <button id="submitAccessCodeBtn"
-            class="h-12 sm:h-14 px-6 sm:px-8 text-sm sm:text-base font-semibold bg-[#af1f5a] text-white rounded-lg hover:bg-[#931a4f] focus:outline-none focus:ring-2 focus:ring-[#af1f5a] focus:ring-offset-2 focus:ring-offset-black transition-colors">
-            Submit
-          </button>
-        </div>
-        <p id="accessErrorMessage" class="text-rose-500 mt-3 text-base h-5 text-left ml-2"></p>
-      </div>
-    </div>
-  </div>
-
-  <!-- Configuration Section (Initially Hidden) -->
-  <div id="configurationSection" style="display: none">
+  <!-- Configuration Section -->
+  <div id="configurationSection" style="display: block">
     <div
       class="container mx-auto flex flex-col xl:grid xl:grid-cols-3 xl:gap-x-10 items-start max-w-7xl p-4 md:p-8 pt-8 md:pt-12">
       <!-- Form Section -->
@@ -328,9 +309,6 @@
   </div>
 
   <script>
-    const EARLY_ACCESS_CODE = 'STRDF';
-    const ACCESS_DURATION_SECONDS = 24 * 60 * 60; // Cache duration: 24 hours
-
     // --- Configuration Page JS (variables, functions, element getters) ---
     const defaultUrlMessage = 'Complete the configuration to generate the widget link.';
 
@@ -667,13 +645,8 @@
       }
     }
 
-    // --- Main Application Logic (Access Control & Initialization) ---
+    // --- Main Application Logic (Initialization) ---
     document.addEventListener('DOMContentLoaded', () => {
-      const accessSection = document.getElementById('accessSection');
-      const configurationSection = document.getElementById('configurationSection');
-      const accessCodeInput = document.getElementById('accessCodeInput');
-      const submitAccessCodeBtn = document.getElementById('submitAccessCodeBtn');
-      const accessErrorMessage = document.getElementById('accessErrorMessage');
       let configInitialized = false;
 
       function assignConfigurationElements() {
@@ -717,9 +690,6 @@
           !marketCapPreviewBoxMc
         ) {
           console.error('Core configuration page elements not found. Cannot initialize.');
-          showAccessSection(true); // Fallback to access section
-          if (accessErrorMessage)
-            accessErrorMessage.textContent = 'Error loading Market Cap Config. Please try again.';
           return;
         }
 
@@ -751,64 +721,7 @@
         configInitialized = true;
       }
 
-      function showConfiguration() {
-        if (accessSection) accessSection.style.display = 'none';
-        if (configurationSection) configurationSection.style.display = 'block';
-        initializeConfigurationPageOnce();
-      }
-
-      function showAccessSection(clearCache = false) {
-        if (accessSection) accessSection.style.display = 'flex';
-        if (configurationSection) configurationSection.style.display = 'none';
-        if (accessCodeInput) accessCodeInput.value = '';
-        if (clearCache) {
-          localStorage.removeItem('lastAccessTimeMarketCap'); // Use a different key for this page
-        }
-        configInitialized = false;
-      }
-
-      function checkAccess() {
-        const lastAccessTime = localStorage.getItem('lastAccessTimeMarketCap'); // Use a different key
-        if (lastAccessTime) {
-          const timeSinceAccess = (Date.now() - parseInt(lastAccessTime, 10)) / 1000;
-          if (timeSinceAccess < ACCESS_DURATION_SECONDS) {
-            showConfiguration();
-            return true;
-          } else {
-            localStorage.removeItem('lastAccessTimeMarketCap');
-          }
-        }
-        return false;
-      }
-
-      if (submitAccessCodeBtn) {
-        submitAccessCodeBtn.addEventListener('click', () => {
-          if (accessErrorMessage) accessErrorMessage.textContent = '';
-          if (accessCodeInput && accessCodeInput.value.trim().toUpperCase() === EARLY_ACCESS_CODE) {
-            localStorage.setItem('lastAccessTimeMarketCap', Date.now().toString()); // Use a different key
-            showConfiguration();
-          } else {
-            if (accessErrorMessage) accessErrorMessage.textContent = 'Invalid access code. Please try again.';
-            if (accessCodeInput) {
-              accessCodeInput.value = '';
-              accessCodeInput.focus();
-            }
-          }
-        });
-      }
-
-      if (accessCodeInput) {
-        accessCodeInput.addEventListener('keypress', function (event) {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            if (submitAccessCodeBtn) submitAccessCodeBtn.click();
-          }
-        });
-      }
-
-      if (!checkAccess()) {
-        showAccessSection();
-      }
+      initializeConfigurationPageOnce();
     });
 
     // Navbar Toggle
