@@ -93,7 +93,6 @@
       }
     }
 
-    #accessSection,
     #configurationSection {
       position: relative;
       /* Ensure z-index applies correctly for content above spheres */
@@ -198,27 +197,8 @@
   <div class="pulsating-sphere top-left"></div>
   <div class="pulsating-sphere bottom-right"></div>
 
-  <!-- Access Code Section (Initially Visible) -->
-  <div id="accessSection" class="min-h-screen flex flex-col items-center justify-center p-4" style="display: none">
-    <div class="w-full max-w-xs sm:max-w-md text-center">
-      <img src="./public/images/logo_wide.png" alt="streamdotfun logo" class="mx-auto mb-8" />
-      <div class="mt-8 sm:mt-10">
-        <div class="flex items-stretch space-x-3">
-          <input type="text" id="accessCodeInput" placeholder="Enter your code"
-            class="flex-grow h-12 sm:h-14 px-3 sm:px-4 text-sm sm:text-base bg-black bg-opacity-10 border border-neutral-600 rounded-lg text-white placeholder-neutral-400 focus:outline-none focus:border-[#af1f5a] focus:ring-1 focus:ring-[#af1f5a] transition-colors"
-            aria-label="Early access code" />
-          <button id="submitAccessCodeBtn"
-            class="h-12 sm:h-14 px-6 sm:px-8 text-sm sm:text-base font-semibold bg-[#af1f5a] text-white rounded-lg hover:bg-[#931a4f] focus:outline-none focus:ring-2 focus:ring-[#af1f5a] focus:ring-offset-2 focus:ring-offset-black transition-colors">
-            Submit
-          </button>
-        </div>
-        <p id="accessErrorMessage" class="text-rose-500 mt-3 text-base h-5 text-left ml-2"></p>
-      </div>
-    </div>
-  </div>
-
-  <!-- Configuration Section (Initially Hidden) -->
-  <div id="configurationSection" style="display: none">
+  <!-- Configuration Section -->
+  <div id="configurationSection" style="display: block">
     <div
       class="container mx-auto flex flex-col xl:grid xl:grid-cols-3 xl:gap-10 items-start max-w-7xl p-4 md:p-8 pt-8 md:pt-12">
       <div
@@ -496,13 +476,10 @@
         'https://c.tenor.com/CnwJscDOVqMAAAAd/tenor.gif',
         'https://c.tenor.com/XETSjz5hhREAAAAC/tenor.gif',
         'https://c.tenor.com/Bj_vFJLEs68AAAAd/tenor.gif',
-        'https://cdn.discordapp.com/attachments/1375975394125283491/1382505470463447151/tier2.gif?ex=684eb1cd&is=684d604d&hm=2e3b1689be1127a9821c421619e89f38386da300a3e910df9a038141f66eab78',
-        'https://cdn.discordapp.com/attachments/1375975394125283491/1382505479217086474/tier3.gif?ex=684eb1cf&is=684d604f&hm=2f98ffa32451a71773b64efedb8a5699d0113813139a27c6097a761a745ec846&',
+        'https://cdn.discordapp.com/attachments/1375975394125283491/1382505470463447151/tier2.gif?ex=6853f7cd&is=6852a64d&hm=36e09e5291520a202f4f92b3fb911e4a4281d91165193e7e7ebc4125da84fd8f&',
+        'https://cdn.discordapp.com/attachments/1375975394125283491/1382505479217086474/tier3.gif?ex=6853f7cf&is=6852a64f&hm=b4b33792ee17f9c6f76fd649a932b726d14512ed112e30427029717583068b83&',
       ],
     };
-
-    const EARLY_ACCESS_CODE = 'STRDF';
-    const ACCESS_DURATION_SECONDS = 24 * 60 * 60; // Cache duration: 24 hours
 
     // --- Configuration Page JS (variables, functions, element getters) ---
     const defaultPreviewGif =
@@ -1195,13 +1172,8 @@
       return isValid;
     }
 
-    // --- Main Application Logic (Access Control & Initialization) ---
+    // --- Main Application Logic (Initialization) ---
     document.addEventListener('DOMContentLoaded', () => {
-      const accessSection = document.getElementById('accessSection');
-      const configurationSection = document.getElementById('configurationSection');
-      const accessCodeInput = document.getElementById('accessCodeInput');
-      const submitAccessCodeBtn = document.getElementById('submitAccessCodeBtn');
-      const accessErrorMessage = document.getElementById('accessErrorMessage');
       let configInitialized = false;
 
       function assignConfigurationElements() {
@@ -1341,65 +1313,7 @@
         configInitialized = true;
       }
 
-      function showConfiguration() {
-        if (accessSection) accessSection.style.display = 'none';
-        if (configurationSection) configurationSection.style.display = 'block';
-        initializeConfigurationPageOnce();
-      }
-
-      function showAccessSection(clearCache = false) {
-        if (accessSection) accessSection.style.display = 'flex'; // Use flex for centering
-        if (configurationSection) configurationSection.style.display = 'none';
-        if (accessCodeInput) accessCodeInput.value = '';
-        if (clearCache) {
-          localStorage.removeItem('lastAccessTime');
-        }
-        configInitialized = false;
-      }
-
-      function checkAccess() {
-        const lastAccessTime = localStorage.getItem('lastAccessTime');
-        if (lastAccessTime) {
-          const timeSinceAccess = (Date.now() - parseInt(lastAccessTime, 10)) / 1000;
-          if (timeSinceAccess < ACCESS_DURATION_SECONDS) {
-            showConfiguration();
-            return true;
-          } else {
-            localStorage.removeItem('lastAccessTime');
-          }
-        }
-        return false;
-      }
-
-      if (submitAccessCodeBtn) {
-        submitAccessCodeBtn.addEventListener('click', () => {
-          if (accessErrorMessage) accessErrorMessage.textContent = '';
-          if (accessCodeInput && accessCodeInput.value.trim().toUpperCase() === EARLY_ACCESS_CODE) {
-            localStorage.setItem('lastAccessTime', Date.now().toString());
-            showConfiguration();
-          } else {
-            if (accessErrorMessage) accessErrorMessage.textContent = 'Invalid access code. Please try again.';
-            if (accessCodeInput) {
-              accessCodeInput.value = '';
-              accessCodeInput.focus();
-            }
-          }
-        });
-      }
-
-      // Also allow pressing Enter in the input field
-      if (accessCodeInput) {
-        accessCodeInput.addEventListener('keypress', function (event) {
-          if (event.key === 'Enter') {
-            event.preventDefault(); // Prevent default form submission if it were in a form
-            if (submitAccessCodeBtn) submitAccessCodeBtn.click();
-          }
-        });
-      }
-
-      if (!checkAccess()) {
-        showAccessSection();
-      }
+      initializeConfigurationPageOnce();
     });
 
     // Navbar Toggle
