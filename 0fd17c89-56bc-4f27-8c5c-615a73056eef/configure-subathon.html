@@ -128,7 +128,7 @@
   <nav
     class="bg-transparent p-4 relative top-0 z-20 border-b border-config-form-border flex items-center justify-between">
     <a href="https://www.streamdotfun.com" class="flex-shrink-0 ml-2">
-      <img src="./public/images/logo_white.png" alt="stream dot fun logo" class="h-4 w-auto" />
+      <img src="../public/images/logo_white.png" alt="stream dot fun logo" class="h-4 w-auto" />
     </a>
 
     <div class="xl:hidden mr-2 py-2">
@@ -145,7 +145,7 @@
       <a href="https://www.streamdotfun.com/configure-market-cap"
         class="text-white hover:bg-custom-pink rounded py-2 px-2 transition-colors">Market Cap</a>
       <a href="https://www.streamdotfun.com/configure-subathon"
-        class="text-white hover:bg-custom-pink rounded py-2 px-2 transition-colors">Subathon Timer</a>
+        class="text-white hover:bg-custom-pink rounded py-2 px-2 transition-colors">Subathon</a>
       <a href="https://streamdotfun.gitbook.io/streamdotfun" target="_blank"
         class="text-white hover:bg-custom-pink rounded py-2 px-2 transition-colors">Documentation</a>
       <a href="https://t.me/streamdotfun_entry" target="_blank"
@@ -168,7 +168,7 @@
       <a href="https://www.streamdotfun.com/configure-market-cap"
         class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors">Market Cap</a>
       <a href="https://www.streamdotfun.com/configure-subathon"
-        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors">Subathon Timer</a>
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors">Subathon</a>
       <a href="https://streamdotfun.gitbook.io/streamdotfun" target="_blank"
         class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors">Documentation</a>
       <a href="https://t.me/streamdotfun_entry" target="_blank"
@@ -237,10 +237,10 @@
           <h2 class="text-xl font-semibold mb-4 text-white">3. Set Time Added per Buy</h2>
           <div class="form-control w-full">
             <label class="label"><span class="label-text text-white">Seconds added per 1 SOL buy</span></label>
-            <input type="text" id="secondsPerSol" placeholder="e.g., 60"
+            <input type="text" id="secondsPerSolBuy" placeholder="e.g., 60"
               class="input w-full bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
-            <label class="label" id="secondsPerSolErrorLabel" style="display: none">
-              <span class="label-text-alt text-rose-500 ml-2 text-base" id="secondsPerSolErrorText"></span>
+            <label class="label" id="secondsPerSolBuyErrorLabel" style="display: none">
+              <span class="label-text-alt text-rose-500 ml-2 text-base" id="secondsPerSolBuyErrorText"></span>
             </label>
             <p class="text-xs text-config-help-text mt-2 ml-1">
               Specify how many seconds to add to the timer for each 1 SOL worth of tokens purchased.
@@ -248,26 +248,44 @@
           </div>
         </div>
 
-        <!-- Section 4: Set Minimum Buy -->
+        <!-- Section 4: Time Removed per Sell -->
         <div>
-          <h2 class="text-xl font-semibold mb-4 text-white">4. Set Minimum Buy</h2>
+          <h2 class="text-xl font-semibold mb-4 text-white">4. Set Time Removed per Sell</h2>
           <div class="form-control w-full">
-            <label class="label"><span class="label-text text-white">Minimum SOL buy to add time</span></label>
+            <label class="label"><span class="label-text text-white">Seconds removed per 1 SOL sell</span></label>
+            <input type="text" id="secondsPerSolSell" placeholder="e.g., 30" value="0"
+              class="input w-full bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+            <label class="label" id="secondsPerSolSellErrorLabel" style="display: none">
+              <span class="label-text-alt text-rose-500 ml-2 text-base" id="secondsPerSolSellErrorText"></span>
+            </label>
+            <p class="text-xs text-config-help-text mt-2 ml-1">
+              Specify how many seconds to remove from the timer for each 1 SOL worth of tokens sold. Leave blank or
+              set to 0 if sells should not affect the timer.
+            </p>
+          </div>
+        </div>
+
+        <!-- Section 5: Set Minimum Transaction Value -->
+        <div>
+          <h2 class="text-xl font-semibold mb-4 text-white">5. Set Minimum Transaction Value</h2>
+          <div class="form-control w-full">
+            <label class="label"><span class="label-text text-white">Minimum SOL transaction to affect
+                timer</span></label>
             <input type="text" id="minBuy" placeholder="e.g., 0.1" value="0"
               class="input w-full bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
             <label class="label" id="minBuyErrorLabel" style="display: none">
               <span class="label-text-alt text-rose-500 ml-2 text-base" id="minBuyErrorText"></span>
             </label>
             <p class="text-xs text-config-help-text mt-2 ml-1">
-              Only buys greater than or equal to this SOL value will add time. Leave blank or set to 0 to include all
-              buys.
+              Only buys and sells greater than or equal to this SOL value will affect the timer. Leave blank or set to
+              0 to include all transactions.
             </p>
           </div>
         </div>
 
-        <!-- Section 5: Choose Color & Style -->
+        <!-- Section 6: Choose Color & Style -->
         <div>
-          <h2 class="text-xl font-semibold mb-4 text-white">5. Choose Color & Style</h2>
+          <h2 class="text-xl font-semibold mb-4 text-white">6. Choose Color & Style</h2>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4" id="colorPresetOptionsContainerSt">
             <!-- Color preset buttons will be dynamically inserted here -->
           </div>
@@ -297,6 +315,7 @@
               <div id="previewTitleSt" class="text-xl font-semibold uppercase tracking-wider">Time Left</div>
               <div id="previewTimeDisplaySt" class="text-5xl font-bold font-mono tracking-tight">00:00:00</div>
               <div id="previewTimerInfoSt" class="text-base font-semibold opacity-80 mt-1"></div>
+              <div id="previewTimerInfoSellSt" class="text-base font-semibold opacity-80"></div>
             </div>
           </div>
         </div>
@@ -325,19 +344,22 @@
     const defaultUrlMessage = 'Complete the configuration to generate the widget link.';
 
     let generatedUrlElement, tokenAddressInput, copyBtnElement, urlNoteElement;
-    let initialHoursInput, initialMinutesInput, initialSecondsInput, secondsPerSolInput, minBuyInput;
+    let initialHoursInput, initialMinutesInput, initialSecondsInput, secondsPerSolBuyInput, minBuyInput;
+    let secondsPerSolSellInput;
     let tokenAddressErrorLabel,
       tokenAddressErrorText,
       timerDurationErrorLabel,
       timerDurationErrorText,
-      secondsPerSolErrorLabel,
-      secondsPerSolErrorText,
+      secondsPerSolBuyErrorLabel,
+      secondsPerSolBuyErrorText,
       minBuyErrorLabel,
-      minBuyErrorText;
+      minBuyErrorText,
+      secondsPerSolSellErrorLabel,
+      secondsPerSolSellErrorText;
 
     let colorPresetOptionsContainerSt, addBackgroundOpacityCheckboxSt;
     let subathonPreviewBoxSt, backgroundOpacityOverlaySt;
-    let previewTitleSt, previewTimeDisplaySt, previewTimerInfoSt;
+    let previewTitleSt, previewTimeDisplaySt, previewTimerInfoSt, previewTimerInfoSellSt;
 
     let selectedColorPresetIdSt = 'light';
     let addBackgroundOpacitySt = false;
@@ -379,8 +401,9 @@
         !initialHoursInput ||
         !initialMinutesInput ||
         !initialSecondsInput ||
-        !secondsPerSolInput ||
-        !minBuyInput
+        !secondsPerSolBuyInput ||
+        !minBuyInput ||
+        !secondsPerSolSellInput
       )
         return true;
 
@@ -395,12 +418,15 @@
       initialHoursInput.classList.remove('input-error', 'border-error');
       initialMinutesInput.classList.remove('input-error', 'border-error');
       initialSecondsInput.classList.remove('input-error', 'border-error');
-      secondsPerSolErrorLabel.style.display = 'none';
-      secondsPerSolErrorText.textContent = '';
-      secondsPerSolInput.classList.remove('input-error', 'border-error');
+      secondsPerSolBuyErrorLabel.style.display = 'none';
+      secondsPerSolBuyErrorText.textContent = '';
+      secondsPerSolBuyInput.classList.remove('input-error', 'border-error');
       minBuyErrorLabel.style.display = 'none';
       minBuyErrorText.textContent = '';
       minBuyInput.classList.remove('input-error', 'border-error');
+      secondsPerSolSellErrorLabel.style.display = 'none';
+      secondsPerSolSellErrorText.textContent = '';
+      secondsPerSolSellInput.classList.remove('input-error', 'border-error');
 
       const tokenAddress = tokenAddressInput.value.trim();
       if (!tokenAddress) {
@@ -430,12 +456,23 @@
         isValid = false;
       }
 
-      const secondsPerSol = parseFloat(secondsPerSolInput.value.trim());
-      if (isNaN(secondsPerSol) || secondsPerSol <= 0) {
-        secondsPerSolErrorLabel.style.display = 'block';
-        secondsPerSolErrorText.textContent = 'Seconds per SOL must be a positive number.';
-        secondsPerSolInput.classList.add('input-error', 'border-error');
+      const secondsPerSolBuy = parseFloat(secondsPerSolBuyInput.value.trim());
+      if (isNaN(secondsPerSolBuy) || secondsPerSolBuy <= 0) {
+        secondsPerSolBuyErrorLabel.style.display = 'block';
+        secondsPerSolBuyErrorText.textContent = 'Seconds per SOL must be a positive number.';
+        secondsPerSolBuyInput.classList.add('input-error', 'border-error');
         isValid = false;
+      }
+
+      const secondsPerSolSellRaw = secondsPerSolSellInput.value.trim();
+      if (secondsPerSolSellRaw !== '') {
+        const secondsPerSolSell = parseFloat(secondsPerSolSellRaw);
+        if (isNaN(secondsPerSolSell) || secondsPerSolSell < 0) {
+          secondsPerSolSellErrorLabel.style.display = 'block';
+          secondsPerSolSellErrorText.textContent = 'If set, seconds per sell must be a non-negative number.';
+          secondsPerSolSellInput.classList.add('input-error', 'border-error');
+          isValid = false;
+        }
       }
 
       const minBuyRaw = minBuyInput.value.trim();
@@ -443,7 +480,7 @@
         const minBuy = parseFloat(minBuyRaw);
         if (isNaN(minBuy) || minBuy < 0) {
           minBuyErrorLabel.style.display = 'block';
-          minBuyErrorText.textContent = 'If set, minimum buy must be a non-negative number.';
+          minBuyErrorText.textContent = 'If set, minimum transaction value must be a non-negative number.';
           minBuyInput.classList.add('input-error', 'border-error');
           isValid = false;
         }
@@ -501,7 +538,14 @@
     }
 
     function updateSubathonPreview() {
-      if (!subathonPreviewBoxSt || !previewTitleSt || !previewTimeDisplaySt || !previewTimerInfoSt) return;
+      if (
+        !subathonPreviewBoxSt ||
+        !previewTitleSt ||
+        !previewTimeDisplaySt ||
+        !previewTimerInfoSt ||
+        !previewTimerInfoSellSt
+      )
+        return;
 
       const preset = subathonColorPresets.find((p) => p.id === selectedColorPresetIdSt);
       if (preset) {
@@ -513,16 +557,25 @@
         previewTitleSt.style.color = preset.colors.titleText;
         previewTimeDisplaySt.style.color = preset.colors.timerText;
         previewTimerInfoSt.style.color = preset.colors.titleText;
+        previewTimerInfoSellSt.style.color = preset.colors.titleText;
       }
 
       backgroundOpacityOverlaySt.style.display = addBackgroundOpacitySt ? 'block' : 'none';
 
-      const secondsPerSol = parseFloat(secondsPerSolInput.value.trim());
-      if (!isNaN(secondsPerSol) && secondsPerSol > 0) {
-        previewTimerInfoSt.textContent = `+${secondsPerSol}s per 1 SOL buy`;
+      const secondsPerSolBuy = parseFloat(secondsPerSolBuyInput.value.trim());
+      if (!isNaN(secondsPerSolBuy) && secondsPerSolBuy > 0) {
+        previewTimerInfoSt.textContent = `+${secondsPerSolBuy}s per 1 SOL buy`;
         previewTimerInfoSt.style.display = 'block';
       } else {
         previewTimerInfoSt.style.display = 'none';
+      }
+
+      const secondsPerSolSell = parseFloat(secondsPerSolSellInput.value.trim() || '0');
+      if (!isNaN(secondsPerSolSell) && secondsPerSolSell > 0) {
+        previewTimerInfoSellSt.textContent = `-${secondsPerSolSell}s per 1 SOL sell`;
+        previewTimerInfoSellSt.style.display = 'block';
+      } else {
+        previewTimerInfoSellSt.style.display = 'none';
       }
 
       // Update timer display based on input
@@ -563,20 +616,22 @@
       const initialHours = initialHoursInput.value.trim();
       const initialMinutes = initialMinutesInput.value.trim() || '0';
       const initialSeconds = initialSecondsInput.value.trim() || '0';
-      const secondsPerSol = secondsPerSolInput.value.trim();
+      const secondsPerSolBuy = secondsPerSolBuyInput.value.trim();
       const minBuy = minBuyInput.value.trim() || '0';
+      const secondsPerSolSell = secondsPerSolSellInput.value.trim() || '0';
 
       urlNoteElement.textContent = '';
 
-      if (inputsAreValid && tokenAddress && secondsPerSol) {
+      if (inputsAreValid && tokenAddress && secondsPerSolBuy) {
         const baseUrl = 'https://www.streamdotfun.com/widget-subathon';
         const params = new URLSearchParams();
         params.set('token', tokenAddress);
         params.set('initialHours', initialHours || '0');
         params.set('initialMinutes', initialMinutes);
         params.set('initialSeconds', initialSeconds);
-        params.set('secondsPerSol', secondsPerSol);
+        params.set('secondsPerSolBuy', secondsPerSolBuy);
         params.set('minBuy', minBuy);
+        params.set('secondsPerSolSell', secondsPerSolSell);
         params.set('colorPreset', selectedColorPresetIdSt);
         params.set('bgOpacity', addBackgroundOpacitySt.toString());
 
@@ -635,14 +690,17 @@
         initialHoursInput = document.getElementById('initialHours');
         initialMinutesInput = document.getElementById('initialMinutes');
         initialSecondsInput = document.getElementById('initialSeconds');
-        secondsPerSolInput = document.getElementById('secondsPerSol');
+        secondsPerSolBuyInput = document.getElementById('secondsPerSolBuy');
         minBuyInput = document.getElementById('minBuy');
+        secondsPerSolSellInput = document.getElementById('secondsPerSolSell');
         timerDurationErrorLabel = document.getElementById('timerDurationErrorLabel');
         timerDurationErrorText = document.getElementById('timerDurationErrorText');
-        secondsPerSolErrorLabel = document.getElementById('secondsPerSolErrorLabel');
-        secondsPerSolErrorText = document.getElementById('secondsPerSolErrorText');
+        secondsPerSolBuyErrorLabel = document.getElementById('secondsPerSolBuyErrorLabel');
+        secondsPerSolBuyErrorText = document.getElementById('secondsPerSolBuyErrorText');
         minBuyErrorLabel = document.getElementById('minBuyErrorLabel');
         minBuyErrorText = document.getElementById('minBuyErrorText');
+        secondsPerSolSellErrorLabel = document.getElementById('secondsPerSolSellErrorLabel');
+        secondsPerSolSellErrorText = document.getElementById('secondsPerSolSellErrorText');
 
         colorPresetOptionsContainerSt = document.getElementById('colorPresetOptionsContainerSt');
         addBackgroundOpacityCheckboxSt = document.getElementById('addBackgroundOpacityCheckboxSt');
@@ -651,6 +709,7 @@
         previewTitleSt = document.getElementById('previewTitleSt');
         previewTimeDisplaySt = document.getElementById('previewTimeDisplaySt');
         previewTimerInfoSt = document.getElementById('previewTimerInfoSt');
+        previewTimerInfoSellSt = document.getElementById('previewTimerInfoSellSt');
       }
 
       function initializeConfigurationPageOnce() {
@@ -675,8 +734,9 @@
           initialHoursInput,
           initialMinutesInput,
           initialSecondsInput,
-          secondsPerSolInput,
+          secondsPerSolBuyInput,
           minBuyInput,
+          secondsPerSolSellInput,
         ];
         inputs.forEach((input) => {
           if (input) {

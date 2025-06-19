@@ -70,7 +70,7 @@
       letter-spacing: -0.025em;
     }
 
-    #timer-info-display {
+    .timer-info-display {
       font-size: 1.25rem;
       /* text-xl */
       font-weight: 600;
@@ -93,21 +93,24 @@
   <div id="widget-container">
     <div id="title-display">Time Left</div>
     <div id="timer-display">00:00:00</div>
-    <div id="timer-info-display"></div>
+    <div id="timer-info-buy-display" class="timer-info-display"></div>
+    <div id="timer-info-sell-display" class="timer-info-display"></div>
     <div id="error-message" style="display: none"></div>
   </div>
 
   <script>
     const titleDisplayElement = document.getElementById('title-display');
     const timerDisplayElement = document.getElementById('timer-display');
-    const timerInfoDisplayElement = document.getElementById('timer-info-display');
+    const timerInfoBuyDisplayElement = document.getElementById('timer-info-buy-display');
+    const timerInfoSellDisplayElement = document.getElementById('timer-info-sell-display');
     const errorMessageDiv = document.getElementById('error-message');
     const backgroundOpacityOverlayElement = document.getElementById('background-opacity-overlay');
 
     let totalSeconds = 0;
     let timerInterval;
     let tokenToSubscribe = '';
-    let secondsPerSol = 0;
+    let secondsPerSolBuy = 0;
+    let secondsPerSolSell = 0;
     let minBuy = 0;
 
     const subathonColorPresets = {
@@ -166,17 +169,23 @@
       const initialHours = parseInt(params.get('initialHours') || '0', 10);
       const initialMinutes = parseInt(params.get('initialMinutes') || '0', 10);
       const initialSeconds = parseInt(params.get('initialSeconds') || '0', 10);
-      secondsPerSol = parseFloat(params.get('secondsPerSol'));
+      secondsPerSolBuy = parseFloat(params.get('secondsPerSolBuy'));
       minBuy = parseFloat(params.get('minBuy') || '0');
+      secondsPerSolSell = parseFloat(params.get('secondsPerSolSell') || '0');
 
       if (!tokenToSubscribe) return displayError('Token address missing in URL.');
       if (isNaN(initialHours) || isNaN(initialMinutes) || isNaN(initialSeconds))
         return displayError('Invalid initial time in URL.');
-      if (isNaN(secondsPerSol) || secondsPerSol <= 0) return displayError('Invalid seconds per SOL in URL.');
+      if (isNaN(secondsPerSolBuy) || secondsPerSolBuy <= 0) return displayError('Invalid seconds per SOL in URL.');
       if (isNaN(minBuy) || minBuy < 0) return displayError('Invalid minimum buy in URL.');
+      if (isNaN(secondsPerSolSell) || secondsPerSolSell < 0)
+        return displayError('Invalid seconds per SOL for sells in URL.');
 
-      if (timerInfoDisplayElement) {
-        timerInfoDisplayElement.textContent = `+${secondsPerSol}s per 1 SOL buy`;
+      if (timerInfoBuyDisplayElement) {
+        timerInfoBuyDisplayElement.textContent = `+${secondsPerSolBuy}s per 1 SOL buy`;
+      }
+      if (timerInfoSellDisplayElement && secondsPerSolSell > 0) {
+        timerInfoSellDisplayElement.textContent = `-${secondsPerSolSell}s per 1 SOL sell`;
       }
 
       totalSeconds = initialHours * 3600 + initialMinutes * 60 + initialSeconds;
@@ -207,25 +216,30 @@
 
         if (message.channel === 'token_activity' && message.data) {
           for (const tx of message.data) {
-            if (tx.e !== 'buy' || (tx.ts && tx.ts.includes('sandwich_bot'))) {
+            if (!(tx.e === 'buy' || tx.e === 'sell') || (tx.ts && tx.ts.includes('sandwich_bot'))) {
               continue;
             }
 
-            // We only care about buys, which have 'qa' (from amount) in SOL and 'ta' (to amount)
             const solAmount = parseFloat(tx.qa);
-            if (!isNaN(solAmount) && solAmount > 0) {
-              console.log(solAmount);
-              if (solAmount >= minBuy) {
-                const secondsToAdd = solAmount * secondsPerSol;
-                console.log('Such buy, much wow', secondsToAdd);
-                totalSeconds += secondsToAdd;
-                // If timer was stopped, restart it
-                if (totalSeconds > 0 && !timerInterval) {
-                  startTimer();
-                }
-                updateTimerDisplay();
-              }
+            if (isNaN(solAmount) || solAmount <= 0 || solAmount < minBuy) {
+              continue;
             }
+
+            if (tx.e === 'buy') {
+              const secondsToAdd = solAmount * secondsPerSolBuy;
+              console.log(tx.e, solAmount, secondsToAdd);
+              totalSeconds += secondsToAdd;
+            } else if (tx.e === 'sell' && secondsPerSolSell > 0) {
+              const secondsToRemove = solAmount * secondsPerSolSell;
+              console.log(tx.e, solAmount, secondsToRemove);
+              totalSeconds -= secondsToRemove;
+            }
+
+            // If timer was stopped, restart it
+            if (totalSeconds > 0 && !timerInterval) {
+              startTimer();
+            }
+            updateTimerDisplay();
           }
         }
       } catch (err) {
