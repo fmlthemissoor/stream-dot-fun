@@ -247,8 +247,8 @@
         'https://c.tenor.com/CnwJscDOVqMAAAAd/tenor.gif',
         'https://c.tenor.com/XETSjz5hhREAAAAC/tenor.gif',
         'https://c.tenor.com/Bj_vFJLEs68AAAAd/tenor.gif',
-        'https://cdn.discordapp.com/attachments/1375975394125283491/1382505470463447151/tier2.gif?ex=6853f7cd&is=6852a64d&hm=36e09e5291520a202f4f92b3fb911e4a4281d91165193e7e7ebc4125da84fd8f&',
-        'https://cdn.discordapp.com/attachments/1375975394125283491/1382505479217086474/tier3.gif?ex=6853f7cf&is=6852a64f&hm=b4b33792ee17f9c6f76fd649a932b726d14512ed112e30427029717583068b83&',
+        'https://cdn.discordapp.com/attachments/1375975394125283491/1382505470463447151/tier2.gif?ex=6855494d&is=6853f7cd&hm=1ead234704a1b13d5bbf25b88b797041caf7fc595353abfe0a66a25493889af7&',
+        'https://cdn.discordapp.com/attachments/1375975394125283491/1382505479217086474/tier3.gif?ex=6855494f&is=6853f7cf&hm=65913c47cfe5a57495a3c94423aac147753c35287086fb21a7a1df29cb496d81&',
       ],
     };
     // --- END: Inlined GIF Data ---
@@ -541,10 +541,30 @@
       });
     };
 
-    const ws = new WebSocket('wss://ws.gmgn.mobi/quotation');
+    let ws;
+    let reconnectAttempts = 0;
+    const maxReconnectAttempts = 10;
+    let heartbeatInterval;
 
-    ws.addEventListener('open', () => {
+    function connect() {
+      if (ws) {
+        ws.removeEventListener('open', onOpen);
+        ws.removeEventListener('message', onMessage);
+        ws.removeEventListener('error', onError);
+        ws.removeEventListener('close', onClose);
+        ws.close();
+      }
+
+      ws = new WebSocket('wss://ws.gmgn.mobi/quotation');
+      ws.addEventListener('open', onOpen);
+      ws.addEventListener('message', onMessage);
+      ws.addEventListener('error', onError);
+      ws.addEventListener('close', onClose);
+    }
+
+    function onOpen() {
       console.log('✅ WS open - attempting to subscribe to token events');
+      reconnectAttempts = 0; // Reset on successful connection
 
       let showErrorOverlay = false;
       const params = new URLSearchParams(window.location.search);
@@ -743,9 +763,18 @@
           data: [{ chain: 'sol', addresses: tokenToSubscribe }],
         }),
       );
-    });
 
-    ws.addEventListener('message', async (evt) => {
+      // Start heartbeat
+      if (heartbeatInterval) clearInterval(heartbeatInterval);
+      heartbeatInterval = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ action: 'heartbeat', client_ts: Date.now() }));
+          console.log('Heartbeat sent');
+        }
+      }, 30000);
+    }
+
+    async function onMessage(evt) {
       try {
         const message = JSON.parse(evt.data);
 
@@ -788,15 +817,29 @@
       } catch (err) {
         console.error('⚠️ Failed to parse message or process trade:', err, evt.data); // Log errors to console
       }
-    });
+    }
 
-    ws.addEventListener('error', (err) => {
+    function onError(err) {
       console.error('❌ WS error:', err); // Log errors to console
-    });
+      ws.close(); // Trigger reconnect logic
+    }
 
-    ws.addEventListener('close', () => {
+    function onClose() {
       console.log('🚪 WS closed'); // Log to console
-    });
+      clearInterval(heartbeatInterval);
+
+      if (reconnectAttempts < maxReconnectAttempts) {
+        reconnectAttempts++;
+        const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 60000);
+        console.log(`Connection lost. Attempting to reconnect in ${delay / 1000}s... (Attempt ${reconnectAttempts})`);
+        setTimeout(connect, delay);
+      } else {
+        console.error('Maximum reconnect attempts reached. Could not reconnect.');
+      }
+    }
+
+    // Initial connection start
+    connect();
   </script>
 </body>
 

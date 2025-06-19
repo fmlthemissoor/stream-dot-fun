@@ -129,7 +129,6 @@
     }
 
     function displayError(message) {
-      timerDisplayElement.textContent = 'Error';
       if (errorMessageDiv) {
         errorMessageDiv.textContent = message;
         errorMessageDiv.style.display = 'block';
@@ -158,11 +157,31 @@
       }, 1000);
     }
 
-    const ws = new WebSocket('wss://ws.gmgn.mobi/quotation');
+    let ws;
+    let reconnectAttempts = 0;
+    const maxReconnectAttempts = 10;
+    let heartbeatInterval;
 
-    ws.addEventListener('open', () => {
+    function connect() {
+      if (ws) {
+        ws.removeEventListener('open', onOpen);
+        ws.removeEventListener('message', onMessage);
+        ws.removeEventListener('error', onError);
+        ws.removeEventListener('close', onClose);
+        ws.close();
+      }
+
+      ws = new WebSocket('wss://ws.gmgn.mobi/quotation');
+      ws.addEventListener('open', onOpen);
+      ws.addEventListener('message', onMessage);
+      ws.addEventListener('error', onError);
+      ws.addEventListener('close', onClose);
+    }
+
+    function onOpen() {
       console.log('✅ WS open - attempting to subscribe to token events for subathon');
       errorMessageDiv.style.display = 'none';
+      reconnectAttempts = 0; // Reset on successful connection
 
       const params = new URLSearchParams(window.location.search);
       tokenToSubscribe = params.get('token');
@@ -208,9 +227,18 @@
           data: [{ chain: 'sol', addresses: tokenToSubscribe }],
         }),
       );
-    });
 
-    ws.addEventListener('message', async (evt) => {
+      // Start heartbeat
+      if (heartbeatInterval) clearInterval(heartbeatInterval);
+      heartbeatInterval = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ action: 'heartbeat', client_ts: Date.now() }));
+          console.log('Heartbeat sent');
+        }
+      }, 30000);
+    }
+
+    async function onMessage(evt) {
       try {
         const message = JSON.parse(evt.data);
 
@@ -245,15 +273,31 @@
       } catch (err) {
         console.error('⚠️ Failed to parse message or process update:', err, evt.data);
       }
-    });
+    }
 
-    ws.addEventListener('error', (err) => {
+    function onError(err) {
       console.error('❌ WS error:', err);
-    });
+      ws.close();
+    }
 
-    ws.addEventListener('close', () => {
+    function onClose() {
       console.log('🚪 WS closed');
-    });
+      clearInterval(heartbeatInterval);
+
+      if (reconnectAttempts < maxReconnectAttempts) {
+        reconnectAttempts++;
+        const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 60000);
+        console.log(`Connection lost. Retrying in ${delay / 1000}s...`);
+        console.log(`Attempting to reconnect in ${delay / 1000}s... (Attempt ${reconnectAttempts})`);
+        setTimeout(connect, delay);
+      } else {
+        console.error('Maximum reconnect attempts reached.');
+        console.log('Connection failed. Could not reconnect.');
+      }
+    }
+
+    // Initial connection start
+    connect();
   </script>
 </body>
 
