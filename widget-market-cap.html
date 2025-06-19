@@ -306,11 +306,33 @@
       }
     }
 
-    const ws = new WebSocket('wss://ws.gmgn.mobi/quotation');
+    let ws;
+    let reconnectAttempts = 0;
+    const maxReconnectAttempts = 10;
+    let heartbeatInterval;
 
-    ws.addEventListener('open', () => {
+    function connect() {
+      // Ensure any previous connection is closed before creating a new one
+      if (ws) {
+        // Remove old listeners to prevent duplicates
+        ws.removeEventListener('open', onOpen);
+        ws.removeEventListener('message', onMessage);
+        ws.removeEventListener('error', onError);
+        ws.removeEventListener('close', onClose);
+        ws.close();
+      }
+
+      ws = new WebSocket('wss://ws.gmgn.mobi/quotation');
+      ws.addEventListener('open', onOpen);
+      ws.addEventListener('message', onMessage);
+      ws.addEventListener('error', onError);
+      ws.addEventListener('close', onClose);
+    }
+
+    function onOpen() {
       console.log('✅ WS open - attempting to subscribe to token events');
       errorMessageDiv.style.display = 'none';
+      reconnectAttempts = 0; // Reset on successful connection
 
       const params = new URLSearchParams(window.location.search);
       const tokenFromQuery = params.get('token');
@@ -378,9 +400,18 @@
           }),
         );
       }
-    });
 
-    ws.addEventListener('message', async (evt) => {
+      // Start heartbeat
+      if (heartbeatInterval) clearInterval(heartbeatInterval);
+      heartbeatInterval = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ action: 'heartbeat', client_ts: Date.now() }));
+          console.log('Heartbeat sent');
+        }
+      }, 30000); // Send ping every 30 seconds
+    }
+
+    async function onMessage(evt) {
       try {
         const message = JSON.parse(evt.data);
 
@@ -408,23 +439,35 @@
         }
       } catch (err) {
         console.error('⚠️ Failed to parse message or process update:', err, evt.data);
-        displayError('Error processing data.');
       }
-    });
+    }
 
-    ws.addEventListener('error', (err) => {
+    function onError(err) {
       console.error('❌ WS error:', err);
-      displayError('WebSocket connection error.');
-    });
+      // The 'close' event will usually follow an error, where reconnection is handled.
+      ws.close(); // Ensure the connection is closed to trigger the reconnect logic
+    }
 
-    ws.addEventListener('close', () => {
+    function onClose() {
       console.log('🚪 WS closed');
-      // Optionally display a message or attempt to reconnect
-      displayError('WebSocket connection closed.');
-    });
+      clearInterval(heartbeatInterval); // Stop heartbeat on close
 
-    // Initial display update
+      if (reconnectAttempts < maxReconnectAttempts) {
+        reconnectAttempts++;
+        // Exponential backoff: 2s, 4s, 8s, ..., capped at 60s
+        const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 60000);
+        console.log(`Connection lost. Retrying in ${delay / 1000}s...`);
+        console.log(`Attempting to reconnect in ${delay / 1000}s... (Attempt ${reconnectAttempts})`);
+        setTimeout(connect, delay);
+      } else {
+        console.error('Maximum reconnect attempts reached.');
+        console.log('WebSocket connection closed. Could not reconnect.');
+      }
+    }
+
+    // Initial display update and start connection
     updateDisplay();
+    connect();
   </script>
 </body>
 
