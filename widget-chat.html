@@ -189,7 +189,6 @@
   <script>
     const chatContainer = document.getElementById('chat-container');
     const connectingMessage = document.getElementById('connectingMessage');
-    const MAX_MESSAGES = 50;
 
     let ws;
     let reconnectAttempts = 0;
@@ -241,12 +240,14 @@
         if (message.type === 'initialMessages') {
           console.log('📥 Received initial messages');
           // Process initial messages (reverse for display order)
+          // Add messages and then trim overflow once at the end for efficiency
           message.data.reverse().forEach((msg) => {
-            addMessageToChat(msg, false);
+            addMessageToChat(msg, false, false); // Add without trimming
           });
+          trimOverflowingMessages(); // Trim once after all are added
         } else if (message.type === 'newMessage') {
           console.log('📨 New message:', message.data);
-          addMessageToChat(message.data, true);
+          addMessageToChat(message.data, true, true);
         }
       } catch (err) {
         console.error('Failed to parse message:', err);
@@ -275,7 +276,7 @@
       return messageText.replace(/^@(\w+)/, '<span class="mention">@$1</span>');
     }
 
-    function addMessageToChat(payload, animate = true) {
+    function addMessageToChat(payload, animate = true, trim = true) {
       const { username, message, profile_image, replyPreview, timestamp } = payload;
 
       if (!username || !message) return;
@@ -354,9 +355,20 @@
 
       chatContainer.prepend(messageElement);
 
-      // Keep only the latest MAX_MESSAGES
-      if (chatContainer.children.length > MAX_MESSAGES) {
-        chatContainer.removeChild(chatContainer.lastChild);
+      if (trim) {
+        trimOverflowingMessages();
+      }
+    }
+
+    function trimOverflowingMessages() {
+      // Remove messages that overflow the container to ensure no partial messages are shown.
+      while (chatContainer.scrollHeight > chatContainer.clientHeight) {
+        if (chatContainer.lastChild) {
+          chatContainer.removeChild(chatContainer.lastChild);
+        } else {
+          // This should not be reached if scrollHeight > clientHeight, but as a safeguard.
+          break;
+        }
       }
     }
 
