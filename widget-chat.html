@@ -198,7 +198,15 @@
 
     const params = new URLSearchParams(window.location.search);
     const token = params.get('token');
-    const relayUrl = params.get('relayUrl') || 'ws://localhost:8000';
+    let relayUrl = params.get('relayUrl') || 'ws://localhost:8000';
+
+    // Sanitize the relayUrl to prevent connection errors
+    if (relayUrl.startsWith('http')) {
+      // Browsers require ws:// or wss:// for WebSockets
+      relayUrl = relayUrl.replace(/^http/, 'ws');
+    }
+    // Remove any trailing slash to prevent double slashes in the path
+    relayUrl = relayUrl.replace(/\/$/, '');
 
     if (!token || token.trim() === '') {
       console.error('CRITICAL ERROR: Token parameter is missing or empty.');
@@ -214,7 +222,7 @@
       if (connectingMessage) connectingMessage.style.display = 'block';
       hasReceivedMessages = false;
 
-      console.log(`🔌 Connecting to relay server at ${relayUrl}...`);
+      console.log(`🔌 Connecting to relay server at ${relayUrl}`);
 
       // Connect to relay server
       ws = new WebSocket(`${relayUrl}/chat/${token}`);
