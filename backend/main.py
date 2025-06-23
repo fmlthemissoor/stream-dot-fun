@@ -1,22 +1,31 @@
-"""
-FastAPI WebSocket relay server for pump.fun chat
-Relays messages between browser widgets and pump.fun livechat
-"""
-
 import asyncio
+import logging
+from collections import defaultdict, deque
 from datetime import datetime, timezone
-from typing import Dict, Set
 
 import socketio
+from dotenv import load_dotenv
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from settings import get_settings
+from utils import ColorFormatter
+
+load_dotenv()
+settings = get_settings()
+
+handler = logging.StreamHandler()
+handler.setFormatter(ColorFormatter(fmt="%(levelname)s %(message)s"))
+logging.basicConfig(level=logging.INFO, handlers=[handler], force=True)
+logger = logging.getLogger(__name__)
 
 app = FastAPI()
 
 # Enable CORS for your widget
+allowed_origins = settings.ALLOWED_ORIGINS.split(",")
+allowed_origins = [origin.strip() for origin in allowed_origins if origin.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # In production, specify your domain
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -26,24 +35,31 @@ app.add_middleware(
 # Store active connections
 class ConnectionManager:
     def __init__(self) -> None:
-        self.active_connections: Dict[str, Set[WebSocket]] = {}
-        self.pump_connections: Dict[str, socketio.AsyncClient] = {}
+        self.active_connections: dict[str, set[WebSocket]] = defaultdict(set)
+        self.pump_connections: dict[str, socketio.AsyncClient] = defaultdict(socketio.AsyncClient)
+        self.message_cache: dict[str, deque] = defaultdict(lambda: deque(maxlen=10))
+        self.initial_messages_received: dict[str, asyncio.Event] = defaultdict(asyncio.Event)
 
     async def connect(self, websocket: WebSocket, room_id: str):
         await websocket.accept()
 
-        if room_id not in self.active_connections:
-            self.active_connections[room_id] = set()
-            # Create pump.fun connection for this room
+        # Create pump.fun connection for this room if it doesn't exist
+        if room_id not in self.pump_connections:
             await self.create_pump_connection(room_id)
 
         self.active_connections[room_id].add(websocket)
-        print(f"✅ Client connected to room {room_id}. Total: {len(self.active_connections[room_id])}")
+        logger.info(f"Client connected to room {room_id}. Total: {len(self.active_connections[room_id])}")
+
+        # Send cached messages to the new client
+        initial_messages = list(self.message_cache.get(room_id, []))
+        if initial_messages:
+            logger.info(f"Sending {len(initial_messages)} cached messages to new client in room {room_id}")
+            await websocket.send_json({"type": "initialMessages", "data": initial_messages})
 
     def disconnect(self, websocket: WebSocket, room_id: str):
         if room_id in self.active_connections:
             self.active_connections[room_id].discard(websocket)
-            print(f"🚪 Client disconnected from room {room_id}. Remaining: {len(self.active_connections[room_id])}")
+            logger.info(f"Client disconnected from room {room_id}. Remaining: {len(self.active_connections[room_id])}")
 
             # Clean up if no more connections
             if not self.active_connections[room_id]:
@@ -56,7 +72,7 @@ class ConnectionManager:
                 try:
                     await connection.send_json(message)
                 except Exception as e:
-                    print(f"❌ Error sending message to client: {e}")
+                    logger.error(f"Error sending message to client: {e}")
                     dead_connections.add(connection)
 
             # Remove dead connections
@@ -64,6 +80,7 @@ class ConnectionManager:
 
     async def create_pump_connection(self, room_id: str):
         """Create a connection to pump.fun for this room"""
+        self.initial_messages_received[room_id].clear()  # Reset event for this room
         sio = socketio.AsyncClient(
             reconnection=True,
             reconnection_attempts=0,
@@ -76,7 +93,7 @@ class ConnectionManager:
 
         @sio.event
         async def connect():
-            print(f"⚡ Pump.fun connected for room {room_id}")
+            logger.info(f"pump.fun connected for room {room_id}")
             await sio.emit(
                 "joinRoom",
                 {"roomId": room_id, "username": "relay-server"},
@@ -85,10 +102,11 @@ class ConnectionManager:
 
         @sio.event
         def disconnect():
-            print(f"🚪 Pump.fun disconnected for room {room_id}")
+            logger.info(f"pump.fun disconnected for room {room_id}")
 
         @sio.on("newMessage")
-        def on_new_message(msg):
+        def on_new_message(msg: dict) -> None:
+            self.message_cache[room_id].append(msg)
             asyncio.create_task(self.broadcast_to_room(room_id, {"type": "newMessage", "data": msg}))
 
         try:
@@ -99,29 +117,42 @@ class ConnectionManager:
                 auth={"origin": "https://pump.fun", "timestamp": int(datetime.now(tz=timezone.utc).timestamp() * 1000)},
             )
             self.pump_connections[room_id] = sio
+            logger.info(f"Waiting for initial messages for room {room_id}...")
+            await self.initial_messages_received[room_id].wait()
+            logger.info(f"Initial messages received for room {room_id}.")
         except Exception as e:
-            print(f"❌ Failed to connect to pump.fun for room {room_id}: {e}")
+            logger.error(f"Failed to connect to pump.fun for room {room_id}: {e}")
+            self.initial_messages_received[room_id].set()  # Unblock waiters on failure
 
-    async def handle_join_ack(self, room_id: str, data):
-        """Handle initial messages from pump.fun"""
-        print(f"✅ Join ack received for room {room_id}")
+    async def handle_join_ack(self, room_id: str, data: dict):
+        """Handle initial messages from pump.fun and cache them."""
+        logger.info(f"Join ack received for room {room_id}, caching initial messages.")
 
-        initial_messages = []
-        if isinstance(data, list):
-            initial_messages = data
-        else:
-            initial_messages = data.get("messages", [])
+        initial_messages = data.get("messages", [])
+        if not initial_messages:
+            logger.warning(f"No initial messages received for room {room_id}")
 
-        # Send initial messages to all clients in this room
-        await self.broadcast_to_room(room_id, {"type": "initialMessages", "data": initial_messages})
+        # Add initial messages to the cache. The deque will handle the limit.
+        for msg in initial_messages:
+            self.message_cache[room_id].append(msg)
+
+        logger.info(f"Cached {len(self.message_cache[room_id])} initial messages for room {room_id}")
+
+        # Signal that we've received the initial messages
+        self.initial_messages_received[room_id].set()
 
     async def cleanup_pump_connection(self, room_id: str):
         """Clean up pump.fun connection when no more clients"""
         if room_id in self.pump_connections:
             await self.pump_connections[room_id].disconnect()
             del self.pump_connections[room_id]
-            del self.active_connections[room_id]
-            print(f"🧹 Cleaned up pump.fun connection for room {room_id}")
+            if room_id in self.active_connections:
+                del self.active_connections[room_id]
+            if room_id in self.message_cache:
+                del self.message_cache[room_id]
+            if room_id in self.initial_messages_received:
+                del self.initial_messages_received[room_id]
+            logger.info(f"Cleaned up pump.fun connection and cache for room {room_id}")
 
 
 manager = ConnectionManager()
@@ -137,11 +168,6 @@ async def websocket_endpoint(websocket: WebSocket, room_id: str):
             # For now, we're read-only, so just ignore client messages
     except WebSocketDisconnect:
         manager.disconnect(websocket, room_id)
-
-
-@app.get("/")
-async def root():
-    return {"message": "Pump.fun Chat Relay Server"}
 
 
 if __name__ == "__main__":
