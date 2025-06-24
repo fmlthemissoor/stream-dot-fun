@@ -111,6 +111,18 @@
       }
     }
 
+    @keyframes slideOut {
+      from {
+        opacity: 1;
+        transform: translateX(0);
+      }
+
+      to {
+        opacity: 0;
+        transform: translateX(100%);
+      }
+    }
+
     #widgetErrorMessage {
       display: none;
       position: absolute;
@@ -257,6 +269,9 @@
         } else if (message.type === 'newMessage') {
           console.log('📨 New message:', message.data);
           addMessageToChat(message.data, true, true);
+        } else if (message.type === 'messageDeleted') {
+          console.log('🗑️ Message deleted:', message.data);
+          removeMessageFromChat(message.data.messageId);
         }
       } catch (err) {
         console.error('Failed to parse message:', err);
@@ -305,6 +320,7 @@
 
       const messageElement = document.createElement('div');
       messageElement.classList.add('chat-message');
+      messageElement.dataset.timestamp = timestamp;
 
       if (replyPreview) {
         messageElement.classList.add('reply');
@@ -391,6 +407,16 @@
           // This should not be reached if scrollHeight > clientHeight, but as a safeguard.
           break;
         }
+      }
+    }
+
+    function removeMessageFromChat(messageId) {
+      const messageElement = chatContainer.querySelector(`[data-timestamp='${messageId}']`);
+      if (messageElement) {
+        messageElement.style.animation = 'slideOut 0.5s ease-out forwards';
+        setTimeout(() => {
+          messageElement.remove();
+        }, 500);
       }
     }
 

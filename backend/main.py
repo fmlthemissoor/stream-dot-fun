@@ -106,7 +106,7 @@ class ConnectionManager:
             await sio.emit(
                 "joinRoom",
                 {"roomId": room_id, "username": "relay-server"},
-                callback=lambda data: asyncio.create_task(self.handle_join_ack(room_id, data)),
+                callback=lambda data: asyncio.create_task(self.handle_join(room_id, data)),
             )
 
         @sio.event
@@ -115,9 +115,28 @@ class ConnectionManager:
 
         @sio.on("newMessage")
         def on_new_message(msg: dict) -> None:
-            print("--->", room_id, msg)
             self.message_cache[room_id].append(msg)
             asyncio.create_task(self.broadcast_to_room(room_id, {"type": "newMessage", "data": msg}))
+
+        @sio.on("messageDeleted")
+        def on_message_deleted(data: dict):
+            logger.info(f"Message deleted: {data}")
+            room_id = data.get("roomId")
+            message_id = data.get("messageId")
+
+            if not room_id or not message_id:
+                return
+
+            try:
+                message_id_as_num = int(message_id)
+                new_cache = deque(
+                    [m for m in self.message_cache[room_id] if m.get("timestamp") != message_id_as_num],
+                    maxlen=self.message_cache[room_id].maxlen,
+                )
+                self.message_cache[room_id] = new_cache
+                asyncio.create_task(self.broadcast_to_room(room_id, {"type": "messageDeleted", "data": data}))
+            except (ValueError, TypeError):
+                logger.error(f"Could not process messageDeleted event, invalid messageId: {message_id}")
 
         try:
             await sio.connect(
@@ -134,7 +153,7 @@ class ConnectionManager:
             logger.error(f"Failed to connect to pump.fun for room {room_id}: {e}")
             self.initial_messages_received[room_id].set()  # Unblock waiters on failure
 
-    async def handle_join_ack(self, room_id: str, data: dict):
+    async def handle_join(self, room_id: str, data: dict):
         """Handle initial messages from pump.fun and cache them."""
         logger.info(f"Join ack received for room {room_id}, caching initial messages.")
 
@@ -142,9 +161,11 @@ class ConnectionManager:
         if not initial_messages:
             logger.warning(f"No initial messages received for room {room_id}")
 
-        # Add initial messages to the cache. The deque will handle the limit.
-        for msg in initial_messages:
+        self.message_cache[room_id].clear()
+        for msg in initial_messages[: self.message_cache[room_id].maxlen]:
             self.message_cache[room_id].append(msg)
+
+        logger.info(f"Initial messages: {[m.get('message') for m in self.message_cache[room_id]]}")
 
         logger.info(f"Cached {len(self.message_cache[room_id])} initial messages for room {room_id}")
 
