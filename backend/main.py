@@ -129,11 +129,30 @@ class ConnectionManager:
 
             try:
                 message_id_as_num = int(message_id)
+                logger.warning(f"Message deleted: {message_id_as_num}")
+                logger.warning(len(self.message_cache[room_id]))
+
+                def should_keep_message(m):
+                    msg_ts = m.get("timestamp")
+                    if not msg_ts:
+                        return True
+                    try:
+                        # Attempt to parse ISO string timestamp and compare
+                        ts_as_datetime = datetime.fromisoformat(str(msg_ts).replace("Z", "+00:00"))
+                        ts_as_num = int(ts_as_datetime.timestamp() * 1000)
+                        logger.warning(f"ts_as_num: {ts_as_num}, message_id_as_num: {message_id_as_num}")
+                        return ts_as_num != message_id_as_num
+                    except (ValueError, TypeError):
+                        # Fallback for non-ISO string timestamps
+                        return str(msg_ts) != str(message_id_as_num)
+
                 new_cache = deque(
-                    [m for m in self.message_cache[room_id] if m.get("timestamp") != message_id_as_num],
+                    [m for m in self.message_cache[room_id] if should_keep_message(m)],
                     maxlen=self.message_cache[room_id].maxlen,
                 )
                 self.message_cache[room_id] = new_cache
+
+                logger.warning(len(self.message_cache[room_id]))
                 asyncio.create_task(self.broadcast_to_room(room_id, {"type": "messageDeleted", "data": data}))
             except (ValueError, TypeError):
                 logger.error(f"Could not process messageDeleted event, invalid messageId: {message_id}")

@@ -320,7 +320,15 @@
 
       const messageElement = document.createElement('div');
       messageElement.classList.add('chat-message');
-      messageElement.dataset.timestamp = timestamp;
+
+      // Convert ISO string to unix timestamp (milliseconds) for data-timestamp attribute.
+      try {
+        const unixTimestamp = new Date(timestamp).getTime();
+        messageElement.dataset.timestamp = unixTimestamp;
+      } catch (e) {
+        console.error("Could not parse timestamp, using original", timestamp, e);
+        messageElement.dataset.timestamp = timestamp;
+      }
 
       if (replyPreview) {
         messageElement.classList.add('reply');
