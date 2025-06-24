@@ -56,6 +56,8 @@ services:
       - 'traefik.http.routers.backend.entrypoints=websecure'
       - 'traefik.http.routers.backend.tls.certresolver=myresolver'
       - 'com.centurylinklabs.watchtower.enable=true'
+      - 'traefik.http.middlewares.strip-v1.stripprefix.prefixes=/v1'
+      - 'traefik.http.routers.backend.middlewares=strip-v1'
 
 volumes:
   letsencrypt:
