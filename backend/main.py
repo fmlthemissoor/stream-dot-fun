@@ -25,9 +25,9 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(
     root_path="/v1",
-    openapi_url="/openapi.json" if is_dev else None,
-    docs_url="/docs" if is_dev else None,
-    redoc_url="/redoc" if is_dev else None,
+    openapi_url="/v1/openapi.json" if is_dev else None,
+    docs_url="/v1/docs" if is_dev else None,
+    redoc_url="/v1/redoc" if is_dev else None,
 )
 
 # Enable CORS for your widget
