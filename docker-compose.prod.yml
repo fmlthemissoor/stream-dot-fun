@@ -17,7 +17,6 @@ services:
     container_name: traefik
     # Enables the web UI and tells Traefik to listen to docker
     command:
-      - '--api.dashboard=true'
       - '--providers.docker=true'
       - '--providers.docker.exposedbydefault=false'
       - '--entryPoints.websecure.address=:443'
@@ -32,7 +31,6 @@ services:
       - '80:80'
       # The HTTPS port
       - '443:443'
-      - '8080:8080'
     volumes:
       # So that Traefik can listen to the Docker events
       - /var/run/docker.sock:/var/run/docker.sock

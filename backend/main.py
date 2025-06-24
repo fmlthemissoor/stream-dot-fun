@@ -25,9 +25,9 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(
     root_path="/v1",
-    openapi_url="/openapi.json" if is_dev else None,
-    docs_url="/docs" if is_dev else None,
-    redoc_url="/redoc" if is_dev else None,
+    openapi_url="/v1/openapi.json" if is_dev else None,
+    docs_url="/v1/docs" if is_dev else None,
+    redoc_url="/v1/redoc" if is_dev else None,
 )
 
 # Enable CORS for your widget
@@ -169,7 +169,7 @@ class ConnectionManager:
 manager = ConnectionManager()
 
 
-@app.websocket("/chat/{room_id}")
+@app.websocket("/v1/chat/{room_id}")
 async def websocket_endpoint(websocket: WebSocket, room_id: str):
     await manager.connect(websocket, room_id)
     try:
@@ -181,7 +181,7 @@ async def websocket_endpoint(websocket: WebSocket, room_id: str):
         manager.disconnect(websocket, room_id)
 
 
-@app.get("/health")
+@app.get("/v1/health")
 async def health_check():
     return {"status": "ok", "environment": settings.ENVIRONMENT}
 
