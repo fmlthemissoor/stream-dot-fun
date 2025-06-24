@@ -24,4 +24,8 @@ ENV ENVIRONMENT=${ENVIRONMENT}
 ARG WORKERS=1
 ENV WORKERS=${WORKERS}
 
-CMD if [ "$ENVIRONMENT" = "dev" ]; then fastapi run main.py --reload; else fastapi run main.py --workers ${WORKERS}; fi
+CMD if [ "$ENVIRONMENT" = "dev" ]; then \
+    fastapi run main.py --reload; \
+else \
+    fastapi run main.py --workers ${WORKERS}; \
+fi

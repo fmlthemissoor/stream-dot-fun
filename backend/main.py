@@ -12,7 +12,8 @@ from settings import get_settings
 load_dotenv()
 settings = get_settings()
 
-is_dev = settings.ENVIRONMENT == "dev"
+# is_dev = settings.ENVIRONMENT == "dev"
+is_dev = True
 
 # Configure logging
 logging.basicConfig(
@@ -178,6 +179,11 @@ async def websocket_endpoint(websocket: WebSocket, room_id: str):
             # For now, we're read-only, so just ignore client messages
     except WebSocketDisconnect:
         manager.disconnect(websocket, room_id)
+
+
+@app.get("/health")
+async def health_check():
+    return {"status": "ok", "environment": settings.ENVIRONMENT}
 
 
 if __name__ == "__main__":
