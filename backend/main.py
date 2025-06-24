@@ -24,7 +24,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 app = FastAPI(
-    root_path="/api/v1",
+    root_path="/v1",
     openapi_url="/openapi.json" if is_dev else None,
     docs_url="/docs" if is_dev else None,
     redoc_url="/redoc" if is_dev else None,

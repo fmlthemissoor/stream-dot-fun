@@ -52,7 +52,7 @@ services:
     restart: always
     labels:
       - 'traefik.enable=true'
-      - 'traefik.http.routers.backend.rule=(Host(`streamdotfun.com`) || Host(`31.97.141.253`)) && PathPrefix(`/api/v1`)'
+      - 'traefik.http.routers.backend.rule=Host(`api.streamdotfun.com`) && PathPrefix(`/v1`)'
       - 'traefik.http.routers.backend.entrypoints=websecure'
       - 'traefik.http.routers.backend.tls.certresolver=myresolver'
       - 'com.centurylinklabs.watchtower.enable=true'
