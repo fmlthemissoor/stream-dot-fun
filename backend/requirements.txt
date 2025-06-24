@@ -1,5 +1,5 @@
-fastapi
+fastapi[standard]
+aiohttp
 python-socketio
-uvicorn[standard]
 python-dotenv
 pydantic-settings

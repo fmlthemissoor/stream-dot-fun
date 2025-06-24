@@ -8,17 +8,26 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from settings import get_settings
-from utils import ColorFormatter
 
 load_dotenv()
 settings = get_settings()
 
-handler = logging.StreamHandler()
-handler.setFormatter(ColorFormatter(fmt="%(levelname)s %(message)s"))
-logging.basicConfig(level=logging.INFO, handlers=[handler], force=True)
+is_dev = settings.ENVIRONMENT == "dev"
+
+# Configure logging
+logging.basicConfig(
+    level=logging.DEBUG if is_dev else logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
 logger = logging.getLogger(__name__)
 
-app = FastAPI()
+app = FastAPI(
+    root_path="/api/v1",
+    openapi_url="/openapi.json" if is_dev else None,
+    docs_url="/docs" if is_dev else None,
+    redoc_url="/redoc" if is_dev else None,
+)
 
 # Enable CORS for your widget
 allowed_origins = settings.ALLOWED_ORIGINS.split(",")
@@ -106,6 +115,7 @@ class ConnectionManager:
 
         @sio.on("newMessage")
         def on_new_message(msg: dict) -> None:
+            print("--->", room_id, msg)
             self.message_cache[room_id].append(msg)
             asyncio.create_task(self.broadcast_to_room(room_id, {"type": "newMessage", "data": msg}))
 
