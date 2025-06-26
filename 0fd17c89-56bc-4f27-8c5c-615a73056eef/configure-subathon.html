@@ -457,9 +457,9 @@
       }
 
       const secondsPerSolBuy = parseFloat(secondsPerSolBuyInput.value.trim());
-      if (isNaN(secondsPerSolBuy) || secondsPerSolBuy <= 0) {
+      if (isNaN(secondsPerSolBuy) || secondsPerSolBuy < 0) {
         secondsPerSolBuyErrorLabel.style.display = 'block';
-        secondsPerSolBuyErrorText.textContent = 'Seconds per SOL must be a positive number.';
+        secondsPerSolBuyErrorText.textContent = 'Seconds per SOL buy must be a non-negative number.';
         secondsPerSolBuyInput.classList.add('input-error', 'border-error');
         isValid = false;
       }

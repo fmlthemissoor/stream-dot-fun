@@ -195,12 +195,12 @@
       if (!tokenToSubscribe) return displayError('Token address missing in URL.');
       if (isNaN(initialHours) || isNaN(initialMinutes) || isNaN(initialSeconds))
         return displayError('Invalid initial time in URL.');
-      if (isNaN(secondsPerSolBuy) || secondsPerSolBuy <= 0) return displayError('Invalid seconds per SOL in URL.');
+      if (isNaN(secondsPerSolBuy) || secondsPerSolBuy < 0) return displayError('Invalid seconds per SOL in URL.');
       if (isNaN(minBuy) || minBuy < 0) return displayError('Invalid minimum buy in URL.');
       if (isNaN(secondsPerSolSell) || secondsPerSolSell < 0)
         return displayError('Invalid seconds per SOL for sells in URL.');
 
-      if (timerInfoBuyDisplayElement) {
+      if (timerInfoBuyDisplayElement && secondsPerSolBuy > 0) {
         timerInfoBuyDisplayElement.textContent = `+${secondsPerSolBuy}s per 1 SOL buy`;
       }
       if (timerInfoSellDisplayElement && secondsPerSolSell > 0) {
