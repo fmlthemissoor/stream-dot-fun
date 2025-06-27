@@ -292,11 +292,12 @@ async def websocket_endpoint(websocket: WebSocket, room_id: str):
 
 @app.get("/health")
 async def health_check():
+    logger.info("Tung tung tung sahur")
+    logger.info("LOL LOL LOL")
     return {"status": "ok", "environment": settings.ENVIRONMENT}
 
 
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host="0.0.0.0", port=8000)
     uvicorn.run(app, host="0.0.0.0", port=8000)

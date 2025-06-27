@@ -1,6 +1,4 @@
-ARG PLATFORM=linux/arm64
-
-FROM --platform=${PLATFORM} python:3.10-slim
+FROM python:3.10-slim
 
 # Set the working directory inside the container
 WORKDIR /app
@@ -14,6 +12,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy the application code into the container
 COPY . /app/
 
+# Make the entrypoint script executable
+RUN chmod +x /app/entrypoint.sh
+
 LABEL org.opencontainers.image.source=https://github.com/streamdotfun/stream-dot-fun
 
 # Make development environment configurable
@@ -24,8 +25,4 @@ ENV ENVIRONMENT=${ENVIRONMENT}
 ARG WORKERS=1
 ENV WORKERS=${WORKERS}
 
-CMD if [ "$ENVIRONMENT" = "dev" ]; then \
-    fastapi run main.py --reload; \
-else \
-    fastapi run main.py --workers ${WORKERS}; \
-fi
+ENTRYPOINT ["/app/entrypoint.sh"]

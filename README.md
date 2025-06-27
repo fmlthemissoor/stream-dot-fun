@@ -16,3 +16,14 @@ Main colour:
 ```
 rgba(175, 31, 90, 0.1)
 ```
+
+## docker
+
+```
+docker buildx build \
+  --platform linux/amd64,linux/arm64 \
+  --provenance=false \
+  --sbom=false \
+  -t ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-backend:prod \
+  -f backend/Dockerfile backend --push
+```
