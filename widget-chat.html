@@ -114,12 +114,12 @@
     @keyframes slideOut {
       from {
         opacity: 1;
-        transform: translateX(0);
+        transform: translateY(0);
       }
 
       to {
         opacity: 0;
-        transform: translateX(100%);
+        transform: translateY(1.25rem);
       }
     }
 
@@ -231,6 +231,7 @@
       if (ws) {
         ws.close();
       }
+      chatContainer.innerHTML = ''; // Clear chat on new connection attempt
       if (connectingMessage) connectingMessage.style.display = 'block';
       hasReceivedMessages = false;
 
@@ -260,9 +261,9 @@
 
         if (message.type === 'initialMessages') {
           console.log('📥 Received initial messages');
-          // Process initial messages (reverse for display order)
-          // Add messages and then trim overflow once at the end for efficiency
-          message.data.reverse().forEach((msg) => {
+          // Backend sends messages sorted oldest to newest.
+          // We append them, so they appear in correct order with flex-direction: column.
+          message.data.forEach((msg) => {
             addMessageToChat(msg, false, false); // Add without trimming
           });
           trimOverflowingMessages(); // Trim once after all are added
@@ -326,7 +327,7 @@
         const unixTimestamp = new Date(timestamp).getTime();
         messageElement.dataset.timestamp = unixTimestamp;
       } catch (e) {
-        console.error("Could not parse timestamp, using original", timestamp, e);
+        console.error('Could not parse timestamp, using original', timestamp, e);
         messageElement.dataset.timestamp = timestamp;
       }
 

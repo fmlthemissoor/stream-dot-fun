@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 from collections import defaultdict, deque
 from datetime import datetime, timezone
@@ -13,6 +14,7 @@ load_dotenv()
 settings = get_settings()
 
 is_dev = settings.ENVIRONMENT == "dev"
+is_dev = True  # TODO: remove this
 
 # Configure logging
 logging.basicConfig(
@@ -40,13 +42,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+MAX_CACHE_SIZE = 10
+
 
 # Store active connections
 class ConnectionManager:
     def __init__(self) -> None:
         self.active_connections: dict[str, set[WebSocket]] = defaultdict(set)
         self.pump_connections: dict[str, socketio.AsyncClient] = defaultdict(socketio.AsyncClient)
-        self.message_cache: dict[str, deque] = defaultdict(lambda: deque(maxlen=10))
+        self.message_cache: dict[str, deque] = defaultdict(lambda: deque(maxlen=MAX_CACHE_SIZE))
         self.initial_messages_received: dict[str, asyncio.Event] = defaultdict(asyncio.Event)
 
     async def connect(self, websocket: WebSocket, room_id: str):
@@ -115,6 +119,7 @@ class ConnectionManager:
 
         @sio.on("newMessage")
         def on_new_message(msg: dict) -> None:
+            # Add to the right (end) of the deque
             self.message_cache[room_id].append(msg)
             asyncio.create_task(self.broadcast_to_room(room_id, {"type": "newMessage", "data": msg}))
 
@@ -128,34 +133,36 @@ class ConnectionManager:
                 return
 
             try:
-                message_id_as_num = int(message_id)
-                logger.warning(f"Message deleted: {message_id_as_num}")
+                # The messageId from the event is the timestamp of the message to be deleted.
+                message_id_to_delete = int(message_id)
+                logger.info(f"Attempting to delete message with timestamp: {message_id_to_delete} in room {room_id}")
                 logger.warning(len(self.message_cache[room_id]))
 
-                def should_keep_message(m):
-                    msg_ts = m.get("timestamp")
-                    if not msg_ts:
-                        return True
-                    try:
-                        # Attempt to parse ISO string timestamp and compare
-                        ts_as_datetime = datetime.fromisoformat(str(msg_ts).replace("Z", "+00:00"))
-                        ts_as_num = int(ts_as_datetime.timestamp() * 1000)
-                        logger.warning(f"ts_as_num: {ts_as_num}, message_id_as_num: {message_id_as_num}")
-                        return ts_as_num != message_id_as_num
-                    except (ValueError, TypeError):
-                        # Fallback for non-ISO string timestamps
-                        return str(msg_ts) != str(message_id_as_num)
-
+                # Create a new deque excluding the message with the matching timestamp.
+                # The timestamp in the message payload is a string, so it needs to be parsed.
                 new_cache = deque(
-                    [m for m in self.message_cache[room_id] if should_keep_message(m)],
+                    [
+                        m
+                        for m in self.message_cache[room_id]
+                        if int(
+                            datetime.fromisoformat(str(m.get("timestamp")).replace("Z", "+00:00")).timestamp() * 1000
+                        )
+                        != message_id_to_delete
+                    ],
                     maxlen=self.message_cache[room_id].maxlen,
                 )
-                self.message_cache[room_id] = new_cache
 
-                logger.warning(len(self.message_cache[room_id]))
-                asyncio.create_task(self.broadcast_to_room(room_id, {"type": "messageDeleted", "data": data}))
-            except (ValueError, TypeError):
-                logger.error(f"Could not process messageDeleted event, invalid messageId: {message_id}")
+                if len(new_cache) < len(self.message_cache[room_id]):
+                    logger.info(f"Message with timestamp {message_id_to_delete} deleted from cache for room {room_id}")
+                    self.message_cache[room_id] = new_cache
+                    asyncio.create_task(self.broadcast_to_room(room_id, {"type": "messageDeleted", "data": data}))
+                else:
+                    logger.warning(
+                        f"Message with timestamp {message_id_to_delete} not found in cache for room {room_id}"
+                    )
+
+            except (ValueError, TypeError) as e:
+                logger.error(f"Could not process messageDeleted event, invalid messageId: {message_id}. Error: {e}")
 
         try:
             await sio.connect(
@@ -180,15 +187,78 @@ class ConnectionManager:
         if not initial_messages:
             logger.warning(f"No initial messages received for room {room_id}")
 
+        # The messages from pump.fun come as newest to oldest.
+        # We sort by timestamp to ensure they are ordered oldest to newest.
+        initial_messages.reverse()
+
+        # Check sorting order:
+        timestamps = [
+            int(datetime.fromisoformat(str(m.get("timestamp")).replace("Z", "+00:00")).timestamp() * 1000)
+            for m in initial_messages
+        ]
+        assert timestamps == sorted(timestamps)
+
         self.message_cache[room_id].clear()
-        for msg in initial_messages[: self.message_cache[room_id].maxlen]:
+
+        for msg in initial_messages[-MAX_CACHE_SIZE:]:
+            # append adds to the right, so cache is [oldest, ..., newest]
             self.message_cache[room_id].append(msg)
 
-        logger.info(f"Initial messages: {[m.get('message') for m in self.message_cache[room_id]]}")
+        logger.info(f"Cached {len(self.message_cache[room_id])} initial messages from join for room {room_id}")
 
-        logger.info(f"Cached {len(self.message_cache[room_id])} initial messages for room {room_id}")
+        sio = self.pump_connections.get(room_id)
+        if sio and sio.connected and len(self.message_cache[room_id]) < MAX_CACHE_SIZE:
+            logger.info(
+                (
+                    f"Cache has {len(self.message_cache[room_id])} messages, "
+                    f"fetching history to fill up to {MAX_CACHE_SIZE} for room {room_id}."
+                )
+            )
+            await sio.emit(
+                "getMessageHistory",
+                {"roomId": room_id, "before": None, "limit": 10},
+                callback=lambda history_data: asyncio.create_task(self.handle_message_history(room_id, history_data)),
+            )
 
-        # Signal that we've received the initial messages
+        else:
+            # If no connection or cache is full, we still unblock clients with what we have
+            if not (sio and sio.connected):
+                logger.warning(f"No connection to pump.fun for room {room_id}, unblocking clients with what we have")
+            else:
+                logger.info(
+                    (
+                        f"Cache for room {room_id} has {len(self.message_cache[room_id])} messages, "
+                        f"which is not less than {MAX_CACHE_SIZE}. Skipping history fetch."
+                    )
+                )
+
+            self.initial_messages_received[room_id].set()
+
+    async def handle_message_history(self, room_id: str, data: list):
+        """Callback for getMessageHistory, merges latest messages into the cache."""
+        logger.info(f"Message history: {[m.get('message') for m in data[::-1]]}")
+        history_messages = data
+        history_messages.reverse()
+
+        timestamps = [
+            int(datetime.fromisoformat(str(m.get("timestamp")).replace("Z", "+00:00")).timestamp() * 1000)
+            for m in history_messages
+        ]
+        assert timestamps == sorted(timestamps)
+
+        logger.info(f"Received {len(history_messages)} messages from history for room {room_id}")
+
+        if not history_messages:
+            logger.warning(f"No history messages received for room {room_id}")
+            return
+
+        for msg in history_messages[-MAX_CACHE_SIZE:]:
+            self.message_cache[room_id].append(msg)
+
+        logger.info(
+            f"Message history ({len(self.message_cache[room_id])} messages): {[m.get('message') for m in self.message_cache[room_id]]}"
+        )
+
         self.initial_messages_received[room_id].set()
 
     async def cleanup_pump_connection(self, room_id: str):
@@ -228,4 +298,5 @@ async def health_check():
 if __name__ == "__main__":
     import uvicorn
 
+    uvicorn.run(app, host="0.0.0.0", port=8000)
     uvicorn.run(app, host="0.0.0.0", port=8000)
