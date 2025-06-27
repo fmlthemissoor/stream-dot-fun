@@ -37,6 +37,7 @@ services:
       - letsencrypt:/letsencrypt
 
   backend:
+    platform: linux/amd64
     image: ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-backend:prod
     expose:
       - 8000
