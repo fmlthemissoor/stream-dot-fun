@@ -14,7 +14,6 @@ load_dotenv()
 settings = get_settings()
 
 is_dev = settings.ENVIRONMENT == "dev"
-is_dev = True  # TODO: remove this
 
 # Configure logging
 logging.basicConfig(
@@ -292,8 +291,6 @@ async def websocket_endpoint(websocket: WebSocket, room_id: str):
 
 @app.get("/health")
 async def health_check():
-    logger.info("Tung tung tung sahur")
-    logger.info("LOL LOL LOL")
     return {"status": "ok", "environment": settings.ENVIRONMENT}
 
 
