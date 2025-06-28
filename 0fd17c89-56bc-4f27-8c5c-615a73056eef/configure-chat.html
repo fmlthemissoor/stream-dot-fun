@@ -1,0 +1,675 @@
+<!doctype html>
+<html data-theme="dark">
+
+<head>
+  <meta charset="utf-8" />
+  <title>streamdotfun - Configure Chat Widget</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'custom-pink': '#af1f5a',
+            'config-form-bg': 'rgba(0, 0, 0, 0.1)',
+            'config-form-border': 'rgba(100, 100, 100, 0.7)',
+            'config-input-bg': 'rgba(0, 0, 0, 0.1)',
+            'config-input-border': 'rgba(120, 120, 120, 0.8)',
+            'config-url-section-bg': 'rgba(0, 0, 0, 0.1)',
+            'config-placeholder-text': 'rgba(255, 255, 255, 0.5)',
+            'config-help-text': 'rgba(255, 255, 255, 0.8)',
+          },
+        },
+      },
+    };
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="../public/favicon.png" />
+
+  <!-- Primary Meta Tags -->
+  <meta name="title" content="streamdotfun - Chat Widget" />
+  <meta name="description" content="Configure your Chat Widget for streamdotfun." />
+
+  <!-- Twitter -->
+  <meta property="twitter:card" content="summary_large_image" />
+  <meta property="twitter:url" content="https://www.streamdotfun.com/" />
+  <meta property="twitter:title" content="streamdotfun - Chat Widget" />
+  <meta property="twitter:description" content="Configure your Chat Widget for streamdotfun." />
+  <meta property="twitter:image" content="https://www.streamdotfun.com/public/images/metadata_21.png" />
+
+  <!-- Open Graph / Facebook -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://www.streamdotfun.com/" />
+  <meta property="og:title" content="streamdotfun - Chat Widget" />
+  <meta property="og:description" content="Configure your Chat Widget for streamdotfun." />
+  <meta property="og:image" content="https://www.streamdotfun.com/public/images/metadata_facebook.png" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:site_name" content="streamdotfun" />
+
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@latest/dist/full.css" rel="stylesheet" type="text/css" />
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet" />
+  <style>
+    body {
+      background-color: rgba(0, 0, 0, 1);
+      min-height: 100vh;
+    }
+
+    .pulsating-sphere {
+      position: fixed;
+      width: 33vw;
+      height: 33vw;
+      z-index: 1;
+      animation: pulse 5s infinite alternate;
+    }
+
+    .top-left {
+      top: 0;
+      left: 0;
+      background: radial-gradient(circle at 0% 0%, #af1f5a 30%, transparent 70%);
+      transform-origin: left top;
+    }
+
+    .bottom-right {
+      bottom: 0;
+      right: 0;
+      background: radial-gradient(circle at 100% 100%, #af1f5a 30%, transparent 70%);
+      animation-delay: -2.5s;
+      transform-origin: right bottom;
+    }
+
+    @keyframes pulse {
+      0% {
+        transform: scale(0.85);
+        opacity: 0.35;
+      }
+
+      100% {
+        transform: scale(1.1);
+        opacity: 0.6;
+      }
+    }
+
+    #configurationSection {
+      position: relative;
+      z-index: 10;
+    }
+
+    .fab {
+      vertical-align: middle;
+    }
+
+    /* CHAT PREVIEW STYLES */
+    #chat-preview-wrapper {
+      font-family: sans-serif;
+      font-size: 16px;
+      /* Base font size */
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    #chat-preview-wrapper #chat-container {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column-reverse;
+      box-sizing: border-box;
+      overflow: hidden;
+      padding-right: 8px;
+    }
+
+    #chat-preview-wrapper .chat-message {
+      background-color: rgb(45, 45, 45);
+      color: white;
+      padding: 0.75rem 0.75rem;
+      border-radius: 1rem;
+      margin-top: 0.375rem;
+      display: flex;
+      align-items: flex-start;
+      align-self: flex-start;
+      max-width: 90%;
+      word-wrap: break-word;
+      word-break: break-word;
+      hyphens: auto;
+      animation: slideIn 0.3s ease-out;
+      gap: 0.5rem;
+    }
+
+    #chat-preview-wrapper .avatar {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background-color: #444;
+    }
+
+    #chat-preview-wrapper .message-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    #chat-preview-wrapper .reply-preview {
+      font-size: 0.85rem;
+      color: #aaa;
+      font-style: italic;
+      margin-bottom: 0.625rem;
+      padding: 0.25rem 0.5rem;
+      border-left: 0.125rem solid #b0b0b0;
+      background-color: rgba(255, 255, 255, 0.1);
+      border-radius: 0.5rem;
+      word-wrap: break-word;
+      word-break: break-word;
+    }
+
+    #chat-preview-wrapper .message-header {
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+    }
+
+    #chat-preview-wrapper .username {
+      font-weight: bold;
+      font-size: 0.875rem;
+    }
+
+    #chat-preview-wrapper .message-text {
+      margin-top: 0.375rem;
+      word-break: break-word;
+      word-wrap: break-word;
+      hyphens: auto;
+      line-height: 1.3;
+    }
+
+    #chat-preview-wrapper .mention {
+      color: rgb(147, 197, 253);
+      font-weight: 500;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(1.25rem);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes slideOut {
+      from {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      to {
+        opacity: 0;
+        transform: translateY(-1.25rem);
+        /* Animate up for removal */
+      }
+    }
+
+    /* Username color classes */
+    #chat-preview-wrapper .username-color-0 {
+      color: #8dff9d;
+    }
+
+    #chat-preview-wrapper .username-color-1 {
+      color: #ffd700;
+    }
+
+    #chat-preview-wrapper .username-color-2 {
+      color: #ff69b4;
+    }
+
+    #chat-preview-wrapper .username-color-3 {
+      color: #87ceeb;
+    }
+
+    #chat-preview-wrapper .username-color-4 {
+      color: #ffa500;
+    }
+
+    #chat-preview-wrapper .username-color-5 {
+      color: #da70d6;
+    }
+
+    #chat-preview-wrapper .username-color-6 {
+      color: #98fb98;
+    }
+
+    #chat-preview-wrapper .username-color-7 {
+      color: #f0e68c;
+    }
+  </style>
+</head>
+
+<body class="text-white min-h-screen font-sans">
+  <!-- Navbar -->
+  <nav
+    class="bg-transparent p-4 relative top-0 z-20 border-b border-config-form-border flex items-center justify-between">
+    <a href="https://www.streamdotfun.com" class="flex-shrink-0 ml-2">
+      <img src="../public/images/logo_white.png" alt="stream dot fun logo" class="h-4 w-auto" />
+    </a>
+
+    <!-- Hamburger Icon for mobile -->
+    <div class="xl:hidden mr-2 py-2">
+      <button id="navbarToggler" class="text-white focus:outline-none flex items-center justify-center">
+        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Menu Items -->
+    <div id="navbarMenu" class="hidden xl:flex xl:items-center xl:space-x-2 xl:mr-4">
+      <a href="https://www.streamdotfun.com"
+        class="text-white hover:bg-custom-pink rounded py-2 px-2 transition-colors">Buy Bot</a>
+      <a href="https://www.streamdotfun.com/configure-market-cap"
+        class="text-white hover:bg-custom-pink rounded py-2 px-2 transition-colors">Market Cap</a>
+      <a href="https://www.streamdotfun.com/configure-chat"
+        class="text-white hover:bg-custom-pink rounded py-2 px-2 transition-colors">Chat</a>
+      <span class="text-gray-500 rounded py-2 px-2 cursor-not-allowed opacity-50">Subathon</span>
+      <a href="https://streamdotfun.gitbook.io/streamdotfun" target="_blank"
+        class="text-white hover:bg-custom-pink rounded py-2 px-2 transition-colors">Documentation</a>
+      <a href="https://t.me/streamdotfun_entry" target="_blank"
+        class="text-white hover:text-custom-pink transition-colors flex items-center px-2">
+        <i class="fab fa-telegram-plane fa-lg"></i>
+      </a>
+      <a href="https://x.com/streamdotfun" target="_blank"
+        class="text-white hover:text-custom-pink transition-colors flex items-center pl-2">
+        <i class="fab fa-brands fa-x-twitter fa-lg"></i>
+      </a>
+    </div>
+  </nav>
+
+  <!-- Mobile Menu (Side Panel) -->
+  <div id="mobileMenu"
+    class="fixed top-0 left-0 w-64 h-full bg-black border-r border-config-form-border z-30 transform -translate-x-full transition-transform duration-300 ease-in-out xl:hidden">
+    <div class="p-5 mt-8">
+      <a href="https://www.streamdotfun.com"
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors">Buy Bot</a>
+      <a href="https://www.streamdotfun.com/configure-market-cap"
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors">Market Cap</a>
+      <a href="https://www.streamdotfun.com/configure-chat"
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors">Chat</a>
+      <span class="block py-2 px-4 text-gray-500 rounded cursor-not-allowed opacity-50">Subathon</span>
+      <a href="https://streamdotfun.gitbook.io/streamdotfun" target="_blank"
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors">Documentation</a>
+      <a href="https://t.me/streamdotfun_entry" target="_blank"
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors flex items-center">
+        <i class="fab fa-telegram-plane mr-2"></i>Telegram
+      </a>
+      <a href="https://x.com/streamdotfun" target="_blank"
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors flex items-center">
+        <i class="fab fa-brands fa-x-twitter mr-2"></i>(Twitter)
+      </a>
+    </div>
+  </div>
+
+  <!-- Pulsating Spheres -->
+  <div class="pulsating-sphere top-left"></div>
+  <div class="pulsating-sphere bottom-right"></div>
+
+  <!-- Configuration Section -->
+  <div id="configurationSection" style="display: block">
+    <div
+      class="container mx-auto flex flex-col items-center xl:grid xl:grid-cols-5 xl:gap-x-10 xl:items-start max-w-7xl p-4 md:p-8 pt-8 md:pt-12">
+      <!-- Left Column: Config and URL -->
+      <div class="w-full max-w-2xl xl:max-w-none flex flex-col gap-8 order-1 xl:col-span-2 mt-6 xl:mt-0">
+        <!-- Form Section -->
+        <div
+          class="form-section w-full bg-config-form-bg p-6 md:p-8 rounded-xl border border-config-form-border shadow-xl space-y-8">
+          <h1 class="text-3xl font-bold mb-8 text-white text-center">Chat Widget Configuration</h1>
+          <!-- Section 1: Token CA -->
+          <div>
+            <h2 class="text-xl font-semibold mb-4 text-white">1. Enter Token's CA</h2>
+            <div class="form-control w-full">
+              <input type="text" id="tokenAddress" placeholder="e.g., 9hAv86Yo..."
+                class="input w-full bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+              <label class="label" id="tokenAddressErrorLabel" style="display: none">
+                <span class="label-text-alt text-rose-500 ml-2 text-base" id="tokenAddressErrorText"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+        <!-- URL Section -->
+        <div
+          class="url-section w-full bg-config-url-section-bg rounded-lg p-6 border border-config-form-border shadow-xl">
+          <h2 class="text-lg font-semibold mb-3 text-white">Widget URL</h2>
+          <div
+            class="url-display bg-config-form-bg border border-config-input-border rounded-md p-3 font-mono text-xs break-all mb-2 text-white"
+            id="generatedUrl">
+            Complete the configuration to generate the widget link.
+          </div>
+          <button
+            class="btn border-none text-white w-full copy-btn bg-custom-pink bg-opacity-75 hover:bg-custom-pink/50 transition-colors"
+            id="copyBtn" style="display: none" disabled>
+            📋 Copy
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Column: Preview (Enlarged) -->
+      <div class="w-full max-w-2xl xl:max-w-none xl:sticky xl:top-8 order-2 xl:col-span-3 mt-6 xl:mt-0">
+        <!-- Preview Section -->
+        <div
+          class="preview-section w-full bg-config-form-bg p-6 md:p-8 rounded-xl border border-config-form-border shadow-xl space-y-4">
+          <h2 class="text-xl font-semibold text-white mb-4 text-center">Preview</h2>
+          <div
+            class="relative aspect-square w-full mx-auto rounded-lg border-2 border-custom-pink p-4 overflow-hidden bg-white xl:max-w-none">
+            <div id="chat-preview-wrapper">
+              <div id="chat-container">
+                <!-- Mock messages will be injected here by JS -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Configuration Page JS ---
+    const defaultUrlMessage = 'Enter the token address to generate the widget link.';
+
+    // --- Element Getters ---
+    const generatedUrlElement = document.getElementById('generatedUrl');
+    const tokenAddressInput = document.getElementById('tokenAddress');
+    const copyBtnElement = document.getElementById('copyBtn');
+    const tokenAddressErrorLabel = document.getElementById('tokenAddressErrorLabel');
+    const tokenAddressErrorText = document.getElementById('tokenAddressErrorText');
+    const chatContainer = document.getElementById('chat-container');
+    let userColorIndex = 0;
+
+    // --- MOCK DATA ---
+    const mockMessages = [
+      {
+        username: 'CryptoChad',
+        message: 'This is going to the moon!',
+        profile_image: '',
+        timestamp: new Date(Date.now() - 60000).toISOString(),
+      },
+      {
+        username: '4q2Xp1aT9cR8eF6gH5jK4L3mN2bV1cZ9xY8w7v6u5t4s',
+        message: 'LFG!',
+        profile_image: 'https://i.pravatar.cc/150?u=4q2Xp1aT9',
+        timestamp: new Date(Date.now() - 50000).toISOString(),
+      },
+      {
+        username: 'DiamondHands',
+        message: 'Never selling.',
+        profile_image: 'https://i.pravatar.cc/150?u=DiamondHands',
+        timestamp: new Date(Date.now() - 40000).toISOString(),
+      },
+      {
+        username: 'PepeLover',
+        message: '@DiamondHands I agree!',
+        replyPreview: 'DiamondHands: Never selling.',
+        profile_image: 'https://i.pravatar.cc/150?u=PepeLover',
+        timestamp: new Date(Date.now() - 30000).toISOString(),
+      },
+      {
+        username: 'degen_neko',
+        message: 'kawaiii >.<',
+        profile_image: '',
+        timestamp: new Date(Date.now() - 20000).toISOString(),
+      },
+      {
+        username: '9hAv86YoE2t2GkG7h5iJ3kL1mN0bV9cZ8xY7w6v5u4t3',
+        message: 'Just aped in, send it',
+        profile_image: 'https://i.pravatar.cc/150?u=9hAv86YoE',
+        timestamp: new Date(Date.now() - 10000).toISOString(),
+      },
+      {
+        username: 'MoonBoi',
+        message: 'We are so back!!!',
+        profile_image: 'https://i.pravatar.cc/150?u=MoonBoi',
+        timestamp: new Date().toISOString(),
+      },
+    ];
+
+    function validateInputs() {
+      if (!tokenAddressInput || !tokenAddressErrorLabel || !tokenAddressErrorText) return true;
+
+      let isValid = true;
+      tokenAddressErrorLabel.style.display = 'none';
+      tokenAddressErrorText.textContent = '';
+      tokenAddressInput.classList.remove('input-error', 'border-error');
+
+      const tokenAddress = tokenAddressInput.value.trim();
+      if (!tokenAddress) {
+        tokenAddressErrorLabel.style.display = 'block';
+        tokenAddressErrorText.textContent = 'Token address is required.';
+        tokenAddressInput.classList.add('input-error', 'border-error');
+        isValid = false;
+      }
+      return isValid;
+    }
+
+    function generateUrl() {
+      if (!generatedUrlElement || !tokenAddressInput || !copyBtnElement) return;
+
+      const inputsAreValid = validateInputs();
+      const tokenAddress = tokenAddressInput.value.trim();
+
+      if (tokenAddress && inputsAreValid) {
+        const baseUrl = 'https://www.streamdotfun.com/widget-chat';
+        const params = new URLSearchParams();
+        params.set('token', tokenAddress);
+        const finalUrl = `${baseUrl}?${params.toString()}`;
+
+        generatedUrlElement.textContent = finalUrl;
+        copyBtnElement.style.display = 'block';
+        copyBtnElement.disabled = false;
+        if (copyBtnElement.innerHTML === '✅ Copied!') {
+          copyBtnElement.innerHTML = '📋 Copy';
+        }
+      } else {
+        generatedUrlElement.textContent = defaultUrlMessage;
+        copyBtnElement.style.display = 'none';
+        copyBtnElement.disabled = true;
+      }
+    }
+
+    async function copyToClipboard() {
+      if (!generatedUrlElement || !copyBtnElement || copyBtnElement.disabled) return;
+      const urlText = generatedUrlElement.textContent;
+      try {
+        await navigator.clipboard.writeText(urlText);
+        copyBtnElement.innerHTML = '✅ Copied!';
+        setTimeout(() => {
+          if (copyBtnElement) copyBtnElement.innerHTML = '📋 Copy';
+        }, 2000);
+      } catch (err) {
+        const textArea = document.createElement('textarea');
+        textArea.value = urlText;
+        document.body.appendChild(textArea);
+        textArea.select();
+        try {
+          document.execCommand('copy');
+          copyBtnElement.innerHTML = '✅ Copied!';
+        } catch (copyErr) {
+          copyBtnElement.innerHTML = 'Error';
+        }
+        document.body.removeChild(textArea);
+        setTimeout(() => {
+          if (copyBtnElement) copyBtnElement.innerHTML = '📋 Copy';
+        }, 2000);
+      }
+    }
+
+    // --- CHAT PREVIEW LOGIC ---
+    function processMessageText(messageText, isReply) {
+      if (!isReply) return messageText;
+      return messageText.replace(/^@(\w+)/, (match, username) => {
+        let displayUsername = username;
+        if (username.length === 44 && !username.includes(' ')) {
+          // Check for public key-like string
+          displayUsername = username.substring(0, 6);
+        }
+        return `<span class="mention">@${displayUsername}</span>`;
+      });
+    }
+
+    function generateAvatarColor(username) {
+      let hash = 0;
+      for (let i = 0; i < username.length; i++) {
+        hash = username.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      const hue = Math.abs(hash) % 360;
+      return `hsl(${hue}, 50%, 50%)`;
+    }
+
+    function addMessageToChat(payload, animate = true) {
+      const { username, message, profile_image, replyPreview, timestamp } = payload;
+      if (!username || !message || !chatContainer) return;
+
+      let displayUsername = username;
+      if (username.length === 44 && !username.includes(' ')) {
+        displayUsername = username.substring(0, 6);
+      }
+
+      const messageElement = document.createElement('div');
+      messageElement.classList.add('chat-message');
+      messageElement.dataset.timestamp = timestamp;
+
+      if (replyPreview) messageElement.classList.add('reply');
+      if (!animate) messageElement.style.animation = 'none';
+
+      const avatar = document.createElement('img');
+      avatar.classList.add('avatar');
+      avatar.src = profile_image || '';
+      avatar.alt = displayUsername;
+      avatar.onerror = function () {
+        this.style.display = 'none';
+        const fallback = document.createElement('div');
+        fallback.classList.add('avatar');
+        fallback.style.backgroundColor = generateAvatarColor(username);
+        fallback.textContent = displayUsername.charAt(0).toUpperCase();
+        fallback.style.display = 'flex';
+        fallback.style.alignItems = 'center';
+        fallback.style.justifyContent = 'center';
+        fallback.style.fontSize = '0.875rem';
+        fallback.style.fontWeight = 'bold';
+        fallback.style.paddingTop = '0.125rem';
+        this.parentNode.insertBefore(fallback, this);
+      };
+
+      const messageContent = document.createElement('div');
+      messageContent.classList.add('message-content');
+      const messageHeader = document.createElement('div');
+      messageHeader.classList.add('message-header');
+      const usernameElement = document.createElement('span');
+      usernameElement.classList.add('username', `username-color-${userColorIndex % 8}`);
+      usernameElement.textContent = displayUsername;
+      userColorIndex++;
+      messageHeader.appendChild(usernameElement);
+
+      if (replyPreview) {
+        const replyElement = document.createElement('div');
+        replyElement.classList.add('reply-preview');
+        replyElement.textContent = replyPreview;
+        messageContent.appendChild(replyElement);
+      }
+
+      const messageTextElement = document.createElement('div');
+      messageTextElement.classList.add('message-text');
+      const processedMessage = processMessageText(message, !!replyPreview);
+      messageTextElement.innerHTML = processedMessage;
+
+      messageContent.appendChild(messageHeader);
+      messageContent.appendChild(messageTextElement);
+      messageElement.appendChild(avatar);
+      messageElement.appendChild(messageContent);
+      chatContainer.prepend(messageElement);
+
+      return messageElement;
+    }
+
+    function startPreviewAnimation() {
+      // 1. Initially populate with first 6 messages
+      chatContainer.innerHTML = '';
+      userColorIndex = 0;
+      mockMessages.slice(0, 6).forEach((msg) => addMessageToChat(msg, false));
+
+      // 2. Start the cycle for the 7th message
+      const seventhMessage = mockMessages[6];
+      let messageElement = null;
+
+      function cycle() {
+        setTimeout(() => {
+          // Add the 7th message
+          messageElement = addMessageToChat(seventhMessage, true);
+
+          setTimeout(() => {
+            // Remove the 7th message
+            if (messageElement && messageElement.parentElement) {
+              messageElement.remove();
+              // Restart the cycle
+              cycle();
+            } else {
+              // If element is already gone, just restart
+              cycle();
+            }
+          }, 4000); // Keep message on screen for 4s
+        }, 2000); // Wait 2s before adding
+      }
+
+      cycle(); // Start the first cycle
+    }
+
+    // --- Main Application Logic (Initialization) ---
+    document.addEventListener('DOMContentLoaded', () => {
+      // Add event listeners
+      if (tokenAddressInput) tokenAddressInput.addEventListener('input', generateUrl);
+      if (copyBtnElement) copyBtnElement.addEventListener('click', copyToClipboard);
+
+      validateInputs();
+      generateUrl();
+      startPreviewAnimation();
+    });
+
+    // Navbar Toggle
+    const navbarToggler = document.getElementById('navbarToggler');
+    const mobileMenu = document.getElementById('mobileMenu');
+
+    function openMobileMenu() {
+      if (mobileMenu) {
+        mobileMenu.classList.remove('-translate-x-full');
+        mobileMenu.classList.add('translate-x-0');
+      }
+    }
+
+    function closeMobileMenu() {
+      if (mobileMenu) {
+        mobileMenu.classList.remove('translate-x-0');
+        mobileMenu.classList.add('-translate-x-full');
+      }
+    }
+
+    if (navbarToggler && mobileMenu) {
+      navbarToggler.addEventListener('click', (event) => {
+        event.stopPropagation();
+        openMobileMenu();
+      });
+      mobileMenu.querySelectorAll('a, span').forEach((link) => {
+        link.addEventListener('click', () => closeMobileMenu());
+      });
+      document.addEventListener('click', (event) => {
+        const isClickInsideMenu = mobileMenu.contains(event.target);
+        const isClickOnToggler = navbarToggler.contains(event.target);
+        if (mobileMenu.classList.contains('translate-x-0') && !isClickInsideMenu && !isClickOnToggler) {
+          closeMobileMenu();
+        }
+      });
+      mobileMenu.addEventListener('click', (event) => event.stopPropagation());
+    }
+  </script>
+</body>
+
+</html>
