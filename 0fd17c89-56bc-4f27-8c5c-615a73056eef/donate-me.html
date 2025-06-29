@@ -1,0 +1,357 @@
+<!doctype html>
+<html data-theme="dark">
+
+<head>
+  <meta charset="utf-8" />
+  <title>streamdotfun - Donate</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'custom-pink': '#af1f5a',
+            'config-form-bg': 'rgba(0, 0, 0, 0.1)',
+            'config-form-border': 'rgba(100, 100, 100, 0.7)',
+            'config-input-bg': 'rgba(0, 0, 0, 0.1)',
+            'config-input-border': 'rgba(120, 120, 120, 0.8)',
+            'config-url-section-bg': 'rgba(0, 0, 0, 0.1)',
+            'config-placeholder-text': 'rgba(255, 255, 255, 0.5)',
+            'config-help-text': 'rgba(255, 255, 255, 0.8)',
+          },
+        },
+      },
+    };
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="../public/favicon.png" />
+
+  <!-- Meta Tags -->
+  <meta name="title" content="streamdotfun - Donate" />
+  <meta name="description" content="Make a donation via streamdotfun." />
+
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@latest/dist/full.css" rel="stylesheet" type="text/css" />
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet" />
+  <style>
+    body {
+      background-color: rgba(0, 0, 0, 1);
+      min-height: 100vh;
+    }
+
+    .pulsating-sphere {
+      position: fixed;
+      width: 33vw;
+      height: 33vw;
+      z-index: 1;
+      animation: pulse 5s infinite alternate;
+    }
+
+    .top-left {
+      top: 0;
+      left: 0;
+      background: radial-gradient(circle at 0% 0%, #af1f5a 30%, transparent 70%);
+      transform-origin: left top;
+    }
+
+    .bottom-right {
+      bottom: 0;
+      right: 0;
+      background: radial-gradient(circle at 100% 100%, #af1f5a 30%, transparent 70%);
+      animation-delay: -2.5s;
+      transform-origin: right bottom;
+    }
+
+    @keyframes pulse {
+      0% {
+        transform: scale(0.85);
+        opacity: 0.35;
+      }
+
+      100% {
+        transform: scale(1.1);
+        opacity: 0.6;
+      }
+    }
+
+    #mainContent {
+      position: relative;
+      z-index: 10;
+    }
+
+    .fab {
+      vertical-align: middle;
+    }
+
+    #submit-button:disabled {
+      background-color: #af1f5a;
+      opacity: 0.65;
+    }
+  </style>
+</head>
+
+<body class="text-white min-h-screen font-sans">
+  <!-- Navbar -->
+  <nav
+    class="bg-transparent p-4 relative top-0 z-20 border-b border-config-form-border flex items-center justify-between">
+    <a href="https://www.streamdotfun.com" class="flex-shrink-0 ml-2">
+      <img src="../public/images/logo_white.png" alt="stream dot fun logo" class="h-4 w-auto" />
+    </a>
+
+    <!-- Hamburger Icon for mobile -->
+    <div class="xl:hidden mr-2 py-2">
+      <button id="navbarToggler" class="text-white focus:outline-none flex items-center justify-center">
+        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Menu Items -->
+    <div id="navbarMenu" class="hidden xl:flex xl:items-center xl:space-x-2 xl:mr-4">
+      <a href="https://www.streamdotfun.com"
+        class="text-white hover:bg-custom-pink rounded py-2 px-2 transition-colors">Buy Bot</a>
+      <a href="https://www.streamdotfun.com/configure-market-cap"
+        class="text-white hover:bg-custom-pink rounded py-2 px-2 transition-colors">Market Cap</a>
+      <span class="text-gray-500 rounded py-2 px-2 cursor-not-allowed opacity-50">Chat</span>
+      <span class="text-gray-500 rounded py-2 px-2 cursor-not-allowed opacity-50">Subathon</span>
+      <span class="text-gray-500 rounded py-2 px-2 cursor-not-allowed opacity-50">Donations</span>
+      <a href="https://streamdotfun.gitbook.io/streamdotfun" target="_blank"
+        class="text-white hover:bg-custom-pink rounded py-2 px-2 transition-colors">Documentation</a>
+      <a href="https://t.me/streamdotfun_entry" target="_blank"
+        class="text-white hover:text-custom-pink transition-colors flex items-center px-2">
+        <i class="fab fa-telegram-plane fa-lg"></i>
+      </a>
+      <a href="https://x.com/streamdotfun" target="_blank"
+        class="text-white hover:text-custom-pink transition-colors flex items-center pl-2">
+        <i class="fab fa-brands fa-x-twitter fa-lg"></i>
+      </a>
+    </div>
+  </nav>
+
+  <!-- Mobile Menu (Side Panel) -->
+  <div id="mobileMenu"
+    class="fixed top-0 left-0 w-64 h-full bg-black border-r border-config-form-border z-30 transform -translate-x-full transition-transform duration-300 ease-in-out xl:hidden">
+    <div class="p-5 mt-8">
+      <a href="https://www.streamdotfun.com"
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors">Buy Bot</a>
+      <a href="https://www.streamdotfun.com/configure-market-cap"
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors">Market Cap</a>
+      <span class="block py-2 px-4 text-gray-500 rounded cursor-not-allowed opacity-50">Chat</span>
+      <span class="block py-2 px-4 text-gray-500 rounded cursor-not-allowed opacity-50">Subathon</span>
+      <span class="block py-2 px-4 text-gray-500 rounded cursor-not-allowed opacity-50">Donations</span>
+      <a href="https://streamdotfun.gitbook.io/streamdotfun" target="_blank"
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors">Documentation</a>
+      <a href="https://t.me/streamdotfun_entry" target="_blank"
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors flex items-center">
+        <i class="fab fa-telegram-plane mr-2"></i>Telegram
+      </a>
+      <a href="https://x.com/streamdotfun" target="_blank"
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors flex items-center">
+        <i class="fab fa-brands fa-x-twitter mr-2"></i>(Twitter)
+      </a>
+    </div>
+  </div>
+
+  <!-- Pulsating Spheres -->
+  <div class="pulsating-sphere top-left"></div>
+  <div class="pulsating-sphere bottom-right"></div>
+
+  <!-- Main Content -->
+  <div id="mainContent" class="container mx-auto max-w-2xl p-4 md:p-8 pt-8 md:pt-12">
+    <div id="donation-form-container"
+      class="form-section w-full bg-config-form-bg p-6 md:p-8 rounded-xl border border-config-form-border shadow-xl space-y-6">
+      <h1 class="text-3xl font-bold mb-2 text-white text-center">Make a Donation</h1>
+      <p id="donating-to" class="text-center text-gray-400 mb-6"></p>
+      <form id="donation-form" class="space-y-4">
+        <div>
+          <label for="donater_address" class="block text-sm font-semibold mb-2">Your Wallet Address</label>
+          <input type="text" id="donater_address" name="donater_address" required maxlength="44"
+            class="input w-full bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+        </div>
+
+        <div>
+          <label for="sol_amount" class="block text-sm font-semibold mb-2">SOL Amount</label>
+          <input type="text" id="sol_amount" name="sol_amount" required
+            class="input w-full bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+          <div id="sol-amount-error" class="text-xs text-red-400 mt-1 ml-1" style="display: none;"></div>
+        </div>
+
+        <div>
+          <label for="message" class="block text-sm font-semibold mb-2">Message (optional)</label>
+          <textarea id="message" name="message" maxlength="255"
+            class="textarea w-full bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink"
+            rows="3"></textarea>
+          <div id="char-counter" class="text-xs text-right text-gray-400 mt-1">0/255</div>
+        </div>
+
+        <button type="submit" id="submit-button"
+          class="btn border-none text-white w-full bg-custom-pink bg-opacity-75 hover:bg-custom-pink/50 transition-colors">
+          <span>Donate</span>
+          <span class="loading loading-spinner text-white" style="display: none;"></span>
+        </button>
+      </form>
+    </div>
+    <div id="success-message" style="display: none" class="text-center text-xl text-green-400 p-8">
+      ✅ Donation sent!
+    </div>
+    <div id="error-message" style="display: none" class="text-center text-xl text-red-400 p-8">
+      ❌ Something went wrong.
+    </div>
+  </div>
+
+  <script>
+    const donationForm = document.getElementById('donation-form');
+    const formContainer = document.getElementById('donation-form-container');
+    const successMessage = document.getElementById('success-message');
+    const errorMessage = document.getElementById('error-message');
+    const messageInput = document.getElementById('message');
+    const charCounter = document.getElementById('char-counter');
+    const submitButton = document.getElementById('submit-button');
+    const solAmountInput = document.getElementById('sol_amount');
+    const solAmountError = document.getElementById('sol-amount-error');
+    const donatingTo = document.getElementById('donating-to');
+
+    const MIN_SOL_AMOUNT = 0.01;
+    solAmountInput.placeholder = `Minimum ${MIN_SOL_AMOUNT} SOL`;
+
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('token');
+
+    const apiUrl = 'https://api.streamdotfun.com/v1';
+
+    if (!token) {
+      formContainer.innerHTML =
+        '<h1 class="text-3xl font-bold text-red-500 text-center">Error: Receiver token not specified in URL.</h1>' +
+        '<p class="text-center mt-4">Please add ?token=YOUR_TOKEN to the URL.</p>';
+    } else {
+      donatingTo.innerHTML = `You are donating to <span class="font-mono text-custom-pink">${token}</span>`;
+    }
+
+    const validateSolAmount = () => {
+      solAmountError.style.display = 'none';
+      solAmountInput.classList.remove('border-red-500');
+
+      const value = solAmountInput.value.trim();
+      if (value === '') return true;
+
+      const amount = parseFloat(value);
+      if (isNaN(amount) || amount < MIN_SOL_AMOUNT) {
+        solAmountError.textContent = `Amount must be a number and at least ${MIN_SOL_AMOUNT} SOL.`;
+        solAmountError.style.display = 'block';
+        solAmountInput.classList.add('border-red-500');
+        return false;
+      }
+      return true;
+    };
+
+    solAmountInput.addEventListener('input', validateSolAmount);
+
+    messageInput.addEventListener('input', () => {
+      const count = messageInput.value.length;
+      charCounter.textContent = `${count}/255`;
+    });
+
+    donationForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      if (!validateSolAmount() || solAmountInput.value.trim() === '') {
+        if (solAmountInput.value.trim() === '') {
+          solAmountError.textContent = 'Please enter an amount.';
+          solAmountError.style.display = 'block';
+          solAmountInput.classList.add('border-red-500');
+        }
+        return;
+      }
+
+      const buttonText = submitButton.querySelector('span:not(.loading-spinner)');
+      const spinner = submitButton.querySelector('.loading-spinner');
+
+      submitButton.disabled = true;
+      buttonText.style.display = 'none';
+      spinner.style.display = 'inline-block';
+      successMessage.style.display = 'none';
+      errorMessage.style.display = 'none';
+
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+
+      const formData = new FormData(donationForm);
+      const data = {
+        donater_address: formData.get('donater_address'),
+        receiver_ca: token,
+        sol_amount: parseFloat(formData.get('sol_amount')),
+        message: formData.get('message') || null,
+      };
+
+      try {
+        const response = await fetch(`${apiUrl}/donations/${token}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(data),
+        });
+
+        if (response.ok) {
+          successMessage.style.display = 'block';
+          donationForm.reset();
+          charCounter.textContent = '0/255';
+          setTimeout(() => {
+            successMessage.style.display = 'none';
+          }, 3000);
+        } else {
+          const errorData = await response.json();
+          console.error('API Error:', errorData);
+          errorMessage.style.display = 'block';
+          errorMessage.textContent = '❌ ' + (errorData.detail?.[0]?.msg || errorData.detail || 'Something went wrong.');
+        }
+      } catch (error) {
+        console.error('Donation fetch error:', error);
+        errorMessage.style.display = 'block';
+      } finally {
+        submitButton.disabled = false;
+        buttonText.style.display = 'inline';
+        spinner.style.display = 'none';
+      }
+    });
+
+    // Navbar Toggle
+    const navbarToggler = document.getElementById('navbarToggler');
+    const mobileMenu = document.getElementById('mobileMenu');
+
+    function openMobileMenu() {
+      if (mobileMenu) {
+        mobileMenu.classList.remove('-translate-x-full');
+        mobileMenu.classList.add('translate-x-0');
+      }
+    }
+
+    function closeMobileMenu() {
+      if (mobileMenu) {
+        mobileMenu.classList.remove('translate-x-0');
+        mobileMenu.classList.add('-translate-x-full');
+      }
+    }
+
+    if (navbarToggler && mobileMenu) {
+      navbarToggler.addEventListener('click', (event) => {
+        event.stopPropagation();
+        openMobileMenu();
+      });
+      mobileMenu.querySelectorAll('a, span').forEach((link) => {
+        link.addEventListener('click', () => closeMobileMenu());
+      });
+      document.addEventListener('click', (event) => {
+        const isClickInsideMenu = mobileMenu.contains(event.target);
+        const isClickOnToggler = navbarToggler.contains(event.target);
+        if (mobileMenu.classList.contains('translate-x-0') && !isClickInsideMenu && !isClickOnToggler) {
+          closeMobileMenu();
+        }
+      });
+      mobileMenu.addEventListener('click', (event) => event.stopPropagation());
+    }
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,285 @@
+<!doctype html>
+<html>
+
+<head>
+  <meta charset="utf-8" />
+  <style>
+    html,
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: transparent;
+      width: 600px;
+      height: 600px;
+      font-size: 16px;
+      /* Base font size for rem calculation */
+    }
+
+    #alert-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .donation-alert {
+      opacity: 0;
+      transform: scale(0.8) translateY(20px);
+      transition:
+        opacity 0.4s ease-out,
+        transform 0.4s ease-out;
+      text-align: center;
+      padding: 2rem;
+      border-radius: 1.5rem;
+      max-width: 90%;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .donation-alert.visible {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+
+    .donater-info {
+      font: bold 2.25rem/1.4 sans-serif;
+      margin-bottom: 1rem;
+      position: relative;
+    }
+
+    .donation-message {
+      font: italic 1.75rem/1.4 sans-serif;
+      max-width: 50ch;
+      margin: 0 auto;
+      word-wrap: break-word;
+      position: relative;
+    }
+
+    #widgetErrorMessage {
+      display: none;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 80%;
+      color: #ff6b6b;
+      text-align: center;
+      font-size: 1.5rem;
+      background-color: rgba(0, 0, 0, 0.85);
+      padding: 1.25rem;
+      border-radius: 0.625rem;
+      z-index: 100;
+      font-family: sans-serif;
+      box-shadow: 0 0 0.9375rem rgba(255, 107, 107, 0.5);
+    }
+
+    #widgetBackgroundOpacityOverlay {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      background-image: url('./public/images/opaque-background.png');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      z-index: 0;
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="alert-container">
+    <div id="widgetBackgroundOpacityOverlay"></div>
+    <div id="widgetErrorMessage">Something is wrong with your widget setup. Please check the token parameter.</div>
+  </div>
+
+  <script>
+    const alertContainer = document.getElementById('alert-container');
+    const errorMessage = document.getElementById('widgetErrorMessage');
+    const widgetBackgroundOpacityOverlay = document.getElementById('widgetBackgroundOpacityOverlay');
+
+    // --- Configuration ---
+    const alertDuration = 8000; // ms
+    const colorPresets = [
+      {
+        id: 'light',
+        name: 'Light',
+        colors: {
+          donater: '#cbf8d8',
+          action: '#FFFFFF',
+          amount: '#e7ffb4',
+        },
+      },
+      {
+        id: 'dark',
+        name: 'Dark',
+        colors: {
+          donater: '#00640e',
+          action: '#000000',
+          amount: '#a78d24',
+        },
+      },
+      {
+        id: 'bright',
+        name: 'Bright',
+        colors: {
+          donater: '#8dff9d',
+          action: '#FFFFFF',
+          amount: '#ffe166',
+        },
+      },
+    ];
+
+    // --- WebSocket and URL Params ---
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('token');
+    let relayUrl = params.get('relayUrl') || 'wss://api.streamdotfun.com/v1';
+    const colorPresetQuery = params.get('colorPreset') || 'light';
+    const activeColorPreset = colorPresets.find((p) => p.id === colorPresetQuery) || colorPresets[2];
+
+    const applyBackgroundOpacity = params.get('bgOpacity') === 'true';
+
+    let ws;
+    let reconnectAttempts = 0;
+    const maxReconnectAttempts = Infinity;
+    let alertQueue = [];
+    let isAlertVisible = false;
+
+    if (!token || token.trim() === '') {
+      console.error('CRITICAL ERROR: Token parameter is missing or empty.');
+      errorMessage.style.display = 'block';
+    } else {
+      connect();
+    }
+
+    function connect() {
+      if (ws) ws.close();
+
+      console.log(`🔌 Connecting to relay server at ${relayUrl}`);
+
+      // Sanitize the relayUrl
+      if (relayUrl.startsWith('http')) {
+        relayUrl = relayUrl.replace(/^http/, 'ws');
+      }
+      relayUrl = relayUrl.replace(/\/$/, '');
+
+      ws = new WebSocket(`${relayUrl}/donations/${token}`);
+      ws.addEventListener('open', onOpen);
+      ws.addEventListener('message', onMessage);
+      ws.addEventListener('error', onError);
+      ws.addEventListener('close', onClose);
+    }
+
+    function onOpen() {
+      console.log('⚡ Connected to donation relay server');
+      reconnectAttempts = 0;
+    }
+
+    function onMessage(event) {
+      try {
+        const message = JSON.parse(event.data);
+        if (message.type === 'newDonation') {
+          console.log('📨 New donation:', message.data);
+          alertQueue.push(message.data);
+          if (!isAlertVisible) {
+            processQueue();
+          }
+        }
+      } catch (err) {
+        console.error('Failed to parse message:', err);
+      }
+    }
+
+    function onError(err) {
+      console.error('❌ WebSocket error:', err);
+    }
+
+    function onClose() {
+      console.log('🚪 WebSocket closed');
+      if (reconnectAttempts < maxReconnectAttempts) {
+        reconnectAttempts++;
+        const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000);
+        console.log(`Connection lost. Reconnecting in ${delay / 1000}s...`);
+        setTimeout(connect, delay);
+      }
+    }
+
+    function processQueue() {
+      if (alertQueue.length === 0) {
+        isAlertVisible = false;
+        return;
+      }
+
+      isAlertVisible = true;
+      const donationData = alertQueue.shift();
+      triggerAlert(donationData);
+
+      setTimeout(() => {
+        processQueue();
+      }, alertDuration);
+    }
+
+    function triggerAlert(data) {
+      const { donater_address, sol_amount, message } = data;
+
+      // Clean up any old alert
+      const oldAlert = alertContainer.querySelector('.donation-alert');
+      if (oldAlert) {
+        oldAlert.remove();
+      }
+
+      const alertElement = document.createElement('div');
+      alertElement.classList.add('donation-alert');
+
+      // Shorten donater address
+      const shortAddress = donater_address.length > 6 ? `${donater_address.substring(0, 6)}` : donater_address;
+
+      // Create main info line
+      const donaterInfo = document.createElement('div');
+      donaterInfo.classList.add('donater-info');
+      donaterInfo.innerHTML = `
+        <span style="color: ${activeColorPreset.colors.donater};">${shortAddress}</span>
+        <span style="color: ${activeColorPreset.colors.action};">donated</span>
+        <span style="color: ${activeColorPreset.colors.amount};">${sol_amount.toFixed(2)} SOL</span>
+      `;
+      alertElement.appendChild(donaterInfo);
+
+      // Add message if it exists
+      if (message && message.trim() !== '') {
+        const messageElement = document.createElement('div');
+        messageElement.classList.add('donation-message');
+        messageElement.textContent = message;
+        messageElement.style.color = activeColorPreset.colors.action;
+        alertElement.appendChild(messageElement);
+      }
+
+      alertContainer.appendChild(alertElement);
+
+      if (applyBackgroundOpacity) {
+        widgetBackgroundOpacityOverlay.style.display = 'block';
+      }
+
+      // Trigger fade in animation
+      requestAnimationFrame(() => {
+        alertElement.classList.add('visible');
+      });
+
+      // Set timeout to fade out
+      setTimeout(() => {
+        alertElement.classList.remove('visible');
+
+        if (alertQueue.length === 0 && applyBackgroundOpacity) {
+          widgetBackgroundOpacityOverlay.style.display = 'none';
+        }
+        // Remove from DOM after transition
+        setTimeout(() => alertElement.remove(), 500);
+      }, alertDuration - 500);
+    }
+  </script>
+</body>
+
+</html>

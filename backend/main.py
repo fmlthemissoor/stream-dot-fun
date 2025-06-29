@@ -1,5 +1,4 @@
 import asyncio
-import json
 import logging
 from collections import defaultdict, deque
 from datetime import datetime, timezone
@@ -8,6 +7,7 @@ import socketio
 from dotenv import load_dotenv
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 from settings import get_settings
 
 load_dotenv()
@@ -275,6 +275,68 @@ class ConnectionManager:
 
 
 manager = ConnectionManager()
+
+
+# --- Donation Feature ---
+class Donation(BaseModel):
+    donater_address: str = Field(..., max_length=44)
+    receiver_ca: str = Field(..., max_length=44)
+    sol_amount: float
+    message: str | None = Field(default=None, max_length=255)
+
+
+class DonationConnectionManager:
+    def __init__(self) -> None:
+        self.active_connections: dict[str, set[WebSocket]] = defaultdict(set)
+
+    async def connect(self, websocket: WebSocket, room_id: str):
+        await websocket.accept()
+        self.active_connections[room_id].add(websocket)
+        logger.info(f"Donation client connected to room {room_id}. Total: {len(self.active_connections[room_id])}")
+
+    def disconnect(self, websocket: WebSocket, room_id: str):
+        if room_id in self.active_connections:
+            self.active_connections[room_id].discard(websocket)
+            logger.info(
+                f"Donation client disconnected from room {room_id}. Remaining: {len(self.active_connections[room_id])}"
+            )
+            if not self.active_connections[room_id]:
+                del self.active_connections[room_id]
+
+    async def broadcast_to_room(self, room_id: str, donation_data: dict):
+        if room_id in self.active_connections:
+            message = {"type": "newDonation", "data": donation_data}
+            dead_connections = set()
+            for connection in self.active_connections[room_id]:
+                try:
+                    await connection.send_json(message)
+                except Exception as e:
+                    logger.error(f"Error sending donation message to client: {e}")
+                    dead_connections.add(connection)
+            self.active_connections[room_id] -= dead_connections
+
+
+donation_manager = DonationConnectionManager()
+
+
+@app.websocket("/donations/{room_id}")
+async def donation_websocket_endpoint(websocket: WebSocket, room_id: str):
+    await donation_manager.connect(websocket, room_id)
+    try:
+        while True:
+            await websocket.receive_text()  # Keep connection alive
+    except WebSocketDisconnect:
+        donation_manager.disconnect(websocket, room_id)
+
+
+@app.post("/donations/{room_id}")
+async def create_donation(room_id: str, donation: Donation):
+    logger.info(f"Received donation for room {room_id}: {donation.model_dump_json()}")
+    await donation_manager.broadcast_to_room(room_id, donation.model_dump())
+    return {"status": "donation sent"}
+
+
+# --- End Donation Feature ---
 
 
 @app.websocket("/chat/{room_id}")
