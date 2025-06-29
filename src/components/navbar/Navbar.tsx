@@ -8,7 +8,10 @@ export const Navbar = () => {
 
   return (
     <>
-      <nav className="border-config-form-border relative top-0 z-20 flex items-center justify-between border-b bg-transparent p-4">
+      <nav
+        className="relative top-0 z-20 flex items-center justify-between border-b border-config-form-border
+          bg-transparent p-4"
+      >
         <Link to="/" className="ml-2 flex-shrink-0">
           <img src="/images/logo_white.png" alt="stream dot fun logo" className="h-4 w-auto" />
         </Link>
@@ -25,12 +28,12 @@ export const Navbar = () => {
         </div>
 
         <div className="hidden xl:mr-4 xl:flex xl:items-center xl:space-x-2">
-          <Link to="/configure/buy-bot" className="hover:bg-custom-pink rounded px-2 py-2 text-white transition-colors">
+          <Link to="/" className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink">
             Buy Bot
           </Link>
           <Link
             to="/configure/market-cap"
-            className="hover:bg-custom-pink rounded px-2 py-2 text-white transition-colors"
+            className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink"
           >
             Market Cap
           </Link>
@@ -41,7 +44,7 @@ export const Navbar = () => {
             href="https://streamdotfun.gitbook.io/streamdotfun"
             target="_blank"
             rel="noreferrer"
-            className="hover:bg-custom-pink rounded px-2 py-2 text-white transition-colors"
+            className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink"
           >
             Documentation
           </a>
@@ -49,7 +52,7 @@ export const Navbar = () => {
             href="https://t.me/streamdotfun_entry"
             target="_blank"
             rel="noreferrer"
-            className="hover:text-custom-pink flex items-center px-2 text-white transition-colors"
+            className="flex items-center px-2 text-white transition-colors hover:text-custom-pink"
           >
             <FaTelegramPlane size="1.25em" />
           </a>
@@ -57,7 +60,7 @@ export const Navbar = () => {
             href="https://x.com/streamdotfun"
             target="_blank"
             rel="noreferrer"
-            className="hover:text-custom-pink flex items-center pl-2 text-white transition-colors"
+            className="flex items-center pl-2 text-white transition-colors hover:text-custom-pink"
           >
             <FaXTwitter size="1.25em" />
           </a>
@@ -72,21 +75,22 @@ export const Navbar = () => {
       )}
 
       <div
-        className={`border-config-form-border fixed top-0 left-0 z-30 h-full w-64 transform border-r bg-black transition-transform duration-300 ease-in-out xl:hidden ${isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"
-          }`}
+        className={`fixed left-0 top-0 z-30 h-full w-64 transform border-r border-config-form-border bg-black
+          transition-transform duration-300 ease-in-out xl:hidden ${
+          isMobileMenuOpen ? "translate-x-0" : "-translate-x-full" }`}
       >
         <div className="mt-8 p-5">
           <Link
             to="/configure/buy-bot"
             onClick={() => setIsMobileMenuOpen(false)}
-            className="hover:bg-custom-pink block rounded px-4 py-2 text-white transition-colors"
+            className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
           >
             Buy Bot
           </Link>
           <Link
             to="/configure/market-cap"
             onClick={() => setIsMobileMenuOpen(false)}
-            className="hover:bg-custom-pink block rounded px-4 py-2 text-white transition-colors"
+            className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
           >
             Market Cap
           </Link>
@@ -98,7 +102,7 @@ export const Navbar = () => {
             target="_blank"
             rel="noreferrer"
             onClick={() => setIsMobileMenuOpen(false)}
-            className="hover:bg-custom-pink block rounded px-4 py-2 text-white transition-colors"
+            className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
           >
             Documentation
           </a>
@@ -106,7 +110,7 @@ export const Navbar = () => {
             href="https://t.me/streamdotfun_entry"
             target="_blank"
             rel="noreferrer"
-            className="hover:bg-custom-pink block flex items-center rounded px-4 py-2 text-white transition-colors"
+            className="block flex items-center rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
           >
             <FaTelegramPlane className="mr-2" />
             Telegram
@@ -115,7 +119,7 @@ export const Navbar = () => {
             href="https://x.com/streamdotfun"
             target="_blank"
             rel="noreferrer"
-            className="hover:bg-custom-pink block flex items-center rounded px-4 py-2 text-white transition-colors"
+            className="block flex items-center rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
           >
             <FaXTwitter className="mr-2" />
             (Twitter)
@@ -124,4 +128,4 @@ export const Navbar = () => {
       </div>
     </>
   );
-}; 
+};

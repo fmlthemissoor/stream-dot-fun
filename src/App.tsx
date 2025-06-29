@@ -3,7 +3,6 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import "./App.css";
 import { WithNavbar } from "./components/WithNavbar";
 import { WithPulsatingSpheres } from "./components/WithPulsatingSpheres";
-import { BuyBot } from "./pages/configure/BuyBot";
 import { DonateMe } from "./pages/configure/DonateMe";
 import { MarketCap } from "./pages/configure/MarketCap";
 import { Subathon } from "./pages/configure/Subathon";
@@ -18,7 +17,6 @@ const App = () => {
         <Route element={<WithPulsatingSpheres />}>
           <Route element={<WithNavbar />}>
             <Route path="/" element={<Landing />} />
-            <Route path="/configure/buy-bot" element={<BuyBot />} />
             <Route path="/configure/market-cap" element={<MarketCap />} />
             <Route path="/configure/subathon" element={<Subathon />} />
             <Route path="/configure/donate-me" element={<DonateMe />} />
