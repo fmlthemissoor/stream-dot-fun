@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
 
 <head>
@@ -27,7 +27,9 @@
       opacity: 0;
       transform: scale(0.8);
       pointer-events: none;
-      transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+      transition:
+        opacity 0.2s ease-out,
+        transform 0.2s ease-out;
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -238,6 +240,14 @@
         'https://emoji.discadia.com/emojis/7cf6863c-6912-47fb-a2ae-7545950158fe.GIF',
         'https://emoji.discadia.com/emojis/51fd04d7-da4f-4e4c-a4dd-a0da02817303.gif',
       ],
+      Collabs: [
+        'https://c.tenor.com/IoO9Y09oQG0AAAAC/tenor.gif',
+        'https://c.tenor.com/CnwJscDOVqMAAAAd/tenor.gif',
+        'https://c.tenor.com/XETSjz5hhREAAAAC/tenor.gif',
+        'https://c.tenor.com/Bj_vFJLEs68AAAAd/tenor.gif',
+        'https://s14.gifyu.com/images/bH8mZ.gif',
+        'https://media1.giphy.com/media/v1.Y2lkPTc5MGI3NjExdzU0bnAzenEyZG1qZ29laXljbzd6Mnpia2Uyb2YxMzRoMmdob2VkcCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/2VqVAKo12MxPMnYj69/giphy.gif',
+      ],
     };
     // --- END: Inlined GIF Data ---
 
@@ -311,6 +321,7 @@
     let activeAudioPresetFiles = null;
     let activeColorPreset = colorPresets[0]; // Default to light, will be updated by params
     let applyBackgroundOpacity = false;
+    let audioVolume = 1.0;
 
     // Simplified GIF duration cache for preview page
     const gifDurationCache = {}; // Store by URL
@@ -382,6 +393,7 @@
       if (currentAudioFile) {
         activeAudioElement = new Audio(currentAudioFile);
         activeAudioElement.preload = 'auto';
+        activeAudioElement.volume = audioVolume;
       }
 
       // Use rAF for smoother visual updates
@@ -565,6 +577,16 @@
         activeAudioPresetFiles = null;
         console.log(`Preview audio: Off or not specified (query: ${audioPresetQuery})`);
       }
+
+      // Audio Volume Validation
+      const audioVolumeQuery = params.get('volume');
+      if (audioVolumeQuery !== null) {
+        const parsedVolume = parseFloat(audioVolumeQuery);
+        if (!isNaN(parsedVolume) && parsedVolume >= 0 && parsedVolume <= 1) {
+          audioVolume = parsedVolume;
+        }
+      }
+      console.log(`Preview audio volume set to: ${audioVolume * 100}%`);
 
       // Color Preset Validation
       const colorPresetQuery = params.get('colorPreset');

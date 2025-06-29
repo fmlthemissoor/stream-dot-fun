@@ -1,0 +1,304 @@
+<!doctype html>
+<html>
+
+<head>
+  <meta charset="utf-8" />
+  <style>
+    :root {
+      --title-text-color: #ffffff;
+      --timer-text-color: #cbf8d8;
+    }
+
+    html,
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: transparent;
+      font-family: 'Arial', sans-serif;
+      width: 600px;
+      height: 600px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    #background-opacity-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-image: url('./public/images/opaque-background.png');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      display: none;
+      z-index: -1;
+    }
+
+    #widget-container {
+      width: 100%;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      position: relative;
+      z-index: 1;
+    }
+
+    #title-display {
+      font-size: 1.875rem;
+      /* 30px */
+      line-height: 2.25rem;
+      /* 36px */
+      font-weight: 700;
+      color: var(--title-text-color);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    #timer-display {
+      font-size: 5rem;
+      /* 80px */
+      font-weight: 700;
+      font-family: 'Courier New', Courier, monospace;
+      color: var(--timer-text-color);
+      letter-spacing: -0.025em;
+    }
+
+    .timer-info-display {
+      font-size: 1.25rem;
+      /* text-xl */
+      font-weight: 600;
+      /* semibold */
+      color: var(--title-text-color);
+      opacity: 0.9;
+    }
+
+    #error-message {
+      color: #bf616a;
+      font-size: 1rem;
+      line-height: 1.5rem;
+      margin-top: 0.25rem;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="background-opacity-overlay"></div>
+  <div id="widget-container">
+    <div id="title-display">Time Left</div>
+    <div id="timer-display">00:00:00</div>
+    <div id="timer-info-buy-display" class="timer-info-display"></div>
+    <div id="timer-info-sell-display" class="timer-info-display"></div>
+    <div id="error-message" style="display: none"></div>
+  </div>
+
+  <script>
+    const titleDisplayElement = document.getElementById('title-display');
+    const timerDisplayElement = document.getElementById('timer-display');
+    const timerInfoBuyDisplayElement = document.getElementById('timer-info-buy-display');
+    const timerInfoSellDisplayElement = document.getElementById('timer-info-sell-display');
+    const errorMessageDiv = document.getElementById('error-message');
+    const backgroundOpacityOverlayElement = document.getElementById('background-opacity-overlay');
+
+    let totalSeconds = 0;
+    let timerInterval;
+    let tokenToSubscribe = '';
+    let secondsPerSolBuy = 0;
+    let secondsPerSolSell = 0;
+    let minBuy = 0;
+
+    const subathonColorPresets = {
+      light: { titleText: '#FFFFFF', timerText: '#cbf8d8' },
+      dark: { titleText: '#000000', timerText: '#8dff9d' },
+      bright: { titleText: '#ffe166', timerText: '#8dff9d' },
+    };
+
+    function applyWidgetStyles(presetId = 'light', hasBgOpacity = false) {
+      const preset = subathonColorPresets[presetId] || subathonColorPresets.light;
+      if (backgroundOpacityOverlayElement) {
+        backgroundOpacityOverlayElement.style.display = hasBgOpacity ? 'block' : 'none';
+      }
+      document.documentElement.style.setProperty('--title-text-color', preset.titleText);
+      document.documentElement.style.setProperty('--timer-text-color', preset.timerText);
+    }
+
+    function displayError(message) {
+      if (errorMessageDiv) {
+        errorMessageDiv.textContent = message;
+        errorMessageDiv.style.display = 'block';
+      }
+      console.error(message);
+    }
+
+    function updateTimerDisplay() {
+      if (totalSeconds < 0) {
+        totalSeconds = 0;
+      }
+      const h = Math.floor(totalSeconds / 3600);
+      const m = Math.floor((totalSeconds % 3600) / 60);
+      const s = Math.floor(totalSeconds % 60);
+      timerDisplayElement.textContent = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    }
+
+    function startTimer() {
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        totalSeconds--;
+        updateTimerDisplay();
+        if (totalSeconds <= 0) {
+          clearInterval(timerInterval);
+        }
+      }, 1000);
+    }
+
+    let ws;
+    let reconnectAttempts = 0;
+    const maxReconnectAttempts = 10;
+    let heartbeatInterval;
+
+    function connect() {
+      if (ws) {
+        ws.removeEventListener('open', onOpen);
+        ws.removeEventListener('message', onMessage);
+        ws.removeEventListener('error', onError);
+        ws.removeEventListener('close', onClose);
+        ws.close();
+      }
+
+      ws = new WebSocket('wss://ws.gmgn.ai/quotation');
+      ws.addEventListener('open', onOpen);
+      ws.addEventListener('message', onMessage);
+      ws.addEventListener('error', onError);
+      ws.addEventListener('close', onClose);
+    }
+
+    function onOpen() {
+      console.log('✅ WS open - attempting to subscribe to token events for subathon');
+      errorMessageDiv.style.display = 'none';
+      reconnectAttempts = 0; // Reset on successful connection
+
+      const params = new URLSearchParams(window.location.search);
+      tokenToSubscribe = params.get('token');
+      const initialHours = parseInt(params.get('initialHours') || '0', 10);
+      const initialMinutes = parseInt(params.get('initialMinutes') || '0', 10);
+      const initialSeconds = parseInt(params.get('initialSeconds') || '0', 10);
+      secondsPerSolBuy = parseFloat(params.get('secondsPerSolBuy'));
+      minBuy = parseFloat(params.get('minBuy') || '0');
+      secondsPerSolSell = parseFloat(params.get('secondsPerSolSell') || '0');
+
+      if (!tokenToSubscribe) return displayError('Token address missing in URL.');
+      if (isNaN(initialHours) || isNaN(initialMinutes) || isNaN(initialSeconds))
+        return displayError('Invalid initial time in URL.');
+      if (isNaN(secondsPerSolBuy) || secondsPerSolBuy < 0) return displayError('Invalid seconds per SOL in URL.');
+      if (isNaN(minBuy) || minBuy < 0) return displayError('Invalid minimum buy in URL.');
+      if (isNaN(secondsPerSolSell) || secondsPerSolSell < 0)
+        return displayError('Invalid seconds per SOL for sells in URL.');
+
+      if (timerInfoBuyDisplayElement && secondsPerSolBuy > 0) {
+        timerInfoBuyDisplayElement.textContent = `+${secondsPerSolBuy}s per 1 SOL buy`;
+      }
+      if (timerInfoSellDisplayElement && secondsPerSolSell > 0) {
+        timerInfoSellDisplayElement.textContent = `-${secondsPerSolSell}s per 1 SOL sell`;
+      }
+
+      totalSeconds = initialHours * 3600 + initialMinutes * 60 + initialSeconds;
+
+      let colorPresetParam = params.get('colorPreset');
+      if (!colorPresetParam || !['light', 'dark', 'bright'].includes(colorPresetParam)) {
+        colorPresetParam = 'light';
+      }
+      const bgOpacityParam = params.get('bgOpacity') === 'true';
+      applyWidgetStyles(colorPresetParam, bgOpacityParam);
+
+      updateTimerDisplay();
+      startTimer();
+
+      console.log(`Subscribing to token: ${tokenToSubscribe}`);
+      ws.send(
+        JSON.stringify({
+          action: 'subscribe',
+          channel: 'token_activity',
+          data: [{ chain: 'sol', addresses: tokenToSubscribe }],
+        }),
+      );
+
+      // Start heartbeat
+      if (heartbeatInterval) clearInterval(heartbeatInterval);
+      heartbeatInterval = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ action: 'heartbeat', client_ts: Date.now() }));
+          console.log('Heartbeat sent');
+        }
+      }, 30000);
+    }
+
+    async function onMessage(evt) {
+      try {
+        const message = JSON.parse(evt.data);
+
+        if (message.channel === 'token_activity' && message.data) {
+          for (const tx of message.data) {
+            if (!(tx.e === 'buy' || tx.e === 'sell') || (tx.ts && tx.ts.includes('sandwich_bot'))) {
+              continue;
+            }
+
+            const solAmount = parseFloat(tx.qa);
+            if (isNaN(solAmount) || solAmount <= 0 || solAmount < minBuy) {
+              continue;
+            }
+
+            if (tx.e === 'buy') {
+              const secondsToAdd = solAmount * secondsPerSolBuy;
+              console.log(tx.e, solAmount, secondsToAdd);
+              totalSeconds += secondsToAdd;
+            } else if (tx.e === 'sell' && secondsPerSolSell > 0) {
+              const secondsToRemove = solAmount * secondsPerSolSell;
+              console.log(tx.e, solAmount, secondsToRemove);
+              totalSeconds -= secondsToRemove;
+            }
+
+            // If timer was stopped, restart it
+            if (totalSeconds > 0 && !timerInterval) {
+              startTimer();
+            }
+            updateTimerDisplay();
+          }
+        }
+      } catch (err) {
+        console.error('⚠️ Failed to parse message or process update:', err, evt.data);
+      }
+    }
+
+    function onError(err) {
+      console.error('❌ WS error:', err);
+      ws.close();
+    }
+
+    function onClose() {
+      console.log('🚪 WS closed');
+      clearInterval(heartbeatInterval);
+
+      if (reconnectAttempts < maxReconnectAttempts) {
+        reconnectAttempts++;
+        const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 60000);
+        console.log(`Connection lost. Retrying in ${delay / 1000}s...`);
+        console.log(`Attempting to reconnect in ${delay / 1000}s... (Attempt ${reconnectAttempts})`);
+        setTimeout(connect, delay);
+      } else {
+        console.error('Maximum reconnect attempts reached.');
+        console.log('Connection failed. Could not reconnect.');
+      }
+    }
+
+    // Initial connection start
+    connect();
+  </script>
+</body>
+
+</html>

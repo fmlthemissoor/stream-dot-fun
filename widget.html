@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
 
 <head>
@@ -31,7 +31,9 @@
       /* Initial: slightly scaled down */
       pointer-events: none;
       /* Animate both opacity and transform */
-      transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+      transition:
+        opacity 0.2s ease-out,
+        transform 0.2s ease-out;
       /* Ensure this is a flex container for centering content */
       display: flex;
       flex-direction: column;
@@ -240,6 +242,14 @@
         'https://emoji.discadia.com/emojis/7cf6863c-6912-47fb-a2ae-7545950158fe.GIF',
         'https://emoji.discadia.com/emojis/51fd04d7-da4f-4e4c-a4dd-a0da02817303.gif',
       ],
+      Collabs: [
+        'https://c.tenor.com/IoO9Y09oQG0AAAAC/tenor.gif',
+        'https://c.tenor.com/CnwJscDOVqMAAAAd/tenor.gif',
+        'https://c.tenor.com/XETSjz5hhREAAAAC/tenor.gif',
+        'https://c.tenor.com/Bj_vFJLEs68AAAAd/tenor.gif',
+        'https://s14.gifyu.com/images/bH8mZ.gif',
+        'https://media1.giphy.com/media/v1.Y2lkPTc5MGI3NjExdzU0bnAzenEyZG1qZ29laXljbzd6Mnpia2Uyb2YxMzRoMmdob2VkcCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/2VqVAKo12MxPMnYj69/giphy.gif',
+      ],
     };
     // --- END: Inlined GIF Data ---
 
@@ -266,9 +276,9 @@
     // Tiered configuration
     let valueTierThresholds = [500, 1000, 2000]; // Default USD thresholds for Tier 1, Tier 2, Tier 3
     let gifTierUrls = [
-      'https://media.tenor.com/2jyXimGaXXkAAAAj/peepo-hyperyump.gif', // Default Tier 1 GIF
-      'https://media.tenor.com/2jyXimGaXXkAAAAj/peepo-hyperyump.gif', // Default Tier 2 GIF
-      'https://media.tenor.com/2jyXimGaXXkAAAAj/peepo-hyperyump.gif', // Default Tier 3 GIF
+      'https://i.giphy.com/media/v1.Y2lkPTc5MGI3NjExbHNqZm1yaWhovemQ1N3ZlMHB0NnNnaGdtZGI3dXQ5dGZzNW51ZHBmcyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/3o6ZtpxSZbQRR7d0gU/giphy.gif', // Default Tier 1 GIF
+      'https://i.giphy.com/media/v1.Y2lkPTc5MGI3NjExbHNqZm1yaWhovemQ1N3ZlMHB0NnNnaGdtZGI3dXQ5dGZzNW51ZHBmcyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/3o6ZtpxSZbQRR7d0gU/giphy.gif', // Default Tier 2 GIF
+      'https://i.giphy.com/media/v1.Y2lkPTc5MGI3NjExbHNqZm1yaWhovemQ1N3ZlMHB0NnNnaGdtZGI3dXQ5dGZzNW51ZHBmcyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/3o6ZtpxSZbQRR7d0gU/giphy.gif', // Default Tier 3 GIF
     ];
     let tierActionTexts = ['bought', 'aped', 'blasted'];
     const defaultGifDuration = 2; // Default GIF duration in seconds
@@ -293,6 +303,7 @@
     ];
     let activeColorPreset = colorPresets[0]; // Default to light
     let applyBackgroundOpacity = false;
+    let audioVolume = 1.0;
 
     // NEW: Audio Preset Mapping
     const audioPresetMapping = {
@@ -317,176 +328,14 @@
     };
     let activeAudioPresetFiles = null; // Will hold the files for the selected preset, if any.
 
-    let solPriceCache = { price: null, timestamp: 0, isFetching: false };
-    const SOL_PRICE_CACHE_DURATION = 60 * 1000; // Cache SOL price for 1 minute
     let gifDurationCache = { url: null, duration: null, timestamp: 0 }; // Cache for current GIF only
     const GIF_DURATION_CACHE_DURATION = 60 * 60 * 1000; // Cache GIF duration for 60 minutes
-
-    // Function to get GIF duration by parsing the GIF file
-    async function parseGifDuration(url) {
-      try {
-        const response = await fetch(url);
-        const arrayBuffer = await response.arrayBuffer();
-        const bytes = new Uint8Array(arrayBuffer);
-
-        // Check if it's a valid GIF
-        if (bytes[0] !== 0x47 || bytes[1] !== 0x49 || bytes[2] !== 0x46) {
-          throw new Error('Not a valid GIF file');
-        }
-
-        // bytes[10] is the Packed Fields byte from the Logical Screen Descriptor
-        const packedFields = bytes[10];
-        const hasGlobalColorTable = (packedFields & 0x80) !== 0; // Check MSB (Global Color Table Flag)
-
-        let index = 13; // Start index after GIF Header (6 bytes) and Logical Screen Descriptor (7 bytes)
-
-        if (hasGlobalColorTable) {
-          // Bits 0-2 of Packed Fields determine GCT size
-          const gctSizeExponent = (packedFields & 0x07) + 1;
-          const gctEntryCount = 1 << gctSizeExponent; // 2^(value + 1)
-          const gctSizeBytes = gctEntryCount * 3; // Each entry is 3 bytes (R,G,B)
-          index += gctSizeBytes; // Advance index past the Global Color Table
-          // console.log(`Skipped Global Color Table: ${gctSizeBytes} bytes at index ${13}`);
-        }
-
-        let totalDuration = 0;
-        let frameCount = 0;
-
-        // Parse through the GIF data blocks
-        while (index < bytes.length) {
-          const blockType = bytes[index];
-
-          if (blockType === 0x21) {
-            // Extension introducer
-            const label = bytes[index + 1];
-
-            if (label === 0xf9) {
-              const delayTime = bytes[index + 4] | (bytes[index + 5] << 8);
-              totalDuration += delayTime * 10;
-              frameCount++;
-              // GCE structure: 21 F9 04(size) PP DL DM 00 (terminator) -> 7 bytes total
-              index += 7; // Correctly skip the 7-byte GCE block
-            } else {
-              // Skip other extensions (e.g., Comment, Application)
-              index += 2;
-              let subBlockSize = bytes[index];
-              while (subBlockSize > 0) {
-                index += subBlockSize + 1; // Skip data sub-block + its size byte
-                subBlockSize = bytes[index];
-              }
-              index++; // Skip the zero-length sub-block (block terminator for the extension)
-            }
-          } else if (blockType === 0x2c) {
-            // Image descriptor
-            index += 10; // Skip image descriptor (10 bytes)
-
-            // Check for Local Color Table and skip if present
-            const imagePackedFields = bytes[index - 1]; // Last byte of image descriptor
-            if (imagePackedFields & 0x80) {
-              // LCT Flag (MSB)
-              const lctSizeExponent = (imagePackedFields & 0x07) + 1;
-              const lctEntryCount = 1 << lctSizeExponent;
-              index += lctEntryCount * 3; // Skip LCT
-            }
-
-            index++; // Skip LZW minimum code size
-
-            // Skip image data sub-blocks
-            let subBlockSize = bytes[index];
-            while (subBlockSize > 0) {
-              index += subBlockSize + 1;
-              subBlockSize = bytes[index];
-            }
-            index++; // Skip the zero-length sub-block
-          } else if (blockType === 0x3b) {
-            // Trailer
-            break; // End of GIF
-          } else {
-            index++;
-          }
-        }
-
-        const durationInSeconds = totalDuration / 1000;
-        console.log(`GIF analysis: ${frameCount} frames, ${durationInSeconds.toFixed(2)} seconds duration`);
-        return durationInSeconds;
-      } catch (error) {
-        console.error('Error parsing GIF duration:', error);
-        return null;
-      }
-    }
-
-    // Cached version of GIF duration getter
-    async function getGifDuration(url) {
-      // Check cache first
-      const now = Date.now();
-
-      if (
-        gifDurationCache.url === url &&
-        gifDurationCache.duration !== null &&
-        now - gifDurationCache.timestamp < GIF_DURATION_CACHE_DURATION
-      ) {
-        console.log('Using cached GIF duration:', gifDurationCache.duration);
-        return gifDurationCache.duration;
-      }
-
-      // Parse GIF duration and cache the result
-      console.log('Fetching GIF duration for:', url);
-      const duration = await parseGifDuration(url);
-      if (duration !== null) {
-        gifDurationCache.url = url;
-        gifDurationCache.duration = duration;
-        gifDurationCache.timestamp = now;
-        console.log('Cached GIF duration:', duration);
-      }
-
-      return duration;
-    }
-
-    async function fetchAndCacheSolPriceUSD() {
-      if (solPriceCache.isFetching) {
-        // Another fetch is already in progress, wait for it by checking cache periodically
-        // This is a simple way to handle it; a more robust solution might use a promise queue
-        await new Promise((resolve) => setTimeout(resolve, 500));
-        return solPriceCache.price; // Return potentially updated price
-      }
-
-      solPriceCache.isFetching = true;
-      try {
-        const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd');
-        if (!response.ok) {
-          throw new Error(`CoinGecko API request failed: ${response.statusText}`);
-        }
-
-        const data = await response.json();
-        if (data && data.solana && data.solana.usd) {
-          solPriceCache.price = data.solana.usd;
-          solPriceCache.timestamp = Date.now();
-
-          return solPriceCache.price;
-        } else {
-          throw new Error('Invalid data format from CoinGecko API');
-        }
-      } catch (error) {
-        console.error('Error fetching SOL price:', error);
-        return solPriceCache.price;
-      } finally {
-        solPriceCache.isFetching = false;
-      }
-    }
-
-    async function getSolPriceUSD() {
-      if (solPriceCache.price !== null && Date.now() - solPriceCache.timestamp < SOL_PRICE_CACHE_DURATION) {
-        return solPriceCache.price;
-      }
-
-      return await fetchAndCacheSolPriceUSD();
-    }
 
     const triggerFlash = async (usdAmount, tradeLines) => {
       // Determine which tier this trade falls into
       let currentTierIndex = -1; // -1 means no tier met
       for (let i = valueTierThresholds.length - 1; i >= 0; i--) {
-        if (usdAmount > valueTierThresholds[i]) {
+        if (usdAmount >= valueTierThresholds[i]) {
           currentTierIndex = i;
           break;
         }
@@ -544,6 +393,7 @@
       if (currentAudioFile) {
         newAudioForThisFlash = new Audio(currentAudioFile);
         newAudioForThisFlash.preload = 'auto';
+        newAudioForThisFlash.volume = audioVolume; // Set the volume
         activeAudioElement = newAudioForThisFlash; // This is now the globally "active" audio
       } else {
         // If there was a previously active audio, ensure it's stopped and cleared
@@ -610,11 +460,6 @@
             div.style.color = activeColorPreset.colors.walletAddress;
           } else {
             // The action text + amount line - contains spans that need specific colors
-            // The structure is: <span style="color: white;">ACTION</span> <span style="color: #E7FFB4;">AMOUNT</span>
-            // We need to parse this or, ideally, receive action and amount separately to color them.
-            // For now, let's assume the line is pre-formatted with spans, and we override those spans.
-            // A better approach would be to separate action and amount text before this point.
-
             // Create a temporary div to parse the HTML string
             const tempDiv = document.createElement('div');
             tempDiv.innerHTML = line; // line is like: <span style="color: white;">bought</span> <span style="color: #E7FFB4;">1.00 SOL ($170)</span>
@@ -631,13 +476,8 @@
         });
         flashOverlay.appendChild(textContainer);
 
-        // Try to get actual GIF duration, fallback to manual/default
-        let actualGifDurationSeconds = await getGifDuration(currentGifUrl);
-        if (actualGifDurationSeconds === null) {
-          actualGifDurationSeconds = currentEffectiveDefaultGifDuration;
-        }
-
-        const displayDurationMs = Math.max(actualGifDurationSeconds, currentEffectiveDefaultGifDuration) * 1000;
+        // Use the default GIF duration
+        const displayDurationMs = defaultGifDuration * 1000;
 
         // Make the overlay visible (starts CSS transition for opacity and transform)
         flashOverlay.style.opacity = ''; // Remove inline style, let CSS class 'flash-visible' control opacity
@@ -701,10 +541,30 @@
       });
     };
 
-    const ws = new WebSocket('wss://pumpportal.fun/api/data');
+    let ws;
+    let reconnectAttempts = 0;
+    const maxReconnectAttempts = 10;
+    let heartbeatInterval;
 
-    ws.addEventListener('open', () => {
+    function connect() {
+      if (ws) {
+        ws.removeEventListener('open', onOpen);
+        ws.removeEventListener('message', onMessage);
+        ws.removeEventListener('error', onError);
+        ws.removeEventListener('close', onClose);
+        ws.close();
+      }
+
+      ws = new WebSocket('wss://ws.gmgn.ai/quotation');
+      ws.addEventListener('open', onOpen);
+      ws.addEventListener('message', onMessage);
+      ws.addEventListener('error', onError);
+      ws.addEventListener('close', onClose);
+    }
+
+    function onOpen() {
       console.log('✅ WS open - attempting to subscribe to token events');
+      reconnectAttempts = 0; // Reset on successful connection
 
       let showErrorOverlay = false;
       const params = new URLSearchParams(window.location.search);
@@ -833,6 +693,16 @@
         console.log(`Audio preset: Off or not specified (query was: ${audioPresetQuery}).`);
       }
 
+      // Parse Audio Volume
+      const audioVolumeQuery = params.get('volume');
+      if (audioVolumeQuery !== null) {
+        const parsedVolume = parseFloat(audioVolumeQuery);
+        if (!isNaN(parsedVolume) && parsedVolume >= 0 && parsedVolume <= 1) {
+          audioVolume = parsedVolume;
+        }
+      }
+      console.log(`Audio volume set to: ${audioVolume * 100}%`);
+
       // Parse Color Preset
       const colorPresetQuery = params.get('colorPreset');
       const foundPreset = colorPresets.find((p) => p.id === colorPresetQuery);
@@ -851,6 +721,7 @@
       const bgOpacityQuery = params.get('bgOpacity');
       if (bgOpacityQuery !== null && bgOpacityQuery !== 'true' && bgOpacityQuery !== 'false') {
         console.warn(`bgOpacity parameter "${bgOpacityQuery}" is invalid. Defaulting to false.`);
+        // TODO: should this be shown as an error?
         showErrorOverlay = true; // Invalid boolean value
         applyBackgroundOpacity = false;
       } else {
@@ -888,35 +759,48 @@
       console.log(`Subscribing to token: ${tokenToSubscribe}`);
       ws.send(
         JSON.stringify({
-          method: 'subscribeTokenTrade',
-          keys: [tokenToSubscribe],
+          action: 'subscribe',
+          channel: 'token_activity',
+          data: [{ chain: 'sol', addresses: tokenToSubscribe }],
         }),
       );
-    });
 
-    ws.addEventListener('message', async (evt) => {
+      // Start heartbeat
+      if (heartbeatInterval) clearInterval(heartbeatInterval);
+      heartbeatInterval = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ action: 'heartbeat', client_ts: Date.now() }));
+          console.log('Heartbeat sent');
+        }
+      }, 30000);
+    }
+
+    async function onMessage(evt) {
       try {
-        const data = JSON.parse(evt.data);
+        const message = JSON.parse(evt.data);
 
-        if (data && data.txType === 'buy') {
-          const tradeInfoToShow = [];
-          const solPriceUSD = await getSolPriceUSD();
+        if (message.channel === 'token_activity' && message.data) {
+          for (const tx of message.data) {
+            // Filter out non-buy transactions and sandwich bot activity
+            if (tx.e !== 'buy' || (tx.ts && tx.ts.includes('sandwich_bot'))) {
+              continue;
+            }
 
-          if (data.traderPublicKey) {
-            tradeInfoToShow.push(
-              `${data.traderPublicKey.substring(0, 6)}`, // Only first 6 characters
-            );
-          }
+            const tradeInfoToShow = [];
+            const usdAmount = parseFloat(tx.au);
+            const solAmount = parseFloat(tx.qa);
+            const traderPublicKey = tx.m;
 
-          if (data.solAmount) {
-            const solAmount = parseFloat(data.solAmount);
-            const solAmountFormatted = solAmount < 10 ? solAmount.toFixed(2) : solAmount.toFixed(1);
-            if (solPriceUSD !== null) {
-              const usdAmount = parseFloat(data.solAmount) * solPriceUSD;
-              // Determine which tier this trade falls into to select the correct action text
+            if (traderPublicKey) {
+              tradeInfoToShow.push(`${traderPublicKey.substring(0, 6)}`);
+            }
+
+            if (!isNaN(solAmount) && !isNaN(usdAmount)) {
+              const solAmountFormatted = solAmount < 10 ? solAmount.toFixed(2) : solAmount.toFixed(1);
+
               let currentTierIndexForText = -1;
               for (let i = valueTierThresholds.length - 1; i >= 0; i--) {
-                if (usdAmount > valueTierThresholds[i]) {
+                if (usdAmount >= valueTierThresholds[i]) {
                   currentTierIndexForText = i;
                   break;
                 }
@@ -924,33 +808,39 @@
               const actionText =
                 currentTierIndexForText !== -1 ? tierActionTexts[currentTierIndexForText] : tierActionTexts[0];
 
-              // Construct the second line with spans for dynamic coloring
-              // Note: The colors here are placeholders; they will be overridden by the preset in triggerFlash.
               tradeInfoToShow.push(
                 `<span>${actionText}</span> <span>${solAmountFormatted} SOL ($${usdAmount.toFixed(0)})</span>`,
               );
               triggerFlash(usdAmount, tradeInfoToShow);
-            } else {
-              // Fallback if USD price is not available
-              const actionText = tierActionTexts[0]; // Default to Tier 1 text if no USD amount
-              tradeInfoToShow.push(`<span>${actionText}</span> <span>${solAmountFormatted} SOL</span>`);
-              // Decide if flash should trigger without USD value, for now, it won't if usdAmount is not calculated
             }
           }
-          // Market Cap information removed from display
         }
       } catch (err) {
         console.error('⚠️ Failed to parse message or process trade:', err, evt.data); // Log errors to console
       }
-    });
+    }
 
-    ws.addEventListener('error', (err) => {
+    function onError(err) {
       console.error('❌ WS error:', err); // Log errors to console
-    });
+      ws.close(); // Trigger reconnect logic
+    }
 
-    ws.addEventListener('close', () => {
+    function onClose() {
       console.log('🚪 WS closed'); // Log to console
-    });
+      clearInterval(heartbeatInterval);
+
+      if (reconnectAttempts < maxReconnectAttempts) {
+        reconnectAttempts++;
+        const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 60000);
+        console.log(`Connection lost. Attempting to reconnect in ${delay / 1000}s... (Attempt ${reconnectAttempts})`);
+        setTimeout(connect, delay);
+      } else {
+        console.error('Maximum reconnect attempts reached. Could not reconnect.');
+      }
+    }
+
+    // Initial connection start
+    connect();
   </script>
 </body>
 

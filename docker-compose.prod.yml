@@ -1,0 +1,63 @@
+services:
+  watchtower:
+    image: containrrr/watchtower
+    container_name: watchtower
+    command:
+      - '--label-enable'
+      - '--interval'
+      - '30'
+      - '--rolling-restart'
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ~/.docker/config.json:/config.json
+
+  reverse-proxy:
+    # The official v3 Traefik docker image
+    image: traefik:v3.2
+    container_name: traefik
+    # Enables the web UI and tells Traefik to listen to docker
+    command:
+      - '--providers.docker=true'
+      - '--providers.docker.exposedbydefault=false'
+      - '--entryPoints.websecure.address=:443'
+      - '--certificatesresolvers.myresolver.acme.tlschallenge=true'
+      - '--certificatesresolvers.myresolver.acme.email=streamdotfun@gmail.com'
+      - '--certificatesresolvers.myresolver.acme.storage=/letsencrypt/acme.json'
+      - '--entrypoints.web.address=:80'
+      - '--entrypoints.web.http.redirections.entrypoint.to=websecure'
+      - '--entrypoints.web.http.redirections.entrypoint.scheme=https'
+    ports:
+      # The HTTP port
+      - '80:80'
+      # The HTTPS port
+      - '443:443'
+    volumes:
+      # So that Traefik can listen to the Docker events
+      - /var/run/docker.sock:/var/run/docker.sock
+      - letsencrypt:/letsencrypt
+
+  backend:
+    image: ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-backend:prod
+    expose:
+      - 8000
+    env_file:
+      - .env
+    environment:
+      - ENVIRONMENT=prod
+      - WORKERS=2
+      - PYTHONUNBUFFERED=1
+    deploy:
+      mode: replicated
+      replicas: 3
+    restart: always
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.http.routers.backend.rule=Host(`api.streamdotfun.com`) && PathPrefix(`/v1`)'
+      - 'traefik.http.routers.backend.entrypoints=websecure'
+      - 'traefik.http.routers.backend.tls.certresolver=myresolver'
+      - 'com.centurylinklabs.watchtower.enable=true'
+      - 'traefik.http.middlewares.strip-v1.stripprefix.prefixes=/v1'
+      - 'traefik.http.routers.backend.middlewares=strip-v1'
+
+volumes:
+  letsencrypt:

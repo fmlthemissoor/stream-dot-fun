@@ -1,0 +1,5 @@
+fastapi[standard]
+aiohttp
+python-socketio
+python-dotenv
+pydantic-settings

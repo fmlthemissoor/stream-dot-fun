@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
 
 <head>
@@ -10,6 +10,8 @@
       --goal-text-color: #b48ead;
       --progress-bar-fill-color: #af1f5a;
       --progress-percent-text-color: #2e3440;
+      /* Default darker shade */
+      --goal-reached-text-color: #a1c6ad;
     }
 
     html,
@@ -133,6 +135,17 @@
       /* mt-1 */
       margin-top: 0.25rem;
     }
+
+    .goal-item {
+      font-size: 1.125rem;
+      line-height: 1.75rem;
+      font-weight: 600;
+    }
+
+    .goal-reached {
+      color: var(--goal-reached-text-color);
+      text-decoration: line-through;
+    }
   </style>
 </head>
 
@@ -140,8 +153,11 @@
   <div id="background-opacity-overlay"></div>
   <div id="widget-container">
     <div id="market-cap-display">Market Cap: Loading...</div>
-    <div id="goal-display">Goal: $<span id="cap-goal-display">N/A</span></div>
-    <div id="progress-section">
+    <div id="goals-list" class="goals-list"
+      style="display: none; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem">
+      <!-- Goals will be populated here by JS -->
+    </div>
+    <div id="progress-section" style="display: none">
       <progress id="marketCapProgress" value="0" max="100"></progress>
       <span id="progress-text">0%</span>
     </div>
@@ -152,19 +168,14 @@
     const marketCapDisplay = document.getElementById('market-cap-display');
     const marketCapProgressElement = document.getElementById('marketCapProgress');
     const progressTextElement = document.getElementById('progress-text');
-    const capGoalDisplaySpan = document.getElementById('cap-goal-display');
-    const goalDisplayElement = document.getElementById('goal-display');
+    const goalsListElement = document.getElementById('goals-list');
     const progressSectionElement = document.getElementById('progress-section');
     const errorMessageDiv = document.getElementById('error-message');
     const backgroundOpacityOverlayElement = document.getElementById('background-opacity-overlay');
 
     let currentMarketCap = 0;
-    let capGoal = 0; // Default, will be overridden by URL param
+    const goals = [];
     let tokenToSubscribe = '';
-
-    // Cache for SOL to USD price
-    let solPriceCache = { price: null, timestamp: 0, isFetching: false };
-    const SOL_PRICE_CACHE_DURATION = 60 * 1000; // Cache SOL price for 1 minute
 
     const marketCapColorPresets = {
       light: {
@@ -172,18 +183,21 @@
         goalText: '#cbf8d8',
         progressBarFill: '#cbf8d8',
         progressPercentText: '#FFFFFF',
+        goalReachedText: '#a1c6ad', // Darker shade of #cbf8d8
       },
       dark: {
         marketCapText: '#000000',
         goalText: '#8dff9d',
         progressBarFill: '#8dff9d',
         progressPercentText: '#000000',
+        goalReachedText: '#6abf7a', // Darker shade of #8dff9d
       },
       bright: {
         marketCapText: '#8dff9d',
         goalText: '#ffe166',
         progressBarFill: '#ffe166',
         progressPercentText: '#FFFFFF',
+        goalReachedText: '#d9bd56', // Darker shade of #ffe166
       },
     };
 
@@ -198,50 +212,11 @@
       document.documentElement.style.setProperty('--goal-text-color', preset.goalText);
       document.documentElement.style.setProperty('--progress-percent-text-color', preset.progressPercentText);
       document.documentElement.style.setProperty('--progress-bar-fill-color', preset.progressBarFill);
+      document.documentElement.style.setProperty('--goal-reached-text-color', preset.goalReachedText);
 
       // Re-apply to body directly for immediate effect if needed, though CSS vars should work.
       if (marketCapDisplay) marketCapDisplay.style.color = preset.marketCapText;
-      if (goalDisplayElement) goalDisplayElement.style.color = preset.goalText;
       if (progressTextElement) progressTextElement.style.color = preset.progressPercentText;
-    }
-
-    async function fetchAndCacheSolPriceUSD() {
-      if (solPriceCache.isFetching) {
-        // Another fetch is already in progress, wait for it
-        await new Promise((resolve) => setTimeout(resolve, 500));
-        return solPriceCache.price; // Return potentially updated price
-      }
-
-      solPriceCache.isFetching = true;
-      try {
-        const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd');
-        if (!response.ok) {
-          throw new Error(`CoinGecko API request failed: ${response.statusText}`);
-        }
-        const data = await response.json();
-        if (data && data.solana && data.solana.usd) {
-          solPriceCache.price = data.solana.usd;
-          solPriceCache.timestamp = Date.now();
-          console.log(`Fetched SOL price: $${solPriceCache.price}`);
-          return solPriceCache.price;
-        } else {
-          throw new Error('Invalid data format from CoinGecko API');
-        }
-      } catch (error) {
-        console.error('Error fetching SOL price:', error);
-        // Optionally, display an error to the user in the widget
-        // displayError('Could not fetch SOL price.');
-        return solPriceCache.price; // Return old price if available, or null
-      } finally {
-        solPriceCache.isFetching = false;
-      }
-    }
-
-    async function getSolPriceUSD() {
-      if (solPriceCache.price !== null && Date.now() - solPriceCache.timestamp < SOL_PRICE_CACHE_DURATION) {
-        return solPriceCache.price;
-      }
-      return await fetchAndCacheSolPriceUSD();
     }
 
     function displayError(message) {
@@ -254,6 +229,7 @@
     }
 
     function updateDisplay() {
+      // Update Market Cap display
       let formattedMarketCap;
       if (currentMarketCap > 0) {
         if (currentMarketCap >= 1000000) {
@@ -267,44 +243,96 @@
           });
         }
         marketCapDisplay.textContent = `Market Cap: $${formattedMarketCap}`;
+      } else {
+        marketCapDisplay.textContent = 'Market Cap: Loading...';
       }
 
-      if (capGoal > 0) {
-        if (goalDisplayElement) goalDisplayElement.style.display = 'block';
-        if (progressSectionElement) progressSectionElement.style.display = 'flex';
-
-        const progressPercentage = Math.min((currentMarketCap / capGoal) * 100, 100);
-        if (marketCapProgressElement) marketCapProgressElement.value = progressPercentage;
-        if (progressTextElement) progressTextElement.textContent = `${progressPercentage.toFixed(0)}%`;
-
-        if (capGoalDisplaySpan) {
-          let formattedGoal;
-          if (capGoal >= 1000000) {
-            formattedGoal = `${(capGoal / 1000000).toFixed(2)}m`;
-          } else if (capGoal >= 10000) {
-            formattedGoal = `${(capGoal / 1000).toFixed(0)}k`;
-          } else {
-            formattedGoal = capGoal.toLocaleString(undefined, {
-              minimumFractionDigits: 0,
-              maximumFractionDigits: 0,
-            });
+      if (goals.length > 0) {
+        // First, update the reached status permanently
+        goals.forEach((goal) => {
+          if (!goal.reached && currentMarketCap >= goal.value) {
+            goal.reached = true;
           }
-          capGoalDisplaySpan.textContent = formattedGoal;
+        });
+
+        goalsListElement.style.display = 'flex';
+        goalsListElement.innerHTML = ''; // Clear previous entries
+
+        let nextGoal = null;
+
+        goals.forEach((goal) => {
+          const isReached = goal.reached;
+          const goalDiv = document.createElement('div');
+          goalDiv.className = 'goal-item';
+
+          let formattedGoalValue;
+          if (goal.value >= 1000000) {
+            formattedGoalValue = `${(goal.value / 1000000).toFixed(2)}m`;
+          } else if (goal.value >= 10000) {
+            formattedGoalValue = `${(goal.value / 1000).toFixed(0)}k`;
+          } else {
+            formattedGoalValue = goal.value.toLocaleString();
+          }
+          goalDiv.textContent = `$${formattedGoalValue} - ${goal.text}`;
+
+          if (isReached) {
+            goalDiv.classList.add('goal-reached');
+          } else {
+            goalDiv.style.color = 'var(--goal-text-color)';
+            if (!nextGoal) {
+              nextGoal = goal;
+            }
+          }
+          goalsListElement.appendChild(goalDiv);
+        });
+
+        if (nextGoal) {
+          progressSectionElement.style.display = 'flex';
+          const rawPercentage = (currentMarketCap / nextGoal.value) * 100;
+          const progressPercentage = Math.max(0, Math.min(rawPercentage, 100));
+          marketCapProgressElement.value = progressPercentage;
+          progressTextElement.textContent = `${progressPercentage.toFixed(0)}%`;
+        } else if (goals.length > 0) {
+          // All goals are reached
+          progressSectionElement.style.display = 'flex';
+          marketCapProgressElement.value = 100;
+          progressTextElement.textContent = 'All Goals Reached!';
+        } else {
+          progressSectionElement.style.display = 'none';
         }
       } else {
-        if (goalDisplayElement) goalDisplayElement.style.display = 'none';
-        if (progressSectionElement) progressSectionElement.style.display = 'none';
-        if (marketCapProgressElement) marketCapProgressElement.value = 0;
-        if (progressTextElement) progressTextElement.textContent = 'N/A';
-        if (capGoalDisplaySpan) capGoalDisplaySpan.textContent = 'Not Set';
+        goalsListElement.style.display = 'none';
+        progressSectionElement.style.display = 'none';
       }
     }
 
-    const ws = new WebSocket('wss://pumpportal.fun/api/data');
+    let ws;
+    let reconnectAttempts = 0;
+    const maxReconnectAttempts = 10;
+    let heartbeatInterval;
 
-    ws.addEventListener('open', () => {
+    function connect() {
+      // Ensure any previous connection is closed before creating a new one
+      if (ws) {
+        // Remove old listeners to prevent duplicates
+        ws.removeEventListener('open', onOpen);
+        ws.removeEventListener('message', onMessage);
+        ws.removeEventListener('error', onError);
+        ws.removeEventListener('close', onClose);
+        ws.close();
+      }
+
+      ws = new WebSocket('wss://ws.gmgn.ai/quotation');
+      ws.addEventListener('open', onOpen);
+      ws.addEventListener('message', onMessage);
+      ws.addEventListener('error', onError);
+      ws.addEventListener('close', onClose);
+    }
+
+    function onOpen() {
       console.log('✅ WS open - attempting to subscribe to token events');
       errorMessageDiv.style.display = 'none';
+      reconnectAttempts = 0; // Reset on successful connection
 
       const params = new URLSearchParams(window.location.search);
       const tokenFromQuery = params.get('token');
@@ -313,18 +341,43 @@
       } else {
         console.warn('Token address not provided in URL, using default.');
         displayError('Token address missing in URL.');
-        // Potentially close WS or prevent subscription if token is mandatory for your use case
+        return;
       }
 
-      const capGoalFromQuery = params.get('capGoal');
-      const parsedCapGoal = parseFloat(capGoalFromQuery);
+      // Populate goals from URL params
+      goals.length = 0; // Clear existing goals
+      const goalParams = [];
+      for (let i = 1; i <= 3; i++) {
+        const capGoalFromQuery = params.get(`capGoal${i}`);
+        if (capGoalFromQuery) {
+          const parsedCapGoal = parseFloat(capGoalFromQuery);
+          if (!isNaN(parsedCapGoal) && parsedCapGoal > 0) {
+            goalParams.push({
+              value: parsedCapGoal,
+              text: params.get(`customText${i}`),
+              index: i,
+              reached: false,
+            });
+          }
+        }
+      }
 
-      if (!isNaN(parsedCapGoal) && parsedCapGoal > 0) {
-        capGoal = parsedCapGoal;
-      } else {
-        console.warn('Cap goal not provided or invalid in URL. Goal display and progress bar will be hidden.');
-        // No error displayed, as it's optional
-        capGoal = 0; // Ensure capGoal is 0 if not validly provided
+      goalParams.forEach((goalParam) => {
+        let defaultText;
+        if (goalParams.length > 1) {
+          defaultText = `Market cap goal ${goalParam.index}`;
+        } else {
+          defaultText = 'Market cap goal';
+        }
+        goals.push({
+          value: goalParam.value,
+          text: goalParam.text || defaultText,
+          reached: goalParam.reached,
+        });
+      });
+
+      if (goals.length === 0) {
+        console.warn('No cap goals provided in URL. Progress bar will be hidden.');
       }
 
       // Apply styles based on URL parameters
@@ -341,73 +394,80 @@
         console.log(`Subscribing to token: ${tokenToSubscribe}`);
         ws.send(
           JSON.stringify({
-            method: 'subscribeTokenTrade', // Assuming this also gives marketCapUsd on each trade
-            keys: [tokenToSubscribe],
-          }),
-        );
-        // Also subscribe to token creation to get initial market cap if available
-        ws.send(
-          JSON.stringify({
-            method: 'subscribeTokenCreation',
-            keys: [tokenToSubscribe],
+            action: 'subscribe',
+            channel: 'token_activity',
+            data: [{ chain: 'sol', addresses: tokenToSubscribe }],
           }),
         );
       }
-    });
 
-    ws.addEventListener('message', async (evt) => {
-      try {
-        const data = JSON.parse(evt.data);
-
-        let newMarketCapUSD;
-
-        if (data && data.marketCapUsd !== undefined && data.marketCapUsd !== null) {
-          newMarketCapUSD = parseFloat(data.marketCapUsd);
-        } else if (data && data.marketCapSol !== undefined && data.marketCapSol !== null) {
-          // If marketCapUsd is not present, try to calculate from marketCapSol
-          const solPrice = await getSolPriceUSD();
-          if (solPrice !== null) {
-            const marketCapSol = parseFloat(data.marketCapSol);
-            if (!isNaN(marketCapSol)) {
-              newMarketCapUSD = marketCapSol * solPrice;
-              console.log(`Calculated MC USD: ${newMarketCapUSD} (MC SOL: ${marketCapSol}, SOL Price: ${solPrice})`);
-            }
-          } else {
-            console.warn('Could not calculate Market Cap in USD because SOL price is unavailable.');
-            // Optionally, display a specific error or state in the widget
-          }
-        } else if (data && data.initialMarketCap !== undefined && data.initialMarketCap !== null) {
-          // Handle initial market cap (assuming it's in USD, adjust if it can also be in SOL)
-          const initialMc = parseFloat(data.initialMarketCap);
-          if (!isNaN(initialMc) && currentMarketCap === 0) {
-            // Only set if not already set by a trade
-            newMarketCapUSD = initialMc;
-          }
+      // Start heartbeat
+      if (heartbeatInterval) clearInterval(heartbeatInterval);
+      heartbeatInterval = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ action: 'heartbeat', client_ts: Date.now() }));
+          console.log('Heartbeat sent');
         }
+      }, 30000); // Send ping every 30 seconds
+    }
 
-        if (newMarketCapUSD !== undefined && !isNaN(newMarketCapUSD)) {
-          currentMarketCap = newMarketCapUSD;
-          updateDisplay();
+    async function onMessage(evt) {
+      try {
+        const message = JSON.parse(evt.data);
+
+        if (message.channel === 'token_activity' && message.data) {
+          for (const tx of message.data) {
+            if (tx.ts && tx.ts.includes('sandwich_bot')) {
+              continue;
+            }
+
+            let newMarketCapUSD;
+
+            if (tx.pu !== undefined && tx.pu !== null) {
+              const unitPriceUsd = parseFloat(tx.pu);
+              if (!isNaN(unitPriceUsd)) {
+                // Assuming 1B total supply for market cap calculation, based on python script
+                newMarketCapUSD = unitPriceUsd * 1_000_000_000;
+              }
+            }
+
+            if (newMarketCapUSD !== undefined && !isNaN(newMarketCapUSD)) {
+              currentMarketCap = newMarketCapUSD;
+              updateDisplay();
+            }
+          }
         }
       } catch (err) {
         console.error('⚠️ Failed to parse message or process update:', err, evt.data);
-        displayError('Error processing data.');
       }
-    });
+    }
 
-    ws.addEventListener('error', (err) => {
+    function onError(err) {
       console.error('❌ WS error:', err);
-      displayError('WebSocket connection error.');
-    });
+      // The 'close' event will usually follow an error, where reconnection is handled.
+      ws.close(); // Ensure the connection is closed to trigger the reconnect logic
+    }
 
-    ws.addEventListener('close', () => {
+    function onClose() {
       console.log('🚪 WS closed');
-      // Optionally display a message or attempt to reconnect
-      displayError('WebSocket connection closed.');
-    });
+      clearInterval(heartbeatInterval); // Stop heartbeat on close
 
-    // Initial display update
+      if (reconnectAttempts < maxReconnectAttempts) {
+        reconnectAttempts++;
+        // Exponential backoff: 2s, 4s, 8s, ..., capped at 60s
+        const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 60000);
+        console.log(`Connection lost. Retrying in ${delay / 1000}s...`);
+        console.log(`Attempting to reconnect in ${delay / 1000}s... (Attempt ${reconnectAttempts})`);
+        setTimeout(connect, delay);
+      } else {
+        console.error('Maximum reconnect attempts reached.');
+        console.log('WebSocket connection closed. Could not reconnect.');
+      }
+    }
+
+    // Initial display update and start connection
     updateDisplay();
+    connect();
   </script>
 </body>
 
