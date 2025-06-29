@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { BuyBotCard } from "../../components/buy-bot-card/BuyBotCard";
 import { IFramePortal } from "../../components/iframe/IFramePortal";
 import { audioPresets, type AudioPreset } from "../../constants/audio";
-import { parseWidgetConfig } from "../../utils/parseWidgetConfig";
+import { parseWidgetConfig } from "../../utils/parsers";
 import styles from "./BuyBotPreview.css?raw";
 
 const PREVIEW_SOL_AMOUNTS = [1, 5, 10];

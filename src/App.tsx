@@ -1,8 +1,12 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 
 import "./App.css";
+import { WithNavbar } from "./components/WithNavbar";
+import { WithPulsatingSpheres } from "./components/WithPulsatingSpheres";
 import { BuyBot } from "./pages/configure/BuyBot";
+import { DonateMe } from "./pages/configure/DonateMe";
 import { MarketCap } from "./pages/configure/MarketCap";
+import { Subathon } from "./pages/configure/Subathon";
 import { Landing } from "./pages/Landing";
 import { BuyBotPreview } from "./pages/widgets/BuyBotPreview";
 
@@ -10,14 +14,21 @@ const App = () => {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Landing />} />
+        <Route element={<WithPulsatingSpheres />}>
+          <Route element={<WithNavbar />}>
+            <Route path="/" element={<Landing />} />
+            <Route path="/configure/buy-bot" element={<BuyBot />} />
+            <Route path="/configure/market-cap" element={<MarketCap />} />
+            <Route path="/configure/subathon" element={<Subathon />} />
+            <Route path="/configure/donate-me" element={<DonateMe />} />
+          </Route>
+        </Route>
 
-        <Route path="/configure/market-cap" element={<MarketCap />} />
-        <Route path="/configure/buy-bot" element={<BuyBot />} />
-
-        <Route path="/widget/buy-bot-preview" element={<BuyBotPreview />} />
         <Route path="/widget/buy-bot" element={<div className="bg-pink-200 p-4">Widget Buy Bot</div>} />
+        <Route path="/widget/buy-bot-preview" element={<BuyBotPreview />} />
         <Route path="/widget/market-cap" element={<div className="bg-orange-200 p-4">Widget Market Cap</div>} />
+        <Route path="/widget/subathon" element={<div className="bg-blue-200 p-4">Widget Subathon</div>} />
+        <Route path="/widget/donate-me" element={<div className="bg-green-200 p-4">Widget Donate Me</div>} />
       </Routes>
     </BrowserRouter>
   );

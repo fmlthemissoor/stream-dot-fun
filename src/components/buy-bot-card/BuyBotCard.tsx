@@ -1,9 +1,6 @@
 import { colorPresets, type ColorPresetName } from "../../constants/color";
+import { DEFAULT_PREVIEW_GIF_URL } from "../../constants/gifs";
 import styles from "./BuyBotCard.css?raw";
-
-const DEFAULT_GIF_URL = `\
-https://i.giphy.com/media/v1.Y2lkPTc5MGI3NjExbHNqZm1yaWhovemQ1N3ZlMHB0NnNnaGdtZGI3dXQ5dGZzNW51ZHBmcyZlcD12MV9pbnRlcm5hb\
-F9naWZfYnlfaWQmY3Q9Zw/3o6ZtpxSZbQRR7d0gU/giphy.gif`;
 
 interface BuyBotCardProps {
   tier: number;
@@ -40,7 +37,7 @@ export const BuyBotCard = ({
           src={gifUrl}
           alt="Tier Preview"
           onError={(e) => {
-            e.currentTarget.src = DEFAULT_GIF_URL;
+            e.currentTarget.src = DEFAULT_PREVIEW_GIF_URL;
           }}
         />
         <div className="gif-text">

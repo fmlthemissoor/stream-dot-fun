@@ -116,6 +116,17 @@ export const GIF_URL_MAP = {
     "https://emoji.discadia.com/emojis/7cf6863c-6912-47fb-a2ae-7545950158fe.GIF",
     "https://emoji.discadia.com/emojis/51fd04d7-da4f-4e4c-a4dd-a0da02817303.gif",
   ],
+  Collabs: [
+    "https://c.tenor.com/IoO9Y09oQG0AAAAC/tenor.gif",
+    "https://c.tenor.com/CnwJscDOVqMAAAAd/tenor.gif",
+    "https://c.tenor.com/XETSjz5hhREAAAAC/tenor.gif",
+    "https://c.tenor.com/Bj_vFJLEs68AAAAd/tenor.gif",
+    "https://s14.gifyu.com/images/bH8mZ.gif",
+    "https://media1.giphy.com/media/v1.Y2lkPTc5MGI3NjExdzU0bnAzenEyZG1qZ29laXljbzd6Mnpia2Uyb2YxMzRoMmdob2VkcCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/2VqVAKo12MxPMnYj69/giphy.gif",
+  ],
 };
 
 export const GIF_URL_SET = new Set(Object.values(GIF_URL_MAP).flat());
+
+export const DEFAULT_PREVIEW_GIF_URL =
+  "https://i.giphy.com/media/v1.Y2lkPTc5MGI3NjExbHNqZm1yaWhovemQ1N3ZlMHB0NnNnaGdtZGI3dXQ5dGZzNW51ZHBmcyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/3o6ZtpxSZbQRR7d0gU/giphy.gif";
