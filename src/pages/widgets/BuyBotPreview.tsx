@@ -35,6 +35,7 @@ export const BuyBotPreview = () => {
             audioRef.current.pause();
           }
           audioRef.current = new Audio(audioSrc);
+          audioRef.current.volume = config.volume;
           audioRef.current.play().catch((e) => console.warn("Audio play failed", e));
         }
       }

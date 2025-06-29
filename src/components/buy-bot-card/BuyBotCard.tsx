@@ -24,6 +24,7 @@ export const BuyBotCard = ({
   applyBackgroundOpacity,
 }: BuyBotCardProps) => {
   const solAmountFormatted = solAmount < 10 ? solAmount.toFixed(2) : solAmount.toFixed(1);
+  const usdAmountFormatted = usdAmount.toFixed(0);
   const actionText = ["bought", "aped", "blasted"][tier];
 
   const { walletAddress, actionWord, buyAmount } = colorPresets[colorPreset];
@@ -45,7 +46,7 @@ export const BuyBotCard = ({
           <div>
             <span style={{ color: actionWord }}>{actionText}</span>{" "}
             <span style={{ color: buyAmount }}>
-              {solAmountFormatted} SOL (${usdAmount})
+              {solAmountFormatted} SOL (${usdAmountFormatted})
             </span>
           </div>
         </div>

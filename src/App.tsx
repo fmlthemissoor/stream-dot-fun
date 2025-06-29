@@ -9,6 +9,7 @@ import { MarketCap } from "./pages/configure/MarketCap";
 import { Subathon } from "./pages/configure/Subathon";
 import { Landing } from "./pages/Landing";
 import { BuyBotPreview } from "./pages/widgets/BuyBotPreview";
+import { BuyBotWidget } from "./pages/widgets/BuyBotWidget";
 
 const App = () => {
   return (
@@ -24,7 +25,7 @@ const App = () => {
           </Route>
         </Route>
 
-        <Route path="/widget/buy-bot" element={<div className="bg-pink-200 p-4">Widget Buy Bot</div>} />
+        <Route path="/widget/buy-bot" element={<BuyBotWidget />} />
         <Route path="/widget/buy-bot-preview" element={<BuyBotPreview />} />
         <Route path="/widget/market-cap" element={<div className="bg-orange-200 p-4">Widget Market Cap</div>} />
         <Route path="/widget/subathon" element={<div className="bg-blue-200 p-4">Widget Subathon</div>} />

@@ -4,9 +4,11 @@ import { GIF_URL_SET } from "../constants/gifs";
 
 export interface WidgetConfig {
   token: string;
+  valueTiers: [number, number, number];
   gifTiers: [string, string, string];
   colorPreset: ColorPresetName;
   audioPreset: AudioPresetName;
+  volume: number;
   applyBackgroundOpacity: boolean;
 }
 
@@ -37,18 +39,28 @@ export const parseWidgetConfig = (searchParams: URLSearchParams): { error: boole
 
   const audioPresetRaw = searchParams.get("audio");
   let activeAudioPreset: AudioPresetName = "off"; // Default to 'off'
-
   if (audioPresetRaw && audioPresetRaw in audioPresets) {
     activeAudioPreset = audioPresetRaw as AudioPresetName;
+  }
+
+  let volume = 1.0;
+  const volumeQuery = searchParams.get("volume");
+  if (volumeQuery !== null) {
+    const parsedVolume = parseFloat(volumeQuery);
+    if (!isNaN(parsedVolume) && parsedVolume >= 0 && parsedVolume <= 1) {
+      volume = parsedVolume;
+    }
   }
 
   const applyBackgroundOpacity = searchParams.get("bgOpacity") === "true";
 
   const newConfig: WidgetConfig = {
     token,
+    valueTiers: [value1, value2, value3],
     gifTiers: [gifTier1, gifTier2, gifTier3],
     colorPreset: activeColorPreset,
     audioPreset: activeAudioPreset,
+    volume,
     applyBackgroundOpacity,
   };
   return { error: false, config: newConfig };
