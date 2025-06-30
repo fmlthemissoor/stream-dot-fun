@@ -168,6 +168,29 @@ class ConnectionManager:
             except (ValueError, TypeError) as e:
                 logger.error(f"Could not process messageDeleted event, invalid messageId: {message_id}. Error: {e}")
 
+        @sio.on("userMessagesWiped")
+        def on_user_messages_wiped(data: dict) -> None:
+            logger.info(f"User messages wiped: {json.dumps(data, indent=2)}")
+            room_id: str | None = data.get("roomId")
+            if not room_id:
+                return
+
+            sio_connection = self.pump_connections.get(room_id)
+            if not (sio_connection and sio_connection.connected):
+                logger.warning(f"No connection to pump.fun for room {room_id}, skipping history fetch.")
+                return
+
+            logger.info(f"Fetching message history for room {room_id} after wipe.")
+            asyncio.create_task(
+                sio_connection.emit(
+                    "getMessageHistory",
+                    {"roomId": room_id, "before": None, "limit": 10},
+                    callback=lambda history_data: asyncio.create_task(
+                        self.handle_wiped_messages_history(room_id, history_data)
+                    ),
+                )
+            )
+
         try:
             await sio.connect(
                 "wss://livechat.pump.fun",
@@ -264,6 +287,42 @@ class ConnectionManager:
         )
 
         self.initial_messages_received[room_id].set()
+
+    async def handle_wiped_messages_history(self, room_id: str, data: list):
+        """Callback for getMessageHistory after a wipe event, replaces cache and notifies clients."""
+        logger.info(f"Received message history after wipe for room {room_id}")
+        history_messages = data
+
+        if not history_messages:
+            logger.warning(f"No history messages received for room {room_id} after wipe.")
+            self.message_cache[room_id].clear()
+            asyncio.create_task(self.broadcast_to_room(room_id, {"type": "chatWiped", "data": []}))
+            return
+
+        history_messages.reverse()  # newest to oldest -> oldest to newest
+
+        try:
+            # Verify sorting
+            timestamps = [
+                int(datetime.fromisoformat(str(m.get("timestamp")).replace("Z", "+00:00")).timestamp() * 1000)
+                for m in history_messages
+            ]
+            assert timestamps == sorted(timestamps)
+        except (AssertionError, TypeError, ValueError) as e:
+            logger.error(f"Message history validation failed for room {room_id}: {e}")
+            # Do not proceed with a corrupted history
+            return
+
+        self.message_cache[room_id].clear()
+        for msg in history_messages[-MAX_CACHE_SIZE:]:
+            self.message_cache[room_id].append(msg)
+
+        logger.info(f"Cache for room {room_id} replaced with {len(self.message_cache[room_id])} messages.")
+
+        # Broadcast to clients to refresh their chat
+        asyncio.create_task(
+            self.broadcast_to_room(room_id, {"type": "chatWiped", "data": list(self.message_cache[room_id])})
+        )
 
     async def cleanup_pump_connection(self, room_id: str):
         """Clean up pump.fun connection when no more clients"""

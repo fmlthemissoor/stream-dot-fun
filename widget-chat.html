@@ -273,6 +273,13 @@
         } else if (message.type === 'messageDeleted') {
           console.log('🗑️ Message deleted:', message.data);
           removeMessageFromChat(message.data.messageId);
+        } else if (message.type === 'chatWiped') {
+          console.log('🧹 Chat wiped, received new messages');
+          chatContainer.innerHTML = '';
+          message.data.forEach((msg) => {
+            addMessageToChat(msg, false, false);
+          });
+          trimOverflowingMessages();
         }
       } catch (err) {
         console.error('Failed to parse message:', err);
