@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { DonationCard } from "../../components/donation-card/DonationCard";
 import { IFramePortal } from "../../components/iframe/IFramePortal";
-import { colorPresets, type ColorPresetName } from "../../constants/color";
+import { buyBotColorPresets, type ColorPresetName } from "../../constants/color";
 import styles from "./BuyBotPreview.css?raw"; // Reusing styles for the error message
 
 const ALERT_DURATION_MS = 8000;
@@ -32,7 +32,7 @@ export const DonationWidget = () => {
     relayUrl = relayUrl.replace(/\/$/, "");
 
     const colorPresetQuery = searchParams.get("colorPreset") || "light";
-    const colorPreset: ColorPresetName = colorPresets[colorPresetQuery as ColorPresetName]
+    const colorPreset: ColorPresetName = buyBotColorPresets[colorPresetQuery as ColorPresetName]
       ? (colorPresetQuery as ColorPresetName)
       : "light";
     const applyBackgroundOpacity = searchParams.get("bgOpacity") === "true";

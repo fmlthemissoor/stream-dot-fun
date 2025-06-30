@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FaCheck, FaPause, FaPlay } from "react-icons/fa";
+import { PreviewCard } from "../components/configure/PreviewCard";
+import { WidgetUrlSection } from "../components/configure/WidgetUrlSection";
 import { audioPresets } from "../constants/audio";
-import { colorPresets as colorPresetsData } from "../constants/color";
+import { buyBotColorPresets } from "../constants/color";
 import { DEFAULT_PREVIEW_GIF_URL, GIF_URL_MAP } from "../constants/gifs";
 
-const colorPresets = Object.entries(colorPresetsData).map(([id, colors]) => ({
+const colorPresets = Object.entries(buyBotColorPresets).map(([id, colors]) => ({
   id,
   name: id.charAt(0).toUpperCase() + id.slice(1),
   colors,
@@ -221,6 +223,16 @@ export const Landing = () => {
     const preset = colorPresets.find((p) => p.id === selectedColorPresetId);
     return preset?.colors;
   }, [selectedColorPresetId]);
+
+  const previewBoxStyle = useMemo(() => {
+    let backgroundColor = "rgba(0, 0, 0, 0.1)"; // Default
+    if (addBackgroundOpacity) {
+      backgroundColor = "rgba(255, 255, 255, 1)";
+    } else if (selectedColorPresetId === "dark") {
+      backgroundColor = "rgba(255, 255, 255, 1)";
+    }
+    return { backgroundColor };
+  }, [addBackgroundOpacity, selectedColorPresetId]);
 
   const selectedAudioPreset = useMemo(() => audioOptions.find((opt) => opt.id === selectedAudioId), [selectedAudioId]);
 
@@ -530,7 +542,7 @@ export const Landing = () => {
                       <div
                         key={tier}
                         className="flex flex-1 items-center justify-center gap-4 rounded-lg border
-                          border-config-input-border bg-config-input-bg p-3 shadow-md"
+                          border-config-input-border bg-config-input-bg p-3 py-6 shadow-md"
                       >
                         <audio
                           ref={(el) => {
@@ -562,11 +574,7 @@ export const Landing = () => {
           className="order-1 grid w-full grid-cols-1 gap-6 md:grid-cols-2 md:gap-10 xl:sticky xl:top-8 xl:order-2
             xl:col-span-1 xl:flex xl:flex-col xl:gap-4"
         >
-          <div
-            className="actual-preview-content space-y-6 rounded-xl border border-config-form-border bg-config-form-bg
-              p-6 shadow-xl md:col-span-1 md:p-8"
-          >
-            <h2 className="text-xl font-semibold text-white">Preview</h2>
+          <PreviewCard title="Preview">
             <div className="flex flex-col">
               <div className="mb-2 flex flex-row gap-2">
                 {[...Array(3)].map((_, i) => (
@@ -600,8 +608,9 @@ export const Landing = () => {
               <div
                 className="preview-box relative flex aspect-square w-full flex-col items-center justify-center
                   overflow-hidden rounded-lg border-2 border-custom-pink p-4 text-sm text-config-placeholder-text"
+                style={previewBoxStyle}
               >
-                {addBackgroundOpacity && <div id="backgroundOpacityOverlay"></div>}
+                {addBackgroundOpacity && <div className="backgroundOpacityOverlay" />}
                 <img
                   src={previewGifUrl}
                   alt="Preview GIF"
@@ -621,20 +630,10 @@ export const Landing = () => {
                 </div>
               </div>
             </div>
-          </div>
+          </PreviewCard>
 
-          <div
-            className="url-section rounded-lg border border-config-form-border bg-config-url-section-bg p-4
-              md:col-span-1"
-          >
-            <h2 className="mb-2 text-lg font-semibold text-white">Widget URL</h2>
-            <div
-              className="url-display mb-4 break-all rounded-md border border-config-input-border bg-config-form-bg p-3
-                font-mono text-xs text-white"
-            >
-              {generatedUrl}
-            </div>
-            <div className="mb-3 ml-1 space-y-3">
+          <WidgetUrlSection generatedUrl={generatedUrl} copyButtonText={copyButtonText} onCopy={copyToClipboard}>
+            <div className="mb-3 ml-1 mt-2 space-y-3">
               <label className="flex cursor-pointer items-center space-x-2">
                 <input
                   type="checkbox"
@@ -648,16 +647,7 @@ export const Landing = () => {
                 The preview link will cycle through all tiers indefinitely instead of reacting to live trades.
               </p>
             </div>
-            {!generatedUrl.includes(" ") && (
-              <button
-                className="copy-btn btn w-full border-none bg-custom-pink bg-opacity-75 text-white transition-colors
-                  hover:bg-custom-pink/50"
-                onClick={copyToClipboard}
-              >
-                {copyButtonText}
-              </button>
-            )}
-          </div>
+          </WidgetUrlSection>
         </div>
       </div>
     </>

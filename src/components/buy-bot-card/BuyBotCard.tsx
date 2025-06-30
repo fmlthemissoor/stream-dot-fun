@@ -1,4 +1,4 @@
-import { colorPresets, type ColorPresetName } from "../../constants/color";
+import { buyBotColorPresets, type ColorPresetName } from "../../constants/color";
 import { DEFAULT_PREVIEW_GIF_URL } from "../../constants/gifs";
 import styles from "./BuyBotCard.css?raw";
 
@@ -27,7 +27,7 @@ export const BuyBotCard = ({
   const usdAmountFormatted = usdAmount.toFixed(0);
   const actionText = ["bought", "aped", "blasted"][tier];
 
-  const { walletAddress, actionWord, buyAmount } = colorPresets[colorPreset];
+  const { walletAddress, actionWord, buyAmount } = buyBotColorPresets[colorPreset];
 
   return (
     <div>

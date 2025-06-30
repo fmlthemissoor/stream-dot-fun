@@ -1,5 +1,5 @@
 import { audioPresets, type AudioPresetName } from "../constants/audio";
-import { colorPresets, type ColorPresetName } from "../constants/color";
+import { buyBotColorPresets, type ColorPresetName } from "../constants/color";
 import { GIF_URL_SET } from "../constants/gifs";
 
 export interface WidgetConfig {
@@ -33,7 +33,7 @@ export const parseWidgetConfig = (searchParams: URLSearchParams): { error: boole
 
   const colorPresetQuery = searchParams.get("colorPreset");
   let activeColorPreset: ColorPresetName = "light"; // Default to 'light'
-  if (colorPresetQuery && colorPresetQuery in colorPresets) {
+  if (colorPresetQuery && colorPresetQuery in buyBotColorPresets) {
     activeColorPreset = colorPresetQuery as ColorPresetName;
   }
 

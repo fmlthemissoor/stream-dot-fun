@@ -24,7 +24,7 @@ export const BuyBotWidget = () => {
   const [searchParams] = useSearchParams();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ws = useRef<WebSocket | null>(null);
-  const heartbeatInterval = useRef<number | null>(null);
+  const heartbeatInterval = useRef<ReturnType<typeof setInterval> | null>(null);
   const reconnectAttempts = useRef(0);
 
   const { error, config } = useMemo(() => parseWidgetConfig(searchParams), [searchParams]);

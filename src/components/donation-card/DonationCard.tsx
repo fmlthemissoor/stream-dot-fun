@@ -1,4 +1,4 @@
-import { colorPresets, type ColorPresetName } from "../../constants/color";
+import { buyBotColorPresets, type ColorPresetName } from "../../constants/color";
 import styles from "./DonationCard.css?raw";
 
 interface DonationCardProps {
@@ -18,7 +18,7 @@ export const DonationCard = ({
   isVisible,
   applyBackgroundOpacity,
 }: DonationCardProps) => {
-  const { walletAddress, actionWord, buyAmount } = colorPresets[colorPreset];
+  const { walletAddress, actionWord, buyAmount } = buyBotColorPresets[colorPreset];
   const shortAddress = donaterAddress.length > 6 ? `${donaterAddress.substring(0, 6)}` : donaterAddress;
 
   return (
