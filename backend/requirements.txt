@@ -3,3 +3,4 @@ aiohttp
 python-socketio
 python-dotenv
 pydantic-settings
+redis[hiredis]

@@ -15,48 +15,64 @@
       /* Base font size for rem calculation */
     }
 
-    #alert-container {
+    #flash-overlay {
       position: relative;
-      width: 100%;
-      height: 100%;
+      /* Needed to contain absolute overlay */
+      overflow: hidden;
+      /* Needed to clip overlay if it's larger */
+      width: 600px;
+      height: 600px;
+      z-index: 10;
+      opacity: 0;
+      transform: scale(0.8);
+      /* Initial: slightly scaled down */
+      pointer-events: none;
+      /* Animate both opacity and transform */
+      transition:
+        opacity 0.2s ease-out,
+        transform 0.2s ease-out;
+      /* Ensure this is a flex container for centering content */
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      pointer-events: none;
     }
 
-    .donation-alert {
-      opacity: 0;
-      transform: scale(0.8) translateY(20px);
-      transition:
-        opacity 0.4s ease-out,
-        transform 0.4s ease-out;
-      text-align: center;
-      padding: 2rem;
-      border-radius: 1.5rem;
-      max-width: 90%;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .donation-alert.visible {
+    #flash-overlay.flash-visible {
       opacity: 1;
-      transform: scale(1) translateY(0);
+      transform: scale(1);
+      /* Visible: normal size */
     }
 
-    .donater-info {
+    #flash-overlay.gif-flash {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      opacity: 1;
+    }
+
+    #flash-overlay .gif-text {
+      color: #fff;
+      /* Default, will be overridden by presets */
       font: bold 2.25rem/1.4 sans-serif;
-      margin-bottom: 1rem;
+      text-align: center;
+      padding: 0 1.875rem;
       position: relative;
+      /* Ensure it's on top of the new overlay */
+      z-index: 1;
     }
 
-    .donation-message {
+    #flash-overlay .gif-text .donation-message {
       font: italic 1.75rem/1.4 sans-serif;
       max-width: 50ch;
-      margin: 0 auto;
+      margin: 1rem auto 0;
       word-wrap: break-word;
       position: relative;
+    }
+
+    #flash-overlay .gif-text div {
+      margin-bottom: 0.5em;
     }
 
     #widgetErrorMessage {
@@ -92,13 +108,13 @@
 </head>
 
 <body>
-  <div id="alert-container">
+  <div id="flash-overlay">
     <div id="widgetBackgroundOpacityOverlay"></div>
     <div id="widgetErrorMessage">Something is wrong with your widget setup. Please check the token parameter.</div>
   </div>
 
   <script>
-    const alertContainer = document.getElementById('alert-container');
+    const flashOverlay = document.getElementById('flash-overlay');
     const errorMessage = document.getElementById('widgetErrorMessage');
     const widgetBackgroundOpacityOverlay = document.getElementById('widgetBackgroundOpacityOverlay');
 
@@ -220,64 +236,68 @@
 
       setTimeout(() => {
         processQueue();
-      }, alertDuration);
+      }, alertDuration + 200); // Add transition time
     }
 
     function triggerAlert(data) {
       const { donater_address, sol_amount, message } = data;
 
-      // Clean up any old alert
-      const oldAlert = alertContainer.querySelector('.donation-alert');
-      if (oldAlert) {
-        oldAlert.remove();
+      // Clean up previous content
+      while (flashOverlay.children.length > 1) {
+        if (flashOverlay.lastChild.id !== 'widgetBackgroundOpacityOverlay') {
+          flashOverlay.removeChild(flashOverlay.lastChild);
+        }
       }
-
-      const alertElement = document.createElement('div');
-      alertElement.classList.add('donation-alert');
-
-      // Shorten donater address
-      const shortAddress = donater_address.length > 6 ? `${donater_address.substring(0, 6)}` : donater_address;
-
-      // Create main info line
-      const donaterInfo = document.createElement('div');
-      donaterInfo.classList.add('donater-info');
-      donaterInfo.innerHTML = `
-        <span style="color: ${activeColorPreset.colors.donater};">${shortAddress}</span>
-        <span style="color: ${activeColorPreset.colors.action};">donated</span>
-        <span style="color: ${activeColorPreset.colors.amount};">${sol_amount.toFixed(2)} SOL</span>
-      `;
-      alertElement.appendChild(donaterInfo);
-
-      // Add message if it exists
-      if (message && message.trim() !== '') {
-        const messageElement = document.createElement('div');
-        messageElement.classList.add('donation-message');
-        messageElement.textContent = message;
-        messageElement.style.color = activeColorPreset.colors.action;
-        alertElement.appendChild(messageElement);
-      }
-
-      alertContainer.appendChild(alertElement);
 
       if (applyBackgroundOpacity) {
         widgetBackgroundOpacityOverlay.style.display = 'block';
       }
 
-      // Trigger fade in animation
+      flashOverlay.classList.add('gif-flash');
+
+      const textContainer = document.createElement('div');
+      textContainer.className = 'gif-text';
+
+      // Shorten donater address
+      const shortAddress = donater_address.length > 6 ? `${donater_address.substring(0, 6)}` : donater_address;
+
+      const donaterInfo = document.createElement('div');
+      donaterInfo.innerHTML = `
+        <span style="color: ${activeColorPreset.colors.donater};">${shortAddress}</span>
+        <span style="color: ${activeColorPreset.colors.action};">donated</span>
+        <span style="color: ${activeColorPreset.colors.amount};">${sol_amount.toFixed(2)} SOL</span>
+      `;
+      textContainer.appendChild(donaterInfo);
+
+      if (message && message.trim() !== '') {
+        const messageElement = document.createElement('div');
+        messageElement.classList.add('donation-message');
+        messageElement.textContent = message;
+        messageElement.style.color = activeColorPreset.colors.action;
+        textContainer.appendChild(messageElement);
+      }
+      flashOverlay.appendChild(textContainer);
+
       requestAnimationFrame(() => {
-        alertElement.classList.add('visible');
+        flashOverlay.classList.add('flash-visible');
       });
 
-      // Set timeout to fade out
       setTimeout(() => {
-        alertElement.classList.remove('visible');
-
-        if (alertQueue.length === 0 && applyBackgroundOpacity) {
-          widgetBackgroundOpacityOverlay.style.display = 'none';
-        }
-        // Remove from DOM after transition
-        setTimeout(() => alertElement.remove(), 500);
-      }, alertDuration - 500);
+        flashOverlay.classList.remove('flash-visible');
+        setTimeout(() => {
+          if (alertQueue.length === 0) {
+            if (applyBackgroundOpacity) {
+              widgetBackgroundOpacityOverlay.style.display = 'none';
+            }
+            while (flashOverlay.children.length > 1) {
+              if (flashOverlay.lastChild.id !== 'widgetBackgroundOpacityOverlay') {
+                flashOverlay.removeChild(flashOverlay.lastChild);
+              }
+            }
+            flashOverlay.classList.remove('gif-flash');
+          }
+        }, 200); // Wait for fade out to complete
+      }, alertDuration);
     }
   </script>
 </body>
