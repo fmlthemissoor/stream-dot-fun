@@ -46,7 +46,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-MAX_CACHE_SIZE = 10
+MAX_CACHE_SIZE = 25
 
 
 # Store active connections
@@ -243,7 +243,7 @@ class ConnectionManager:
             )
             await sio.emit(
                 "getMessageHistory",
-                {"roomId": room_id, "before": None, "limit": 10},
+                {"roomId": room_id, "before": None, "limit": MAX_CACHE_SIZE},
                 callback=lambda history_data: asyncio.create_task(self.handle_message_history(room_id, history_data)),
             )
 
@@ -279,11 +279,13 @@ class ConnectionManager:
             logger.warning(f"No history messages received for room {room_id}")
             return
 
-        for msg in history_messages[-MAX_CACHE_SIZE:]:
-            self.message_cache[room_id].append(msg)
+        self.message_cache[room_id] = deque(history_messages, maxlen=MAX_CACHE_SIZE)
 
         logger.info(
-            f"Message history ({len(self.message_cache[room_id])} messages): {[m.get('message') for m in self.message_cache[room_id]]}"
+            (
+                f"Message history ({len(self.message_cache[room_id])} messages): "
+                f"{[m.get('message') for m in self.message_cache[room_id]]}"
+            )
         )
 
         self.initial_messages_received[room_id].set()
@@ -313,9 +315,7 @@ class ConnectionManager:
             # Do not proceed with a corrupted history
             return
 
-        self.message_cache[room_id].clear()
-        for msg in history_messages[-MAX_CACHE_SIZE:]:
-            self.message_cache[room_id].append(msg)
+        self.message_cache[room_id] = deque(history_messages, maxlen=MAX_CACHE_SIZE)
 
         logger.info(f"Cache for room {room_id} replaced with {len(self.message_cache[room_id])} messages.")
 

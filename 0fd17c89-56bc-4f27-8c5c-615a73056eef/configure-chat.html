@@ -191,25 +191,24 @@
     @keyframes slideIn {
       from {
         opacity: 0;
-        transform: translateY(1.25rem);
+        transform: translateX(-100%);
       }
 
       to {
         opacity: 1;
-        transform: translateY(0);
+        transform: translateX(0);
       }
     }
 
     @keyframes slideOut {
       from {
         opacity: 1;
-        transform: translateY(0);
+        transform: translateX(0);
       }
 
       to {
         opacity: 0;
-        transform: translateY(-1.25rem);
-        /* Animate up for removal */
+        transform: translateX(-100%);
       }
     }
 
@@ -336,10 +335,17 @@
               </label>
             </div>
           </div>
-          <!-- Section 2: Blacklisted words -->
+          <!-- Section 2: Style Preset -->
+          <div>
+            <h2 class="text-xl font-semibold mb-4 text-white">2. Select Style Preset</h2>
+            <div class="grid grid-cols-2 gap-4" id="stylePresetOptionsContainer">
+              <!-- Style preset buttons will be dynamically inserted here -->
+            </div>
+          </div>
+          <!-- Section 3: Blacklisted words -->
           <div>
             <h2 class="text-xl font-semibold mb-4 text-white">
-              2. Blacklisted Words <span class="text-base font-normal text-gray-400">(optional)</span>
+              3. Blacklisted Words <span class="text-base font-normal text-gray-400">(optional)</span>
             </h2>
             <div class="form-control w-full">
               <input type="text" id="blacklist-input" placeholder="e.g., badword, anotherbadword..."
@@ -394,6 +400,12 @@
     // --- Configuration Page JS ---
     const defaultUrlMessage = 'Enter the token address to generate the widget link.';
 
+    const stylePresets = [
+      { id: 'pump-fun', name: 'Pump Fun' },
+      { id: 'classic', name: 'Classic' },
+    ];
+    let selectedStylePresetId = 'pump-fun'; // Default preset
+
     // --- Element Getters ---
     const generatedUrlElement = document.getElementById('generatedUrl');
     const tokenAddressInput = document.getElementById('tokenAddress');
@@ -403,6 +415,7 @@
     const chatContainer = document.getElementById('chat-container');
     const blacklistInput = document.getElementById('blacklist-input');
     const blacklistTagsContainer = document.getElementById('blacklist-tags-container');
+    const stylePresetOptionsContainer = document.getElementById('stylePresetOptionsContainer');
     let userColorIndex = 0;
     let blacklistWords = [];
 
@@ -451,6 +464,57 @@
         profile_image: 'https://i.pravatar.cc/150?u=MoonBoi',
         timestamp: new Date().toISOString(),
       },
+      // --- Additional mock messages to double the data ---
+      {
+        username: 'SolanaQueen',
+        message: 'Solana season is here!',
+        profile_image: 'https://i.pravatar.cc/150?u=SolanaQueen',
+        timestamp: new Date(Date.now() + 10000).toISOString(),
+      },
+      {
+        username: 'BagHolder42',
+        message: 'Still holding from the top 😅',
+        profile_image: '',
+        timestamp: new Date(Date.now() + 20000).toISOString(),
+      },
+      {
+        username: 'MemeLord',
+        message: 'Check out this new meme coin!',
+        profile_image: 'https://i.pravatar.cc/150?u=MemeLord',
+        timestamp: new Date(Date.now() + 30000).toISOString(),
+      },
+      {
+        username: 'CryptoChad',
+        message: '@BagHolder42 You got this!',
+        replyPreview: 'BagHolder42: Still holding from the top 😅',
+        profile_image: '',
+        timestamp: new Date(Date.now() + 40000).toISOString(),
+      },
+      {
+        username: 'AirdropHunter',
+        message: 'When airdrop ser?',
+        profile_image: 'https://i.pravatar.cc/150?u=AirdropHunter',
+        timestamp: new Date(Date.now() + 50000).toISOString(),
+      },
+      {
+        username: 'PepeLover',
+        message: 'Pepe to $1 soon!',
+        profile_image: 'https://i.pravatar.cc/150?u=PepeLover',
+        timestamp: new Date(Date.now() + 60000).toISOString(),
+      },
+      {
+        username: 'DiamondHands',
+        message: 'Paper hands get rekt.',
+        profile_image: 'https://i.pravatar.cc/150?u=DiamondHands',
+        timestamp: new Date(Date.now() + 70000).toISOString(),
+      },
+      {
+        username: 'MoonBoi',
+        message: '@SolanaQueen Let\'s go!',
+        replyPreview: 'SolanaQueen: Solana season is here!',
+        profile_image: 'https://i.pravatar.cc/150?u=MoonBoi',
+        timestamp: new Date(Date.now() + 80000).toISOString(),
+      },
     ];
 
     function validateInputs() {
@@ -481,6 +545,7 @@
         const baseUrl = 'https://www.streamdotfun.com/widget-chat';
         const params = new URLSearchParams();
         params.set('token', tokenAddress);
+        params.set('style', selectedStylePresetId);
 
         if (blacklistWords.length > 0) {
           params.set('blacklist', blacklistWords.join(','));
@@ -528,6 +593,46 @@
       }
     }
 
+    // --- STYLE PRESET LOGIC ---
+    function renderStylePresetOptions() {
+      if (!stylePresetOptionsContainer) return;
+      stylePresetOptionsContainer.innerHTML = '';
+      stylePresets.forEach((preset) => {
+        const button = document.createElement('button');
+        button.id = `style-preset-${preset.id}`;
+        button.className = `btn normal-case flex-1 h-16 text-md font-semibold border border-config-input-border rounded-lg relative group text-white bg-config-input-bg hover:border-custom-pink/70`;
+        button.textContent = preset.name;
+
+        if (preset.id === selectedStylePresetId) {
+          button.classList.add('bg-custom-pink/20', 'border-custom-pink');
+          button.innerHTML =
+            preset.name +
+            '<div class="absolute top-1 right-1 bg-custom-pink text-white rounded-full p-0.5 w-5 h-5 flex items-center justify-center text-xs"><i class="fas fa-check"></i></div>';
+        }
+
+        button.addEventListener('click', () => {
+          if (preset.id === selectedStylePresetId) return;
+
+          const prevButton = document.getElementById(`style-preset-${selectedStylePresetId}`);
+          const prevPreset = stylePresets.find((p) => p.id === selectedStylePresetId);
+          if (prevButton && prevPreset) {
+            prevButton.classList.remove('bg-custom-pink/20', 'border-custom-pink');
+            prevButton.innerHTML = prevPreset.name;
+          }
+
+          button.classList.add('bg-custom-pink/20', 'border-custom-pink');
+          button.innerHTML =
+            preset.name +
+            '<div class="absolute top-1 right-1 bg-custom-pink text-white rounded-full p-0.5 w-5 h-5 flex items-center justify-center text-xs"><i class="fas fa-check"></i></div>';
+
+          selectedStylePresetId = preset.id;
+          updatePreviewStyle();
+          generateUrl();
+        });
+        stylePresetOptionsContainer.appendChild(button);
+      });
+    }
+
     // --- BLACKLIST LOGIC ---
     function renderBlacklistTags() {
       // Clear existing tags
@@ -569,26 +674,10 @@
       blacklistInput.value = '';
     }
 
-    // --- CHAT PREVIEW LOGIC ---
-    function processMessageText(messageText, isReply) {
-      if (!isReply) return messageText;
-      return messageText.replace(/^@(\w+)/, (match, username) => {
-        let displayUsername = username;
-        if (username.length === 44 && !username.includes(' ')) {
-          // Check for public key-like string
-          displayUsername = username.substring(0, 6);
-        }
-        return `<span class="mention">@${displayUsername}</span>`;
-      });
-    }
-
-    function generateAvatarColor(username) {
-      let hash = 0;
-      for (let i = 0; i < username.length; i++) {
-        hash = username.charCodeAt(i) + ((hash << 5) - hash);
-      }
-      const hue = Math.abs(hash) % 360;
-      return `hsl(${hue}, 50%, 50%)`;
+    function updatePreviewStyle() {
+      chatContainer.innerHTML = '';
+      userColorIndex = 0;
+      mockMessages.slice(0, -1).forEach((msg) => addMessageToChat(msg, false));
     }
 
     function addMessageToChat(payload, animate = true) {
@@ -601,10 +690,11 @@
       }
 
       const messageElement = document.createElement('div');
+      messageElement.innerHTML = ''; // Clear previous content
+      messageElement.style.cssText = ''; // Clear previous styles
       messageElement.classList.add('chat-message');
       messageElement.dataset.timestamp = timestamp;
 
-      if (replyPreview) messageElement.classList.add('reply');
       if (!animate) messageElement.style.animation = 'none';
 
       const avatar = document.createElement('img');
@@ -626,58 +716,119 @@
         this.parentNode.insertBefore(fallback, this);
       };
 
-      const messageContent = document.createElement('div');
-      messageContent.classList.add('message-content');
-      const messageHeader = document.createElement('div');
-      messageHeader.classList.add('message-header');
       const usernameElement = document.createElement('span');
       usernameElement.classList.add('username', `username-color-${userColorIndex % 8}`);
       usernameElement.textContent = displayUsername;
       userColorIndex++;
-      messageHeader.appendChild(usernameElement);
-
-      if (replyPreview) {
-        const replyElement = document.createElement('div');
-        replyElement.classList.add('reply-preview');
-        replyElement.textContent = replyPreview;
-        messageContent.appendChild(replyElement);
-      }
 
       const messageTextElement = document.createElement('div');
       messageTextElement.classList.add('message-text');
-      const processedMessage = processMessageText(message, !!replyPreview);
-      messageTextElement.innerHTML = processedMessage;
+      messageTextElement.innerHTML = processMessageText(message, !!replyPreview);
 
-      messageContent.appendChild(messageHeader);
-      messageContent.appendChild(messageTextElement);
-      messageElement.appendChild(avatar);
-      messageElement.appendChild(messageContent);
+      if (selectedStylePresetId === 'classic') {
+        // New Classic style (Twitch-like)
+        messageElement.style.backgroundColor = 'transparent';
+        messageElement.style.padding = '0.25rem 0.5rem';
+        messageElement.style.alignItems = 'center';
+        messageElement.style.textShadow = 'rgb(0 0 0 / 80%) 1px 1px 3px';
+        messageElement.style.fontWeight = 'bold';
+        messageElement.style.background = 'none';
+        messageElement.style.borderRadius = '0';
+        messageElement.style.marginTop = '0.25rem';
+        messageElement.style.gap = '0.5rem';
+        messageElement.style.maxWidth = '100%';
+        usernameElement.style.fontWeight = 'bold';
+        messageTextElement.style.display = 'inline';
+        messageTextElement.style.marginTop = '0';
+        messageTextElement.style.fontWeight = 'bold';
+
+        const separator = document.createTextNode(': ');
+
+        messageElement.appendChild(avatar); // avatar
+        messageElement.appendChild(usernameElement); // username
+        messageElement.appendChild(separator); // :
+        messageElement.appendChild(messageTextElement); // message
+      } else {
+        // 'pump-fun' style (Original)
+        if (replyPreview) messageElement.classList.add('reply');
+        messageElement.style.backgroundColor = 'rgb(45, 45, 45)';
+        messageElement.style.padding = '0.75rem 0.75rem';
+        messageElement.style.borderRadius = '1rem';
+        messageElement.style.marginTop = '0.375rem';
+        messageElement.style.alignItems = 'flex-start';
+        messageElement.style.alignSelf = 'flex-start';
+        messageElement.style.maxWidth = '90%';
+        messageElement.style.gap = '0.5rem';
+        usernameElement.style.fontWeight = 'bold';
+        messageTextElement.style.marginTop = '0.375rem';
+
+        const messageContent = document.createElement('div');
+        messageContent.classList.add('message-content');
+        const messageHeader = document.createElement('div');
+        messageHeader.classList.add('message-header');
+
+        messageHeader.appendChild(usernameElement);
+
+        if (replyPreview) {
+          const replyElement = document.createElement('div');
+          replyElement.classList.add('reply-preview');
+          replyElement.textContent = replyPreview;
+          messageContent.appendChild(replyElement);
+        }
+
+        messageContent.appendChild(messageHeader);
+        messageContent.appendChild(messageTextElement);
+        messageElement.appendChild(avatar);
+        messageElement.appendChild(messageContent);
+      }
+
       chatContainer.prepend(messageElement);
 
       return messageElement;
     }
 
-    function startPreviewAnimation() {
-      // 1. Initially populate with first 6 messages
-      chatContainer.innerHTML = '';
-      userColorIndex = 0;
-      mockMessages.slice(0, 6).forEach((msg) => addMessageToChat(msg, false));
+    function generateAvatarColor(username) {
+      let hash = 0;
+      for (let i = 0; i < username.length; i++) {
+        hash = username.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      const hue = Math.abs(hash) % 360;
+      return `hsl(${hue}, 50%, 50%)`;
+    }
 
-      // 2. Start the cycle for the 7th message
-      const seventhMessage = mockMessages[6];
+    function processMessageText(messageText, isReply) {
+      if (!isReply) return messageText;
+      return messageText.replace(/^@(\w+)/, (match, username) => {
+        let displayUsername = username;
+        if (username.length === 44 && !username.includes(' ')) {
+          // Check for public key-like string
+          displayUsername = username.substring(0, 6);
+        }
+        return `<span class="mention">@${displayUsername}</span>`;
+      });
+    }
+
+    function startPreviewAnimation() {
+      // 2. Start the cycle for the last message
+      const lastMessage = mockMessages[mockMessages.length - 1];
       let messageElement = null;
 
       function cycle() {
         setTimeout(() => {
-          // Add the 7th message
-          messageElement = addMessageToChat(seventhMessage, true);
+          // Add the last message
+          messageElement = addMessageToChat(lastMessage, true);
 
           setTimeout(() => {
-            // Remove the 7th message
+            // Remove the message with animation
             if (messageElement && messageElement.parentElement) {
-              messageElement.remove();
-              // Restart the cycle
-              cycle();
+              messageElement.style.animation = 'slideOut 0.3s ease-out forwards';
+              setTimeout(() => {
+                if (messageElement && messageElement.parentElement) {
+                  messageElement.remove();
+                }
+                // Restart the cycle
+                cycle();
+              }, 300); // Corresponds to slideOut duration
             } else {
               // If element is already gone, just restart
               cycle();
@@ -706,8 +857,10 @@
         });
       }
 
+      renderStylePresetOptions();
       validateInputs();
       generateUrl();
+      updatePreviewStyle();
       startPreviewAnimation();
     });
 

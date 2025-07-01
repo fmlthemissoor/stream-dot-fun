@@ -213,6 +213,7 @@
     let relayUrl = params.get('relayUrl') || 'wss://api.streamdotfun.com/v1';
     const blacklistParam = params.get('blacklist');
     const blacklist = blacklistParam ? blacklistParam.toLowerCase().split(',') : [];
+    const style = params.get('style') || 'pump-fun'; // 'classic' or 'pump-fun'
 
     // Sanitize the relayUrl to prevent connection errors
     if (relayUrl.startsWith('http')) {
@@ -334,6 +335,47 @@
       });
     }
 
+    function applyStyles() {
+      if (style === 'classic') {
+        const styleSheet = document.createElement('style');
+        styleSheet.textContent = `
+          .chat-message {
+            background-color: transparent !important;
+            padding: 0.25rem 0.5rem !important;
+            align-items: center !important;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            max-width: 100% !important;
+          }
+          .username {
+            font-weight: bold;
+          }
+          .message-text {
+            display: inline;
+            font-weight: bold;
+            margin-top: 0;
+          }
+          .message-header {
+            display: inline;
+          }
+          .message-content {
+            display: contents;
+          }
+          .reply-preview {
+            display: none;
+          }
+          .avatar {
+            width: 1.5rem;
+            height: 1.5rem;
+          }
+        `;
+        document.head.appendChild(styleSheet);
+      }
+    }
+
     function addMessageToChat(payload, animate = true, trim = true) {
       const { username, message, profile_image, replyPreview, timestamp } = payload;
 
@@ -422,8 +464,17 @@
         messageTextElement.textContent = message;
       }
 
-      messageContent.appendChild(messageHeader);
-      messageContent.appendChild(messageTextElement);
+      if (style === 'classic') {
+        const separator = document.createTextNode(': ');
+        messageHeader.appendChild(usernameElement);
+        messageContent.appendChild(messageHeader);
+        messageContent.appendChild(separator);
+        messageContent.appendChild(messageTextElement);
+      } else {
+        messageHeader.appendChild(usernameElement);
+        messageContent.appendChild(messageHeader);
+        messageContent.appendChild(messageTextElement);
+      }
 
       messageElement.appendChild(avatar);
       messageElement.appendChild(messageContent);
@@ -465,6 +516,8 @@
       const hue = Math.abs(hash) % 360;
       return `hsl(${hue}, 50%, 50%)`;
     }
+
+    applyStyles();
   </script>
 </body>
 
