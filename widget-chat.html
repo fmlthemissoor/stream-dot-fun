@@ -205,7 +205,8 @@
     let ws;
     let reconnectAttempts = 0;
     const maxReconnectAttempts = Infinity;
-    let userColorIndex = 0; // For rotating username colors
+    const userColorMap = {};
+    let nextColorIndex = 0;
     let hasReceivedMessages = false;
 
     const params = new URLSearchParams(window.location.search);
@@ -283,6 +284,11 @@
         } else if (message.type === 'chatWiped') {
           console.log('🧹 Chat wiped, received new messages');
           chatContainer.innerHTML = '';
+          // Reset user color mapping
+          for (const key in userColorMap) {
+            delete userColorMap[key];
+          }
+          nextColorIndex = 0;
           message.data.forEach((msg) => {
             if (!isMessageBlacklisted(msg.message)) {
               addMessageToChat(msg, false, false);
@@ -436,11 +442,15 @@
       const messageHeader = document.createElement('div');
       messageHeader.classList.add('message-header');
 
+      if (!userColorMap.hasOwnProperty(username)) {
+        userColorMap[username] = nextColorIndex++;
+      }
+      const colorIndex = userColorMap[username] % 8;
+
       const usernameElement = document.createElement('span');
       usernameElement.classList.add('username');
-      usernameElement.classList.add(`username-color-${userColorIndex % 8}`);
+      usernameElement.classList.add(`username-color-${colorIndex}`);
       usernameElement.textContent = displayUsername;
-      userColorIndex++; // Rotate to next color
 
       messageHeader.appendChild(usernameElement);
 

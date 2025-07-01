@@ -416,7 +416,8 @@
     const blacklistInput = document.getElementById('blacklist-input');
     const blacklistTagsContainer = document.getElementById('blacklist-tags-container');
     const stylePresetOptionsContainer = document.getElementById('stylePresetOptionsContainer');
-    let userColorIndex = 0;
+    const userColorMap = {};
+    let nextColorIndex = 0;
     let blacklistWords = [];
 
     // --- MOCK DATA ---
@@ -676,7 +677,10 @@
 
     function updatePreviewStyle() {
       chatContainer.innerHTML = '';
-      userColorIndex = 0;
+      for (const key in userColorMap) {
+        delete userColorMap[key];
+      }
+      nextColorIndex = 0;
       mockMessages.slice(0, -1).forEach((msg) => addMessageToChat(msg, false));
     }
 
@@ -716,10 +720,14 @@
         this.parentNode.insertBefore(fallback, this);
       };
 
+      if (!userColorMap.hasOwnProperty(username)) {
+        userColorMap[username] = nextColorIndex++;
+      }
+      const colorIndex = userColorMap[username] % 8;
+
       const usernameElement = document.createElement('span');
-      usernameElement.classList.add('username', `username-color-${userColorIndex % 8}`);
+      usernameElement.classList.add('username', `username-color-${colorIndex}`);
       usernameElement.textContent = displayUsername;
-      userColorIndex++;
 
       const messageTextElement = document.createElement('div');
       messageTextElement.classList.add('message-text');
