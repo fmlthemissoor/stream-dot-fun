@@ -359,6 +359,37 @@
               <!-- Blacklist tags will be injected here -->
             </div>
           </div>
+          <!-- Section 4: Widget Dimensions -->
+          <div>
+            <h2 class="text-xl font-semibold mb-4 text-white">
+              4. Widget Dimensions <span class="text-base font-normal text-gray-400">(optional)</span>
+            </h2>
+            <div class="flex gap-4">
+              <div class="form-control w-1/2">
+                <label class="label">
+                  <span class="label-text text-white">Width (px)</span>
+                </label>
+                <input type="text" id="widgetWidth" placeholder="600"
+                  class="input w-full bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+                <label class="label" id="widgetWidthErrorLabel" style="display: none">
+                  <span class="label-text-alt text-rose-500 ml-1 text-base" id="widgetWidthErrorText"></span>
+                </label>
+              </div>
+              <div class="form-control w-1/2">
+                <label class="label">
+                  <span class="label-text text-white">Height (px)</span>
+                </label>
+                <input type="text" id="widgetHeight" placeholder="600"
+                  class="input w-full bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+                <label class="label" id="widgetHeightErrorLabel" style="display: none">
+                  <span class="label-text-alt text-rose-500 ml-1 text-base" id="widgetHeightErrorText"></span>
+                </label>
+              </div>
+            </div>
+            <label class="label">
+              <span class="label-text-alt text-config-help-text">Min: 200x100. Defaults to 600x600 if empty.</span>
+            </label>
+          </div>
         </div>
         <!-- URL Section -->
         <div
@@ -416,6 +447,12 @@
     const blacklistInput = document.getElementById('blacklist-input');
     const blacklistTagsContainer = document.getElementById('blacklist-tags-container');
     const stylePresetOptionsContainer = document.getElementById('stylePresetOptionsContainer');
+    const widgetWidthInput = document.getElementById('widgetWidth');
+    const widgetHeightInput = document.getElementById('widgetHeight');
+    const widgetWidthErrorLabel = document.getElementById('widgetWidthErrorLabel');
+    const widgetWidthErrorText = document.getElementById('widgetWidthErrorText');
+    const widgetHeightErrorLabel = document.getElementById('widgetHeightErrorLabel');
+    const widgetHeightErrorText = document.getElementById('widgetHeightErrorText');
     const userColorMap = {};
     let nextColorIndex = 0;
     let blacklistWords = [];
@@ -519,30 +556,83 @@
     ];
 
     function validateInputs() {
-      if (!tokenAddressInput || !tokenAddressErrorLabel || !tokenAddressErrorText) return true;
+      if (!tokenAddressInput || !tokenAddressErrorLabel || !tokenAddressErrorText) return '';
 
-      let isValid = true;
+      let firstErrorMessage = '';
+
+      // Reset all errors first
       tokenAddressErrorLabel.style.display = 'none';
       tokenAddressErrorText.textContent = '';
       tokenAddressInput.classList.remove('input-error', 'border-error');
+      if (widgetWidthErrorLabel) {
+        widgetWidthErrorLabel.style.display = 'none';
+        widgetWidthErrorText.textContent = '';
+        widgetWidthInput.classList.remove('input-error', 'border-error');
+      }
+      if (widgetHeightErrorLabel) {
+        widgetHeightErrorLabel.style.display = 'none';
+        widgetHeightErrorText.textContent = '';
+        widgetHeightInput.classList.remove('input-error', 'border-error');
+      }
 
+      // Check token address
       const tokenAddress = tokenAddressInput.value.trim();
       if (!tokenAddress) {
         tokenAddressErrorLabel.style.display = 'block';
-        tokenAddressErrorText.textContent = 'Token address is required.';
+        const errorMessage = 'Token address is required.';
+        tokenAddressErrorText.textContent = errorMessage;
         tokenAddressInput.classList.add('input-error', 'border-error');
-        isValid = false;
+        if (!firstErrorMessage) firstErrorMessage = errorMessage;
       }
-      return isValid;
+
+      // Check width
+      const widthStr = widgetWidthInput.value.trim();
+      if (widthStr) {
+        const width = parseFloat(widthStr);
+        if (isNaN(width)) {
+          widgetWidthErrorLabel.style.display = 'block';
+          const errorMessage = 'Width must be a number.';
+          widgetWidthErrorText.textContent = errorMessage;
+          widgetWidthInput.classList.add('input-error', 'border-error');
+          if (!firstErrorMessage) firstErrorMessage = errorMessage;
+        } else if (width < 200) {
+          widgetWidthErrorLabel.style.display = 'block';
+          const errorMessage = 'Min width is 200px.';
+          widgetWidthErrorText.textContent = errorMessage;
+          widgetWidthInput.classList.add('input-error', 'border-error');
+          if (!firstErrorMessage) firstErrorMessage = errorMessage;
+        }
+      }
+
+      // Check height
+      const heightStr = widgetHeightInput.value.trim();
+      if (heightStr) {
+        const height = parseFloat(heightStr);
+        if (isNaN(height)) {
+          widgetHeightErrorLabel.style.display = 'block';
+          const errorMessage = 'Height must be a number.';
+          widgetHeightErrorText.textContent = errorMessage;
+          widgetHeightInput.classList.add('input-error', 'border-error');
+          if (!firstErrorMessage) firstErrorMessage = errorMessage;
+        } else if (height < 100) {
+          widgetHeightErrorLabel.style.display = 'block';
+          const errorMessage = 'Min height is 100px.';
+          widgetHeightErrorText.textContent = errorMessage;
+          widgetHeightInput.classList.add('input-error', 'border-error');
+          if (!firstErrorMessage) firstErrorMessage = errorMessage;
+        }
+      }
+
+      return firstErrorMessage; // Success if empty
     }
 
     function generateUrl() {
       if (!generatedUrlElement || !tokenAddressInput || !copyBtnElement) return;
 
-      const inputsAreValid = validateInputs();
+      const errorMessage = validateInputs();
       const tokenAddress = tokenAddressInput.value.trim();
 
-      if (tokenAddress && inputsAreValid) {
+      if (tokenAddress && !errorMessage) {
         const baseUrl = 'https://www.streamdotfun.com/widget-chat';
         const params = new URLSearchParams();
         params.set('token', tokenAddress);
@@ -550,6 +640,15 @@
 
         if (blacklistWords.length > 0) {
           params.set('blacklist', blacklistWords.join(','));
+        }
+
+        const width = widgetWidthInput.value.trim();
+        const height = widgetHeightInput.value.trim();
+        if (width) {
+          params.set('width', width);
+        }
+        if (height) {
+          params.set('height', height);
         }
 
         const finalUrl = `${baseUrl}?${params.toString()}`;
@@ -561,7 +660,7 @@
           copyBtnElement.innerHTML = '📋 Copy';
         }
       } else {
-        generatedUrlElement.textContent = defaultUrlMessage;
+        generatedUrlElement.textContent = errorMessage || defaultUrlMessage;
         copyBtnElement.style.display = 'none';
         copyBtnElement.disabled = true;
       }
@@ -853,6 +952,13 @@
       // Add event listeners
       if (tokenAddressInput) tokenAddressInput.addEventListener('input', generateUrl);
       if (copyBtnElement) copyBtnElement.addEventListener('click', copyToClipboard);
+
+      if (widgetWidthInput) {
+        widgetWidthInput.addEventListener('input', generateUrl);
+      }
+      if (widgetHeightInput) {
+        widgetHeightInput.addEventListener('input', generateUrl);
+      }
 
       if (blacklistInput) {
         blacklistInput.addEventListener('keyup', (e) => {
