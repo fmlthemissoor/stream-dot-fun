@@ -336,6 +336,23 @@
               </label>
             </div>
           </div>
+          <!-- Section 2: Blacklisted words -->
+          <div>
+            <h2 class="text-xl font-semibold mb-4 text-white">
+              2. Blacklisted Words <span class="text-base font-normal text-gray-400">(optional)</span>
+            </h2>
+            <div class="form-control w-full">
+              <input type="text" id="blacklist-input" placeholder="e.g., badword, anotherbadword..."
+                class="input w-full bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+            </div>
+            <label class="label">
+              <span class="label-text-alt text-config-help-text">Words are filtered if they appear in a message.
+                Case-insensitive.</span>
+            </label>
+            <div id="blacklist-tags-container" class="mt-2 flex flex-wrap gap-2">
+              <!-- Blacklist tags will be injected here -->
+            </div>
+          </div>
         </div>
         <!-- URL Section -->
         <div
@@ -384,7 +401,10 @@
     const tokenAddressErrorLabel = document.getElementById('tokenAddressErrorLabel');
     const tokenAddressErrorText = document.getElementById('tokenAddressErrorText');
     const chatContainer = document.getElementById('chat-container');
+    const blacklistInput = document.getElementById('blacklist-input');
+    const blacklistTagsContainer = document.getElementById('blacklist-tags-container');
     let userColorIndex = 0;
+    let blacklistWords = [];
 
     // --- MOCK DATA ---
     const mockMessages = [
@@ -461,6 +481,11 @@
         const baseUrl = 'https://www.streamdotfun.com/widget-chat';
         const params = new URLSearchParams();
         params.set('token', tokenAddress);
+
+        if (blacklistWords.length > 0) {
+          params.set('blacklist', blacklistWords.join(','));
+        }
+
         const finalUrl = `${baseUrl}?${params.toString()}`;
 
         generatedUrlElement.textContent = finalUrl;
@@ -501,6 +526,47 @@
           if (copyBtnElement) copyBtnElement.innerHTML = '📋 Copy';
         }, 2000);
       }
+    }
+
+    // --- BLACKLIST LOGIC ---
+    function renderBlacklistTags() {
+      // Clear existing tags
+      blacklistTagsContainer.innerHTML = '';
+      // Re-render from the array
+      blacklistWords.forEach((word) => {
+        const tag = document.createElement('span');
+        tag.className = 'blacklist-tag bg-gray-600 rounded-full px-3 py-1 text-sm flex items-center gap-2';
+        const text = document.createElement('span');
+        text.textContent = word;
+        const removeBtn = document.createElement('button');
+        removeBtn.innerHTML = '&times;';
+        removeBtn.className = 'text-white font-bold cursor-pointer';
+        removeBtn.onclick = () => {
+          blacklistWords = blacklistWords.filter((w) => w !== word);
+          renderBlacklistTags();
+          generateUrl();
+        };
+        tag.appendChild(text);
+        tag.appendChild(removeBtn);
+        blacklistTagsContainer.appendChild(tag);
+      });
+    }
+
+    function addWordsToBlacklist(text) {
+      const words = text.split(/[\s,]+/).filter((w) => w.length > 0);
+      let changed = false;
+      words.forEach((word) => {
+        const lowerWord = word.toLowerCase();
+        if (!blacklistWords.includes(lowerWord)) {
+          blacklistWords.push(lowerWord);
+          changed = true;
+        }
+      });
+      if (changed) {
+        renderBlacklistTags();
+        generateUrl();
+      }
+      blacklistInput.value = '';
     }
 
     // --- CHAT PREVIEW LOGIC ---
@@ -628,6 +694,17 @@
       // Add event listeners
       if (tokenAddressInput) tokenAddressInput.addEventListener('input', generateUrl);
       if (copyBtnElement) copyBtnElement.addEventListener('click', copyToClipboard);
+
+      if (blacklistInput) {
+        blacklistInput.addEventListener('keyup', (e) => {
+          if (e.key === ',' || e.key === ' ' || e.key === 'Enter') {
+            addWordsToBlacklist(blacklistInput.value);
+          }
+        });
+        blacklistInput.addEventListener('blur', () => {
+          addWordsToBlacklist(blacklistInput.value);
+        });
+      }
 
       validateInputs();
       generateUrl();
