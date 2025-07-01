@@ -240,11 +240,12 @@
     // Remove any trailing slash to prevent double slashes in the path
     relayUrl = relayUrl.replace(/\/$/, '');
 
+    setWidgetSize();
+
     if (!token || token.trim() === '') {
       console.error('CRITICAL ERROR: Token parameter is missing or empty.');
       document.getElementById('widgetErrorMessage').style.display = 'block';
     } else {
-      setWidgetSize();
       connect();
     }
 
