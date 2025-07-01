@@ -281,7 +281,7 @@
         const message = JSON.parse(event.data);
 
         if (message.type === 'initialMessages') {
-          console.log('📥 Received initial messages');
+          console.log(`📥 Received ${message.data.length} initial messages`);
           // Backend sends messages sorted oldest to newest.
           // We append them, so they appear in correct order with flex-direction: column.
           message.data.forEach((msg) => {
@@ -491,20 +491,20 @@
         messageTextElement.textContent = message;
       }
 
+      messageElement.appendChild(avatar);
+
       if (style === 'classic') {
         const separator = document.createTextNode(': ');
         messageHeader.appendChild(usernameElement);
-        messageContent.appendChild(messageHeader);
-        messageContent.appendChild(separator);
-        messageContent.appendChild(messageTextElement);
+        messageElement.appendChild(messageHeader);
+        messageElement.appendChild(separator);
+        messageElement.appendChild(messageTextElement);
       } else {
         messageHeader.appendChild(usernameElement);
         messageContent.appendChild(messageHeader);
         messageContent.appendChild(messageTextElement);
+        messageElement.appendChild(messageContent);
       }
-
-      messageElement.appendChild(avatar);
-      messageElement.appendChild(messageContent);
 
       chatContainer.prepend(messageElement);
 
