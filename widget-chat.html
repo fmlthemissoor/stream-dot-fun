@@ -372,7 +372,7 @@
       // Only process @mention at the very start of the message, and shorten if it's a public key
       return messageText.replace(/^@(\w+)/, (match, username) => {
         let displayUsername = username;
-        if (username.length === 44 && !username.includes(' ')) {
+        if (username.length >= 43) {
           displayUsername = username.substring(0, 6);
         }
         return `<span class="mention">@${displayUsername}</span>`;
@@ -427,7 +427,7 @@
 
       // Truncate long usernames
       let displayUsername = username;
-      if (username.length === 44 && !username.includes(' ')) {
+      if (username.length >= 43) {
         // Likely a public key
         displayUsername = username.substring(0, 6);
       }
