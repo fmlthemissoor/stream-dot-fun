@@ -1,0 +1,568 @@
+<!doctype html>
+<html data-theme="dark">
+
+<head>
+  <meta charset="utf-8" />
+  <title>streamdotfun - Configure Token Burn Widget</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'custom-pink': '#af1f5a',
+            'config-form-bg': 'rgba(0, 0, 0, 0.1)',
+            'config-form-border': 'rgba(100, 100, 100, 0.7)',
+            'config-input-bg': 'rgba(0, 0, 0, 0.1)',
+            'config-input-border': 'rgba(120, 120, 120, 0.8)',
+            'config-url-section-bg': 'rgba(0, 0, 0, 0.1)',
+            'config-placeholder-text': 'rgba(255, 255, 255, 0.5)',
+            'config-help-text': 'rgba(255, 255, 255, 0.8)',
+          },
+        },
+      },
+    };
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="./public/favicon.png" />
+  <meta name="title" content="streamdotfun - Token Burn Widget" />
+  <meta name="description" content="Configure your Token Burn Widget for streamdotfun." />
+  <meta property="twitter:card" content="summary_large_image" />
+  <meta property="twitter:url" content="https://www.streamdotfun.com/" />
+  <meta property="twitter:title" content="streamdotfun - Token Burn Widget" />
+  <meta property="twitter:description" content="Configure your Token Burn Widget for streamdotfun." />
+  <meta property="twitter:image" content="https://www.streamdotfun.com/public/images/metadata_21.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://www.streamdotfun.com/" />
+  <meta property="og:title" content="streamdotfun - Token Burn Widget" />
+  <meta property="og:description" content="Configure your Token Burn Widget for streamdotfun." />
+  <meta property="og:image" content="https://www.streamdotfun.com/public/images/metadata_facebook.png" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:site_name" content="streamdotfun" />
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@latest/dist/full.css" rel="stylesheet" type="text/css" />
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet" />
+  <style>
+    body {
+      background-color: rgba(0, 0, 0, 1);
+      min-height: 100vh;
+    }
+
+    .pulsating-sphere {
+      position: fixed;
+      width: 33vw;
+      height: 33vw;
+      z-index: 1;
+      animation: pulse 5s infinite alternate;
+    }
+
+    .top-left {
+      top: 0;
+      left: 0;
+      background: radial-gradient(circle at 0% 0%, #af1f5a 30%, transparent 70%);
+      transform-origin: left top;
+    }
+
+    .bottom-right {
+      bottom: 0;
+      right: 0;
+      background: radial-gradient(circle at 100% 100%, #af1f5a 30%, transparent 70%);
+      animation-delay: -2.5s;
+      transform-origin: right bottom;
+    }
+
+    @keyframes pulse {
+      0% {
+        transform: scale(0.85);
+        opacity: 0.35;
+      }
+
+      100% {
+        transform: scale(1.1);
+        opacity: 0.6;
+      }
+    }
+
+    #configurationSection {
+      position: relative;
+      z-index: 10;
+    }
+
+    .checkbox-custom-pink:checked {
+      --chkbg: #af1f5a;
+      --chkfg: #ffffff;
+      border-color: #af1f5a;
+    }
+
+    .fab {
+      vertical-align: middle;
+    }
+
+    #backgroundOpacityOverlayTb {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-image: url('../public/images/opaque-background.png');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      display: none;
+      z-index: 5;
+    }
+
+    #previewProgressBarContainerTb {
+      background-color: #e5e7eb;
+    }
+  </style>
+</head>
+
+<body class="text-white min-h-screen font-sans">
+  <nav
+    class="bg-transparent p-4 relative top-0 z-20 border-b border-config-form-border flex items-center justify-between">
+    <a href="https://www.streamdotfun.com" class="flex-shrink-0 ml-2">
+      <img src="../public/images/logo_white.png" alt="stream dot fun logo" class="h-4 w-auto" />
+    </a>
+    <div class="xl:hidden mr-2 py-2">
+      <button id="navbarToggler" class="text-white focus:outline-none flex items-center justify-center">
+        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+        </svg>
+      </button>
+    </div>
+    <div id="navbarMenu" class="hidden xl:flex xl:items-center xl:space-x-2 xl:mr-4">
+      <a href="https://www.streamdotfun.com"
+        class="text-white hover:bg-custom-pink rounded py-2 px-2 transition-colors">Buy Bot</a>
+      <a href="https://www.streamdotfun.com/configure-market-cap"
+        class="text-white hover:bg-custom-pink rounded py-2 px-2 transition-colors">Market Cap</a>
+      <a href="./configure-burn.html"
+        class="text-white hover:bg-custom-pink rounded py-2 px-2 transition-colors">Burn</a>
+      <span class="text-gray-500 rounded py-2 px-2 cursor-not-allowed opacity-50">Subathon</span>
+      <span class="text-gray-500 rounded py-2 px-2 cursor-not-allowed opacity-50">Chat</span>
+      <span class="text-gray-500 rounded py-2 px-2 cursor-not-allowed opacity-50">Donations</span>
+      <a href="https://streamdotfun.gitbook.io/streamdotfun" target="_blank"
+        class="text-white hover:bg-custom-pink rounded py-2 px-2 transition-colors">Documentation</a>
+      <a href="https://t.me/streamdotfun_entry" target="_blank"
+        class="text-white hover:text-custom-pink transition-colors flex items-center px-2">
+        <i class="fab fa-telegram-plane fa-lg"></i>
+      </a>
+      <a href="https://x.com/streamdotfun" target="_blank"
+        class="text-white hover:text-custom-pink transition-colors flex items-center pl-2">
+        <i class="fab fa-brands fa-x-twitter fa-lg"></i>
+      </a>
+    </div>
+  </nav>
+  <div id="mobileMenu"
+    class="fixed top-0 left-0 w-64 h-full bg-black border-r border-config-form-border z-30 transform -translate-x-full transition-transform duration-300 ease-in-out xl:hidden">
+    <div class="p-5 mt-8">
+      <a href="https://www.streamdotfun.com"
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors">Buy Bot</a>
+      <a href="https://www.streamdotfun.com/configure-market-cap"
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors">Market Cap</a>
+      <a href="./configure-burn.html"
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors">Burn</a>
+      <span class="block py-2 px-4 text-gray-500 rounded cursor-not-allowed opacity-50">Subathon</span>
+      <span class="block py-2 px-4 text-gray-500 rounded cursor-not-allowed opacity-50">Chat</span>
+      <span class="block py-2 px-4 text-gray-500 rounded cursor-not-allowed opacity-50">Donations</span>
+      <a href="https://streamdotfun.gitbook.io/streamdotfun" target="_blank"
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors">Documentation</a>
+      <a href="https://t.me/streamdotfun_entry" target="_blank"
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors flex items-center"><i
+          class="fab fa-telegram-plane mr-2"></i>Telegram</a>
+      <a href="https://x.com/streamdotfun" target="_blank"
+        class="block py-2 px-4 text-white hover:bg-custom-pink rounded transition-colors flex items-center"><i
+          class="fab fa-brands fa-x-twitter mr-2"></i>(Twitter)</a>
+    </div>
+  </div>
+  <div class="pulsating-sphere top-left"></div>
+  <div class="pulsating-sphere bottom-right"></div>
+  <div id="configurationSection" style="display: block">
+    <div
+      class="container mx-auto flex flex-col xl:grid xl:grid-cols-3 xl:gap-x-10 items-start max-w-7xl p-4 md:p-8 pt-8 md:pt-12">
+      <div
+        class="form-section w-full xl:col-span-2 bg-config-form-bg p-6 md:p-8 rounded-xl border border-config-form-border shadow-xl space-y-8 mt-6 md:mt-10 xl:mt-0 order-2 xl:order-1">
+        <h1 class="text-3xl font-bold mb-8 text-white text-center">Token Burn Widget Configuration</h1>
+        <div>
+          <h2 class="text-xl font-semibold mb-4 text-white">1. Enter Token's CA</h2>
+          <div class="form-control w-full">
+            <input type="text" id="tokenAddress" placeholder="e.g., 9hAv86Yo..."
+              class="input w-full bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+            <label class="label" id="tokenAddressErrorLabel" style="display: none"><span
+                class="label-text-alt text-rose-500 ml-2 text-base" id="tokenAddressErrorText"></span></label>
+          </div>
+        </div>
+        <div>
+          <h2 class="text-xl font-semibold mb-2 text-white">2. Set Token Burn Goals</h2>
+          <p class="text-xs text-config-help-text mt-3 mb-4">Set up to three token burn goals and optional custom text
+            for each. Higher tier goals must be greater than lower ones.</p>
+          <div class="space-y-4">
+            <div>
+              <div class="flex items-center space-x-4">
+                <input type="text" id="burnGoal1" placeholder="Burn goal 1"
+                  class="input w-1/4 bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+                <input type="text" id="customText1" placeholder="Custom text 1"
+                  class="input w-3/4 bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+              </div>
+              <label class="label" id="burnGoalErrorLabel1" style="display: none"><span
+                  class="label-text-alt text-rose-500 ml-2 text-base" id="burnGoalErrorText1"></span></label>
+            </div>
+            <div>
+              <div class="flex items-center space-x-4">
+                <input type="text" id="burnGoal2" placeholder="Burn goal 2"
+                  class="input w-1/4 bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+                <input type="text" id="customText2" placeholder="Custom text 2"
+                  class="input w-3/4 bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+              </div>
+              <label class="label" id="burnGoalErrorLabel2" style="display: none"><span
+                  class="label-text-alt text-rose-500 ml-2 text-base" id="burnGoalErrorText2"></span></label>
+            </div>
+            <div>
+              <div class="flex items-center space-x-4">
+                <input type="text" id="burnGoal3" placeholder="Burn goal 3"
+                  class="input w-1/4 bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+                <input type="text" id="customText3" placeholder="Custom text 3"
+                  class="input w-3/4 bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+              </div>
+              <label class="label" id="burnGoalErrorLabel3" style="display: none"><span
+                  class="label-text-alt text-rose-500 ml-2 text-base" id="burnGoalErrorText3"></span></label>
+            </div>
+          </div>
+        </div>
+        <div>
+          <h2 class="text-xl font-semibold mb-4 text-white">3. Choose Color & Style</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4" id="colorPresetOptionsContainerTb"></div>
+          <div class="form-control">
+            <label class="flex items-center space-x-2 cursor-pointer">
+              <input type="checkbox" id="addBackgroundOpacityCheckboxTb"
+                class="checkbox checkbox-sm checkbox-custom-pink" />
+              <span class="text-sm text-white">Add background opacity</span>
+            </label>
+          </div>
+        </div>
+      </div>
+      <div
+        class="w-full xl:col-span-1 flex flex-col lg:grid lg:grid-cols-2 lg:gap-x-6 xl:flex xl:flex-col gap-6 md:gap-10 xl:gap-4 xl:sticky xl:top-8 order-1 xl:order-2 mt-6 xl:mt-0">
+        <div
+          class="preview-section w-full lg:col-span-1 bg-config-form-bg p-6 md:p-8 rounded-xl border border-config-form-border shadow-xl space-y-4">
+          <h2 class="text-xl font-semibold text-white mb-4 text-center">Preview</h2>
+          <div id="tokenBurnPreviewBoxTb"
+            class="relative aspect-square w-full max-w-xs mx-auto rounded-lg border-2 border-custom-pink flex flex-col items-center justify-center p-4"
+            style="min-height: 200px">
+            <div id="backgroundOpacityOverlayTb"></div>
+            <div class="relative z-10 w-full flex flex-col items-center justify-center text-center space-y-4">
+              <div id="previewTokenBurnDisplayTb" class="block text-2xl font-bold leading-tight"></div>
+              <div id="previewGoalsListTb" class="text-base space-y-1"></div>
+              <div id="previewProgressWrapperTb" class="w-full flex flex-col items-center justify-center">
+                <div id="previewProgressBarContainerTb" class="w-[70%] rounded-full h-3 my-1 overflow-hidden">
+                  <div id="previewProgressBarFillTb"
+                    class="h-full rounded-full flex items-center justify-center transition-all duration-500 ease-in-out"
+                    style="width: 60%"></div>
+                </div>
+                <span id="previewProgressPercentTextTb" class="block text-lg font-semibold mt-1">60%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div
+          class="url-section w-full lg:col-span-1 bg-config-url-section-bg rounded-lg p-6 border border-config-form-border shadow-xl">
+          <h2 class="text-lg font-semibold mb-3 text-white">Widget URL</h2>
+          <div
+            class="url-display bg-config-form-bg border border-config-input-border rounded-md p-3 font-mono text-xs break-all mb-2 text-white"
+            id="generatedUrl">Complete the configuration to generate the widget link.</div>
+          <small id="urlNote" class="block text-xs text-config-help-text mb-4 ml-1"></small>
+          <button
+            class="btn border-none text-white w-full copy-btn bg-custom-pink bg-opacity-75 hover:bg-custom-pink/50 transition-colors"
+            id="copyBtn" style="display: none" disabled>📋 Copy</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const defaultUrlMessage = 'Complete the configuration to generate the widget link.';
+    let generatedUrlElement, tokenAddressInput, copyBtnElement, urlNoteElement;
+    let tokenAddressErrorLabel, tokenAddressErrorText;
+    const burnGoalInputs = [], customTextInputs = [], burnGoalErrorLabels = [], burnGoalErrorTexts = [];
+    let colorPresetOptionsContainerTb, addBackgroundOpacityCheckboxTb;
+    let tokenBurnPreviewBoxTb, backgroundOpacityOverlayTb;
+    let previewTokenBurnDisplayTb, previewGoalsListTb, previewProgressWrapperTb;
+    let previewProgressBarContainerTb, previewProgressBarFillTb, previewProgressPercentTextTb;
+    let selectedColorPresetIdTb = 'light';
+    let addBackgroundOpacityTb = false;
+    const tokenBurnColorPresets = [
+      { id: 'light', name: 'Light', colors: { tokenBurnText: '#FFFFFF', goalText: '#cbf8d8', progressBarFill: '#cbf8d8', progressPercentText: '#FFFFFF', previewBoxBG: 'rgba(0, 0, 0, 0.1)', goalReachedText: '#a1c6ad' } },
+      { id: 'dark', name: 'Dark', colors: { tokenBurnText: '#000000', goalText: '#8dff9d', progressBarFill: '#8dff9d', progressPercentText: '#000000', previewBoxBG: 'rgba(255, 255, 255, 1.0)', goalReachedText: '#6abf7a' } },
+      { id: 'bright', name: 'Bright', colors: { tokenBurnText: '#8dff9d', goalText: '#ffe166', progressBarFill: '#ffe166', progressPercentText: '#FFFFFF', previewBoxBG: 'rgba(0, 0, 0, 0.1)', goalReachedText: '#d9bd56' } },
+    ];
+    function validateInputs() {
+      if (!tokenAddressInput || burnGoalInputs.length !== 3) return true;
+      let isValid = true;
+      tokenAddressErrorLabel.style.display = 'none';
+      tokenAddressErrorText.textContent = '';
+      tokenAddressInput.classList.remove('input-error', 'border-error');
+      const tokenAddress = tokenAddressInput.value.trim();
+      if (!tokenAddress) {
+        tokenAddressErrorLabel.style.display = 'block';
+        tokenAddressErrorText.textContent = 'Token address is required.';
+        tokenAddressInput.classList.add('input-error', 'border-error');
+        isValid = false;
+      }
+      const goalValues = [];
+      for (let i = 0; i < 3; i++) {
+        burnGoalErrorLabels[i].style.display = 'none';
+        burnGoalErrorTexts[i].textContent = '';
+        burnGoalInputs[i].classList.remove('input-error', 'border-error');
+        const goalRaw = burnGoalInputs[i].value.trim();
+        if (goalRaw !== '') {
+          const goalVal = parseFloat(goalRaw.replace(/[^\d.-]/g, ''));
+          if (isNaN(goalVal) || goalVal <= 0) {
+            burnGoalErrorLabels[i].style.display = 'block';
+            burnGoalErrorTexts[i].textContent = 'Goal must be a positive number.';
+            burnGoalInputs[i].classList.add('input-error', 'border-error');
+            isValid = false;
+          }
+          goalValues[i] = goalVal;
+        } else {
+          goalValues[i] = null;
+        }
+      }
+      if (goalValues[1] !== null && goalValues[0] === null) {
+        burnGoalErrorLabels[0].style.display = 'block';
+        burnGoalErrorTexts[0].textContent = 'Goal 1 must be set to use Goal 2.';
+        burnGoalInputs[0].classList.add('input-error', 'border-error');
+        isValid = false;
+      }
+      if (goalValues[2] !== null && (goalValues[1] === null || goalValues[0] === null)) {
+        burnGoalErrorLabels[1].style.display = 'block';
+        burnGoalErrorTexts[1].textContent = 'Goal 1 & 2 must be set to use Goal 3.';
+        burnGoalInputs[1].classList.add('input-error', 'border-error');
+        isValid = false;
+      }
+      if (goalValues[0] !== null && goalValues[1] !== null && goalValues[1] <= goalValues[0]) {
+        burnGoalErrorLabels[1].style.display = 'block';
+        burnGoalErrorTexts[1].textContent = 'Goal 2 must be greater than Goal 1.';
+        burnGoalInputs[1].classList.add('input-error', 'border-error');
+        isValid = false;
+      }
+      if (goalValues[1] !== null && goalValues[2] !== null && goalValues[2] <= goalValues[1]) {
+        burnGoalErrorLabels[2].style.display = 'block';
+        burnGoalErrorTexts[2].textContent = 'Goal 3 must be greater than Goal 2.';
+        burnGoalInputs[2].classList.add('input-error', 'border-error');
+        isValid = false;
+      }
+      return isValid;
+    }
+    function renderColorPresetOptionsTb() {
+      if (!colorPresetOptionsContainerTb) return;
+      colorPresetOptionsContainerTb.innerHTML = '';
+      tokenBurnColorPresets.forEach(preset => {
+        const button = document.createElement('button');
+        button.id = `tb-color-preset-${preset.id}`;
+        button.className = 'btn normal-case flex-1 h-12 text-sm font-semibold border border-config-input-border rounded-lg relative group text-white bg-config-input-bg hover:border-custom-pink/70';
+        button.textContent = preset.name;
+        if (preset.id === selectedColorPresetIdTb) {
+          button.classList.add('bg-custom-pink/20', 'border-custom-pink');
+          button.innerHTML = preset.name + '<div class="absolute top-1 right-1 bg-custom-pink text-white rounded-full p-0.5 w-5 h-5 flex items-center justify-center text-xs"><i class="fas fa-check"></i></div>';
+        }
+        button.addEventListener('click', () => {
+          if (preset.id === selectedColorPresetIdTb) return;
+          const prevButton = document.getElementById(`tb-color-preset-${selectedColorPresetIdTb}`);
+          const prevPreset = tokenBurnColorPresets.find(p => p.id === selectedColorPresetIdTb);
+          if (prevButton && prevPreset) {
+            prevButton.classList.remove('bg-custom-pink/20', 'border-custom-pink');
+            prevButton.innerHTML = prevPreset.name;
+          }
+          button.classList.add('bg-custom-pink/20', 'border-custom-pink');
+          button.innerHTML = preset.name + '<div class="absolute top-1 right-1 bg-custom-pink text-white rounded-full p-0.5 w-5 h-5 flex items-center justify-center text-xs"><i class="fas fa-check"></i></div>';
+          selectedColorPresetIdTb = preset.id;
+          updateTokenBurnPreviewColors();
+          generateUrl();
+        });
+        colorPresetOptionsContainerTb.appendChild(button);
+      });
+    }
+    function renderBackgroundOpacityCheckboxTb() {
+      if (!addBackgroundOpacityCheckboxTb) return;
+      addBackgroundOpacityCheckboxTb.checked = addBackgroundOpacityTb;
+      addBackgroundOpacityCheckboxTb.addEventListener('change', event => {
+        addBackgroundOpacityTb = event.target.checked;
+        updateTokenBurnPreviewColors();
+        generateUrl();
+      });
+    }
+    function updateTokenBurnPreviewColors() {
+      if (!tokenBurnPreviewBoxTb || !previewTokenBurnDisplayTb || !previewGoalsListTb || !previewProgressWrapperTb || burnGoalInputs.length !== 3) return;
+      const preset = tokenBurnColorPresets.find(p => p.id === selectedColorPresetIdTb);
+      if (preset) {
+        if (addBackgroundOpacityTb) {
+          tokenBurnPreviewBoxTb.style.backgroundColor = 'rgba(255, 255, 255, 1)';
+        } else {
+          tokenBurnPreviewBoxTb.style.backgroundColor = preset.colors.previewBoxBG;
+        }
+        previewGoalsListTb.innerHTML = '';
+        const goalInputsData = [];
+        for (let i = 0; i < 3; i++) {
+          const goalRaw = burnGoalInputs[i].value.trim();
+          if (goalRaw) {
+            const goalVal = parseFloat(goalRaw.replace(/[^\d.-]/g, ''));
+            if (!isNaN(goalVal) && goalVal > 0) {
+              goalInputsData.push({ value: goalVal, text: customTextInputs[i].value.trim(), index: i + 1 });
+            }
+          }
+        }
+        const goalData = goalInputsData.map(g => ({ value: g.value, text: g.text || (goalInputsData.length > 1 ? `Burn goal ${g.index}` : 'Burn goal') }));
+        let exampleBurnAmount = 250000;
+        if (goalData.length > 0) {
+          if (goalData.length > 1 && goalData[0].value < goalData[1].value) {
+            exampleBurnAmount = goalData[0].value + (goalData[1].value - goalData[0].value) * 0.5;
+          } else {
+            exampleBurnAmount = goalData[0].value * 0.5;
+          }
+        }
+        let formattedBurnAmount = exampleBurnAmount.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+        previewTokenBurnDisplayTb.textContent = `Tokens Burnt: ${formattedBurnAmount}`;
+        previewTokenBurnDisplayTb.style.color = preset.colors.tokenBurnText;
+        if (goalData.length > 0) {
+          previewProgressWrapperTb.style.display = 'flex';
+          let nextGoal = null, prevGoalValue = 0;
+          goalData.forEach(goal => {
+            const isReached = exampleBurnAmount >= goal.value;
+            const goalElement = document.createElement('div');
+            goalElement.classList.add('font-semibold');
+            let formattedGoalValue = goal.value.toLocaleString();
+            goalElement.textContent = `${formattedGoalValue} - ${goal.text}`;
+            if (isReached) {
+              goalElement.style.color = preset.colors.goalReachedText;
+              goalElement.style.textDecoration = 'line-through';
+              prevGoalValue = goal.value;
+            } else {
+              goalElement.style.color = preset.colors.goalText;
+              if (!nextGoal) nextGoal = goal;
+            }
+            previewGoalsListTb.appendChild(goalElement);
+          });
+          if (nextGoal) {
+            const progress = Math.min(((exampleBurnAmount - prevGoalValue) / (nextGoal.value - prevGoalValue)) * 100, 100);
+            previewProgressBarFillTb.style.width = `${progress}%`;
+            previewProgressPercentTextTb.textContent = `${progress.toFixed(0)}%`;
+            previewProgressBarFillTb.style.backgroundColor = preset.colors.progressBarFill;
+            previewProgressPercentTextTb.style.color = preset.colors.progressPercentText;
+          } else if (goalData.length > 0) {
+            previewProgressBarFillTb.style.width = '100%';
+            previewProgressPercentTextTb.textContent = 'All Goals Reached!';
+          } else {
+            previewProgressWrapperTb.style.display = 'none';
+          }
+        } else {
+          previewGoalsListTb.innerHTML = '';
+          previewProgressWrapperTb.style.display = 'none';
+        }
+      }
+      backgroundOpacityOverlayTb.style.display = addBackgroundOpacityTb ? 'block' : 'none';
+    }
+    function generateUrl() {
+      if (!generatedUrlElement || !tokenAddressInput || burnGoalInputs.length !== 3) return;
+      const inputsAreValid = validateInputs();
+      const tokenAddress = tokenAddressInput.value.trim();
+      urlNoteElement.textContent = '';
+      if (tokenAddress && inputsAreValid) {
+        const baseUrl = window.location.href.replace('configure-burn.html', 'widget-burn.html');
+        const params = new URLSearchParams();
+        params.set('token', tokenAddress);
+        for (let i = 0; i < 3; i++) {
+          const goalRaw = burnGoalInputs[i].value.trim();
+          if (goalRaw !== '') {
+            const goalVal = parseFloat(goalRaw.replace(/[^\d.-]/g, ''));
+            if (!isNaN(goalVal) && goalVal > 0) {
+              params.set(`burnGoal${i + 1}`, goalVal);
+              const customText = customTextInputs[i].value.trim();
+              if (customText) params.set(`customText${i + 1}`, customText);
+            }
+          }
+        }
+        params.set('colorPreset', selectedColorPresetIdTb);
+        params.set('bgOpacity', addBackgroundOpacityTb.toString());
+        generatedUrlElement.textContent = `${baseUrl}?${params.toString()}`;
+        copyBtnElement.style.display = 'block';
+        copyBtnElement.disabled = false;
+      } else {
+        generatedUrlElement.textContent = defaultUrlMessage;
+        copyBtnElement.style.display = 'none';
+        copyBtnElement.disabled = true;
+      }
+    }
+    async function copyToClipboard() {
+      if (!generatedUrlElement || copyBtnElement.disabled) return;
+      try {
+        await navigator.clipboard.writeText(generatedUrlElement.textContent);
+        copyBtnElement.innerHTML = '✅ Copied!';
+        setTimeout(() => { if (copyBtnElement) copyBtnElement.innerHTML = '📋 Copy'; }, 2000);
+      } catch (err) {
+        console.error('Failed to copy: ', err);
+      }
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      let configInitialized = false;
+      function assignElements() {
+        generatedUrlElement = document.getElementById('generatedUrl');
+        tokenAddressInput = document.getElementById('tokenAddress');
+        copyBtnElement = document.getElementById('copyBtn');
+        urlNoteElement = document.getElementById('urlNote');
+        tokenAddressErrorLabel = document.getElementById('tokenAddressErrorLabel');
+        tokenAddressErrorText = document.getElementById('tokenAddressErrorText');
+        for (let i = 1; i <= 3; i++) {
+          burnGoalInputs.push(document.getElementById(`burnGoal${i}`));
+          customTextInputs.push(document.getElementById(`customText${i}`));
+          burnGoalErrorLabels.push(document.getElementById(`burnGoalErrorLabel${i}`));
+          burnGoalErrorTexts.push(document.getElementById(`burnGoalErrorText${i}`));
+        }
+        colorPresetOptionsContainerTb = document.getElementById('colorPresetOptionsContainerTb');
+        addBackgroundOpacityCheckboxTb = document.getElementById('addBackgroundOpacityCheckboxTb');
+        tokenBurnPreviewBoxTb = document.getElementById('tokenBurnPreviewBoxTb');
+        backgroundOpacityOverlayTb = document.getElementById('backgroundOpacityOverlayTb');
+        previewTokenBurnDisplayTb = document.getElementById('previewTokenBurnDisplayTb');
+        previewGoalsListTb = document.getElementById('previewGoalsListTb');
+        previewProgressWrapperTb = document.getElementById('previewProgressWrapperTb');
+        previewProgressBarContainerTb = document.getElementById('previewProgressBarContainerTb');
+        previewProgressBarFillTb = document.getElementById('previewProgressBarFillTb');
+        previewProgressPercentTextTb = document.getElementById('previewProgressPercentTextTb');
+      }
+      function init() {
+        if (configInitialized) return;
+        assignElements();
+        if (!generatedUrlElement || !tokenAddressInput) return;
+        selectedColorPresetIdTb = 'light';
+        addBackgroundOpacityTb = false;
+        renderColorPresetOptionsTb();
+        renderBackgroundOpacityCheckboxTb();
+        updateTokenBurnPreviewColors();
+        generateUrl();
+        [tokenAddressInput, ...burnGoalInputs, ...customTextInputs].forEach(input => {
+          if (input) input.addEventListener('input', () => {
+            validateInputs();
+            generateUrl();
+            updateTokenBurnPreviewColors();
+          });
+        });
+        if (copyBtnElement) copyBtnElement.addEventListener('click', copyToClipboard);
+        validateInputs();
+        configInitialized = true;
+      }
+      init();
+    });
+    const navbarToggler = document.getElementById('navbarToggler'), mobileMenu = document.getElementById('mobileMenu');
+    if (navbarToggler && mobileMenu) {
+      navbarToggler.addEventListener('click', e => { e.stopPropagation(); mobileMenu.classList.remove('-translate-x-full'); mobileMenu.classList.add('translate-x-0'); });
+      mobileMenu.querySelectorAll('a').forEach(link => link.addEventListener('click', () => { mobileMenu.classList.remove('translate-x-0'); mobileMenu.classList.add('-translate-x-full'); }));
+      document.addEventListener('click', e => {
+        if (mobileMenu.classList.contains('translate-x-0') && !mobileMenu.contains(e.target) && !navbarToggler.contains(e.target)) {
+          mobileMenu.classList.remove('translate-x-0');
+          mobileMenu.classList.add('-translate-x-full');
+        }
+      });
+      mobileMenu.addEventListener('click', e => e.stopPropagation());
+    }
+  </script>
+</body>
+
+</html>

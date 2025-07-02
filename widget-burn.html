@@ -1,0 +1,312 @@
+<!doctype html>
+<html>
+
+<head>
+  <meta charset="utf-8" />
+  <style>
+    :root {
+      --token-burn-text-color: #ffffff;
+      --goal-text-color: #cbf8d8;
+      --progress-bar-fill-color: #cbf8d8;
+      --progress-percent-text-color: #ffffff;
+      --goal-reached-text-color: #a1c6ad;
+    }
+
+    html,
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: transparent;
+      font-family: 'Arial', sans-serif;
+      width: 600px;
+      height: 600px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      position: relative;
+    }
+
+    #background-opacity-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-image: url('./public/images/opaque-background.png');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      display: none;
+      z-index: -1;
+    }
+
+    #widget-container {
+      width: 100%;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      position: relative;
+      z-index: 1;
+    }
+
+    #token-burn-display {
+      font-size: 1.875rem;
+      line-height: 2.25rem;
+      font-weight: 700;
+      color: var(--token-burn-text-color);
+    }
+
+    #goals-list {
+      display: none;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+    }
+
+    #progress-section {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      display: none;
+    }
+
+    #tokenBurnProgress {
+      width: 70%;
+      height: 0.7rem;
+      margin-top: 0.5rem;
+      border-radius: 0.5rem;
+      overflow: hidden;
+      background-color: #e5e7eb;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    #tokenBurnProgress::-webkit-progress-bar {
+      background-color: #e5e7eb;
+    }
+
+    #tokenBurnProgress::-webkit-progress-value {
+      background-color: var(--progress-bar-fill-color);
+    }
+
+    #tokenBurnProgress::-moz-progress-bar {
+      background-color: var(--progress-bar-fill-color);
+    }
+
+    #progress-text {
+      font-size: 1.125rem;
+      line-height: 1.75rem;
+      font-weight: 600;
+      margin-top: 0.5rem;
+      color: var(--progress-percent-text-color);
+    }
+
+    #error-message {
+      color: #bf616a;
+      font-size: 1rem;
+      line-height: 1.5rem;
+      margin-top: 0.25rem;
+      display: none;
+    }
+
+    .goal-item {
+      font-size: 1.125rem;
+      line-height: 1.75rem;
+      font-weight: 600;
+    }
+
+    .goal-reached {
+      color: var(--goal-reached-text-color);
+      text-decoration: line-through;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="background-opacity-overlay"></div>
+  <div id="widget-container">
+    <div id="token-burn-display">Tokens Burnt: Loading...</div>
+    <div id="goals-list"></div>
+    <div id="progress-section">
+      <progress id="tokenBurnProgress" value="0" max="100"></progress>
+      <span id="progress-text">0%</span>
+    </div>
+    <div id="error-message">Error</div>
+  </div>
+  <script>
+    const displayElement = document.getElementById('token-burn-display');
+    const progressElement = document.getElementById('tokenBurnProgress');
+    const progressTextElement = document.getElementById('progress-text');
+    const goalsListElement = document.getElementById('goals-list');
+    const progressSectionElement = document.getElementById('progress-section');
+    const errorDiv = document.getElementById('error-message');
+    const backgroundOverlay = document.getElementById('background-opacity-overlay');
+
+    let currentBurnAmount = 0;
+    const goals = [];
+    const INITIAL_SUPPLY = 1_000_000_000;
+    let tokenAddress = '';
+
+    const colorPresets = {
+      light: {
+        tokenBurnText: '#FFFFFF',
+        goalText: '#cbf8d8',
+        progressBarFill: '#cbf8d8',
+        progressPercentText: '#FFFFFF',
+        goalReachedText: '#a1c6ad',
+      },
+      dark: {
+        tokenBurnText: '#000000',
+        goalText: '#8dff9d',
+        progressBarFill: '#8dff9d',
+        progressPercentText: '#000000',
+        goalReachedText: '#6abf7a',
+      },
+      bright: {
+        tokenBurnText: '#8dff9d',
+        goalText: '#ffe166',
+        progressBarFill: '#ffe166',
+        progressPercentText: '#FFFFFF',
+        goalReachedText: '#d9bd56',
+      },
+    };
+
+    function applyStyles(presetId = 'light', hasBgOpacity = false) {
+      const preset = colorPresets[presetId] || colorPresets.light;
+      backgroundOverlay.style.display = hasBgOpacity ? 'block' : 'none';
+      document.documentElement.style.setProperty('--token-burn-text-color', preset.tokenBurnText);
+      document.documentElement.style.setProperty('--goal-text-color', preset.goalText);
+      document.documentElement.style.setProperty('--progress-percent-text-color', preset.progressPercentText);
+      document.documentElement.style.setProperty('--progress-bar-fill-color', preset.progressBarFill);
+      document.documentElement.style.setProperty('--goal-reached-text-color', preset.goalReachedText);
+    }
+
+    function showError(message) {
+      displayElement.textContent = 'Error';
+      errorDiv.textContent = message;
+      errorDiv.style.display = 'block';
+      console.error(message);
+    }
+
+    function formatNumber(num) {
+      if (num >= 1_000_000_000) return `${(num / 1_000_000_000).toFixed(2)}B`;
+      if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(2)}M`;
+      if (num >= 1_000) return `${(num / 1_000).toFixed(0)}K`;
+      return num.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    }
+
+    function updateDisplay() {
+      displayElement.textContent = `Tokens Burnt: ${formatNumber(currentBurnAmount)}`;
+      if (goals.length > 0) {
+        goals.forEach((goal) => {
+          if (!goal.reached && currentBurnAmount >= goal.value) goal.reached = true;
+        });
+        goalsListElement.style.display = 'flex';
+        goalsListElement.innerHTML = '';
+        let nextGoal = null;
+        let prevGoalValue = 0;
+
+        goals.forEach((goal) => {
+          const goalDiv = document.createElement('div');
+          goalDiv.className = 'goal-item';
+          goalDiv.textContent = `${formatNumber(goal.value)} - ${goal.text}`;
+          if (goal.reached) {
+            goalDiv.classList.add('goal-reached');
+            prevGoalValue = goal.value;
+          } else {
+            goalDiv.style.color = 'var(--goal-text-color)';
+            if (!nextGoal) nextGoal = goal;
+          }
+          goalsListElement.appendChild(goalDiv);
+        });
+
+        if (nextGoal) {
+          progressSectionElement.style.display = 'flex';
+          const progress = Math.min(
+            ((currentBurnAmount - prevGoalValue) / (nextGoal.value - prevGoalValue)) * 100,
+            100,
+          );
+          progressElement.value = progress;
+          progressTextElement.textContent = `${progress.toFixed(0)}%`;
+        } else {
+          progressSectionElement.style.display = 'flex';
+          progressElement.value = 100;
+          progressTextElement.textContent = 'All Goals Reached!';
+        }
+      } else {
+        goalsListElement.style.display = 'none';
+        progressSectionElement.style.display = 'none';
+      }
+    }
+
+    async function fetchTokenSupply() {
+      if (!tokenAddress) return;
+      try {
+        const response = await fetch(`https://api.streamdotfun.com/v1/token-supply/${tokenAddress}`);
+        const data = await response.json();
+
+        if (!response.ok) {
+          console.error('Error from backend proxy:', data.error || `HTTP status ${response.status}`);
+          return;
+        }
+
+        if (data.error) {
+          console.error('Error from Solana API:', data.error.message || JSON.stringify(data.error));
+          return;
+        }
+
+        if (!data.result || !data.result.value || typeof data.result.value.uiAmountString === 'undefined') {
+          console.error('Invalid data structure from Solana API:', data);
+          return;
+        }
+
+        const currentSupply = parseFloat(data.result.value.uiAmountString);
+        console.log('currentSupply', currentSupply);
+        currentBurnAmount = INITIAL_SUPPLY - currentSupply;
+        console.log('currentBurnAmount', currentBurnAmount);
+        updateDisplay();
+        errorDiv.style.display = 'none';
+      } catch (error) {
+        console.error('Fetch error:', error.message);
+      }
+    }
+
+    function initialize() {
+      const params = new URLSearchParams(window.location.search);
+      tokenAddress = params.get('token');
+
+      if (!tokenAddress) {
+        showError('Token address missing in URL.');
+        return;
+      }
+
+      for (let i = 1; i <= 3; i++) {
+        const goalVal = params.get(`burnGoal${i}`);
+        if (goalVal) {
+          goals.push({
+            value: parseFloat(goalVal),
+            text: params.get(`customText${i}`) || `Burn goal ${i}`,
+            reached: false,
+          });
+        }
+      }
+
+      applyStyles(params.get('colorPreset'), params.get('bgOpacity') === 'true');
+
+      fetchTokenSupply();
+      setInterval(fetchTokenSupply, 10000);
+      updateDisplay();
+    }
+
+    initialize();
+  </script>
+</body>
+
+</html>
