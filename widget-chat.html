@@ -215,6 +215,7 @@
     const style = params.get('style') || 'pump-fun'; // 'classic' or 'pump-fun'
     const width = params.get('width') || '600';
     const height = params.get('height') || '600';
+    const removeAvatars = params.get('removeAvatars') === 'true';
 
     function setWidgetSize() {
       const root = document.documentElement;
@@ -336,13 +337,32 @@
 
     function isMessageBlacklisted(messageText) {
       if (blacklist.length === 0) return false;
+
+      let messageTextCleaned = messageText;
+
+      // 1. If it's a reply, ignore the initial @mention part for filtering.
+      if (messagePayload.replyPreview) {
+        const mentionMatch = messageTextCleaned.match(/^@\S+\s/);
+        if (mentionMatch) {
+          messageTextCleaned = messageTextCleaned.substring(mentionMatch[0].length);
+        }
+      }
+
       const lowerCaseMessage = messageText.toLowerCase();
+
+      // 2. Check for whole words, not substrings.
       for (const word of blacklist) {
-        if (lowerCaseMessage.includes(word)) {
-          console.log(`Filtering message because it contains blacklisted word: ${word}`);
+        // The blacklist words are already lowercased.
+        // We create a regex with word boundaries (\b) to match whole words.
+        const escapedWord = word.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+        const regex = new RegExp(`\\b${escapedWord}\\b`);
+
+        if (regex.test(lowerCaseMessage)) {
+          console.log(`Filtering message because it contains blacklisted word: "${word}"`);
           return true;
         }
       }
+
       return false;
     }
 
@@ -432,25 +452,28 @@
         messageElement.style.animation = 'none';
       }
 
-      // Create avatar
-      const avatar = document.createElement('img');
-      avatar.classList.add('avatar');
-      avatar.src = profile_image || '';
-      avatar.alt = displayUsername;
-      avatar.onerror = function () {
-        this.style.display = 'none';
-        const fallback = document.createElement('div');
-        fallback.classList.add('avatar');
-        fallback.style.backgroundColor = generateAvatarColor(username);
-        fallback.textContent = displayUsername.charAt(0).toUpperCase();
-        fallback.style.display = 'flex';
-        fallback.style.alignItems = 'center';
-        fallback.style.justifyContent = 'center';
-        fallback.style.fontSize = '0.875rem';
-        fallback.style.fontWeight = 'bold';
-        fallback.style.paddingTop = '0.125rem';
-        this.parentNode.insertBefore(fallback, this);
-      };
+      if (!removeAvatars) {
+        // Create avatar
+        const avatar = document.createElement('img');
+        avatar.classList.add('avatar');
+        avatar.src = profile_image || '';
+        avatar.alt = displayUsername;
+        avatar.onerror = function () {
+          this.style.display = 'none';
+          const fallback = document.createElement('div');
+          fallback.classList.add('avatar');
+          fallback.style.backgroundColor = generateAvatarColor(username);
+          fallback.textContent = displayUsername.charAt(0).toUpperCase();
+          fallback.style.display = 'flex';
+          fallback.style.alignItems = 'center';
+          fallback.style.justifyContent = 'center';
+          fallback.style.fontSize = '0.875rem';
+          fallback.style.fontWeight = 'bold';
+          fallback.style.paddingTop = '0.125rem';
+          this.parentNode.insertBefore(fallback, this);
+        };
+        messageElement.appendChild(avatar);
+      }
 
       // Create message content
       const messageContent = document.createElement('div');
@@ -491,8 +514,6 @@
       } else {
         messageTextElement.textContent = message;
       }
-
-      messageElement.appendChild(avatar);
 
       if (style === 'classic') {
         const separator = document.createTextNode(': ');

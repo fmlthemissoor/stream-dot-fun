@@ -244,6 +244,20 @@
     #chat-preview-wrapper .username-color-7 {
       color: #f0e68c;
     }
+
+    .checkbox-custom-pink:checked {
+      /* Sets the checkbox background to custom pink */
+      --chkbg: #af1f5a;
+      /* Sets the checkmark color to white */
+      --chkfg: #ffffff;
+      /* Ensures border matches the pink background */
+      border-color: #af1f5a;
+    }
+
+    .checkbox-custom-pink:checked:hover {
+      background-color: #9d1b50;
+      border-color: #9d1b50;
+    }
   </style>
 </head>
 
@@ -392,6 +406,19 @@
               <span class="label-text-alt text-config-help-text">Min: 200x100. Defaults to 600x600 if empty.</span>
             </label>
           </div>
+          <!-- Section 5: Misc -->
+          <div>
+            <h2 class="text-xl font-semibold mb-4 text-white">
+              5. Misc <span class="text-base font-normal text-gray-400">(optional)</span>
+            </h2>
+            <div class="form-control">
+              <label class="cursor-pointer label justify-start gap-4">
+                <input type="checkbox" id="removeAvatars"
+                  class="checkbox checkbox-custom-pink bg-config-input-bg border-config-input-border" />
+                <span class="label-text text-white text-base">Remove Avatars</span>
+              </label>
+            </div>
+          </div>
         </div>
         <!-- URL Section -->
         <div
@@ -455,6 +482,7 @@
     const widgetWidthErrorText = document.getElementById('widgetWidthErrorText');
     const widgetHeightErrorLabel = document.getElementById('widgetHeightErrorLabel');
     const widgetHeightErrorText = document.getElementById('widgetHeightErrorText');
+    const removeAvatarsCheckbox = document.getElementById('removeAvatars');
     const userColorMap = {};
     let nextColorIndex = 0;
     let blacklistWords = [];
@@ -718,6 +746,10 @@
           params.set('height', height);
         }
 
+        if (removeAvatarsCheckbox.checked) {
+          params.set('removeAvatars', 'true');
+        }
+
         const finalUrl = `${baseUrl}?${params.toString()}`;
 
         generatedUrlElement.textContent = finalUrl;
@@ -897,24 +929,27 @@
 
       if (!animate) messageElement.style.animation = 'none';
 
-      const avatar = document.createElement('img');
-      avatar.classList.add('avatar');
-      avatar.src = profile_image || '';
-      avatar.alt = displayUsername;
-      avatar.onerror = function () {
-        this.style.display = 'none';
-        const fallback = document.createElement('div');
-        fallback.classList.add('avatar');
-        fallback.style.backgroundColor = generateAvatarColor(username);
-        fallback.textContent = displayUsername.charAt(0).toUpperCase();
-        fallback.style.display = 'flex';
-        fallback.style.alignItems = 'center';
-        fallback.style.justifyContent = 'center';
-        fallback.style.fontSize = '0.875rem';
-        fallback.style.fontWeight = 'bold';
-        fallback.style.paddingTop = '0.125rem';
-        this.parentNode.insertBefore(fallback, this);
-      };
+      let avatarElement = null;
+      if (!removeAvatarsCheckbox.checked) {
+        avatarElement = document.createElement('img');
+        avatarElement.classList.add('avatar');
+        avatarElement.src = profile_image || '';
+        avatarElement.alt = displayUsername;
+        avatarElement.onerror = function () {
+          this.style.display = 'none';
+          const fallback = document.createElement('div');
+          fallback.classList.add('avatar');
+          fallback.style.backgroundColor = generateAvatarColor(username);
+          fallback.textContent = displayUsername.charAt(0).toUpperCase();
+          fallback.style.display = 'flex';
+          fallback.style.alignItems = 'center';
+          fallback.style.justifyContent = 'center';
+          fallback.style.fontSize = '0.875rem';
+          fallback.style.fontWeight = 'bold';
+          fallback.style.paddingTop = '0.125rem';
+          this.parentNode.insertBefore(fallback, this);
+        };
+      }
 
       if (!userColorMap.hasOwnProperty(username)) {
         userColorMap[username] = nextColorIndex++;
@@ -949,7 +984,7 @@
 
         const separator = document.createTextNode(': ');
 
-        messageElement.appendChild(avatar); // avatar
+        if (avatarElement) messageElement.appendChild(avatarElement); // avatar
         messageElement.appendChild(usernameElement); // username
         messageElement.appendChild(separator); // :
         messageElement.appendChild(messageTextElement); // message
@@ -983,7 +1018,7 @@
 
         messageContent.appendChild(messageHeader);
         messageContent.appendChild(messageTextElement);
-        messageElement.appendChild(avatar);
+        if (avatarElement) messageElement.appendChild(avatarElement);
         messageElement.appendChild(messageContent);
       }
 
@@ -1070,6 +1105,13 @@
       }
       if (widgetHeightInput) {
         widgetHeightInput.addEventListener('input', generateUrl);
+      }
+
+      if (removeAvatarsCheckbox) {
+        removeAvatarsCheckbox.addEventListener('change', () => {
+          updatePreviewStyle();
+          generateUrl();
+        });
       }
 
       window.addEventListener('resize', updatePreviewDimensions);
