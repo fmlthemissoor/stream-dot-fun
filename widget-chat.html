@@ -287,14 +287,14 @@
           // Backend sends messages sorted oldest to newest.
           // We append them, so they appear in correct order with flex-direction: column.
           message.data.forEach((msg) => {
-            if (!isMessageBlacklisted(msg.message)) {
+            if (!isMessageBlacklisted(msg)) {
               addMessageToChat(msg, false, false); // Add without trimming
             }
           });
           trimOverflowingMessages(); // Trim once after all are added
         } else if (message.type === 'newMessage') {
           console.log('📨 New message:', message.data);
-          if (!isMessageBlacklisted(message.data.message)) {
+          if (!isMessageBlacklisted(message.data)) {
             addMessageToChat(message.data, true, true);
           }
         } else if (message.type === 'messageDeleted') {
@@ -309,7 +309,7 @@
           }
           nextColorIndex = 0;
           message.data.forEach((msg) => {
-            if (!isMessageBlacklisted(msg.message)) {
+            if (!isMessageBlacklisted(msg)) {
               addMessageToChat(msg, false, false);
             }
           });
@@ -335,10 +335,10 @@
       }
     }
 
-    function isMessageBlacklisted(messageText) {
+    function isMessageBlacklisted(messagePayload) {
       if (blacklist.length === 0) return false;
 
-      let messageTextCleaned = messageText;
+      let messageTextCleaned = messagePayload.message;
 
       // 1. If it's a reply, ignore the initial @mention part for filtering.
       if (messagePayload.replyPreview) {
@@ -348,7 +348,7 @@
         }
       }
 
-      const lowerCaseMessage = messageText.toLowerCase();
+      const lowerCaseMessage = messageTextCleaned.toLowerCase();
 
       // 2. Check for whole words, not substrings.
       for (const word of blacklist) {
