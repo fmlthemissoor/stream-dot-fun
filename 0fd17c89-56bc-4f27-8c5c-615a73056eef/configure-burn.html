@@ -466,7 +466,7 @@
       const tokenAddress = tokenAddressInput.value.trim();
       urlNoteElement.textContent = '';
       if (tokenAddress && inputsAreValid) {
-        const baseUrl = window.location.href.replace('configure-burn.html', 'widget-burn.html');
+        const baseUrl = 'https://www.streamdotfun.com/widget-burn';
         const params = new URLSearchParams();
         params.set('token', tokenAddress);
         for (let i = 0; i < 3; i++) {
