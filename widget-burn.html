@@ -402,7 +402,15 @@
 
         if (highestGoal > 0) {
           progressSectionElement.style.display = 'flex';
-          const progress = Math.min((currentBurnAmount / highestGoal) * 100, 100);
+          const progressBarSpan = highestGoal - initialValue;
+          let progress = 0;
+          if (progressBarSpan > 0) {
+            const currentProgress = currentBurnAmount - initialValue;
+            progress = (currentProgress / progressBarSpan) * 100;
+          } else if (currentBurnAmount >= highestGoal) {
+            progress = 100;
+          }
+          progress = Math.max(0, Math.min(progress, 100));
           progressBarElement.style.width = `${progress}%`;
 
           if (currentBurnAmount >= highestGoal) {
@@ -441,7 +449,7 @@
         }
 
         const currentSupply = parseFloat(data.result.value.uiAmountString);
-        const newBurnAmount = INITIAL_SUPPLY - currentSupply - initialAmountBurned + initialValue;
+        const newBurnAmount = INITIAL_SUPPLY - currentSupply - initialAmountBurned;
 
         console.log('lastBurnAmount', lastBurnAmount);
         console.log('newBurnAmount', newBurnAmount);
