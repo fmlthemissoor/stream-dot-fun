@@ -290,6 +290,7 @@
     }
 
     function formatBaseddNumber(num, numberDecimals = 1) {
+      num = Math.abs(num);
       if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(numberDecimals)}M`;
       if (num >= 1_000) return `${(num / 1_000).toFixed(numberDecimals)}K`;
       return num.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
