@@ -115,6 +115,21 @@
     #previewProgressBarContainerTb {
       background-color: #e5e7eb;
     }
+
+    #burnNotificationTb {
+      opacity: 0;
+      transform: scale(0.8);
+      transition:
+        opacity 0.2s ease-out,
+        transform 0.2s ease-out;
+      pointer-events: none;
+    }
+
+    #burnNotificationTb.visible {
+      opacity: 1;
+      transform: scale(1);
+      pointer-events: auto;
+    }
   </style>
 </head>
 
@@ -283,7 +298,7 @@
             class="relative aspect-square w-full max-w-xs mx-auto rounded-lg border-2 border-custom-pink flex flex-col items-center justify-center p-4"
             style="min-height: 200px">
             <div id="backgroundOpacityOverlayTb"></div>
-            <div class="relative z-10 w-full flex flex-col items-center justify-center text-center space-y-4">
+            <div class="relative z-10 w-full flex flex-col items-center justify-center text-center space-y-2">
               <div id="previewTokenBurnDisplayTb" class="block text-2xl font-bold leading-tight"></div>
               <div id="previewProgressWrapperTb" class="w-full flex flex-col items-center justify-center">
                 <div id="previewProgressBarContainerTb" class="w-[70%] rounded-full h-3 my-1 overflow-hidden">
@@ -294,8 +309,7 @@
                 <span id="previewProgressPercentTextTb" class="block text-lg font-semibold mt-1">60%</span>
               </div>
               <div id="previewGoalsListTb" class="text-base space-y-1"></div>
-              <div id="burnNotificationTb" class="flex items-center justify-center space-x-2" style="display: none;">
-              </div>
+              <div id="burnNotificationTb" class="flex items-center justify-center space-x-2"></div>
             </div>
           </div>
         </div>
@@ -371,9 +385,9 @@
         <img src="../public/images/flame_black.png" alt="flame" class="h-6 w-auto">
         <span class="font-semibold text-xl" style="color: #000000;">${formattedAmount} $BASEDD</span>
       `;
-      burnNotificationTb.style.display = 'flex';
+      burnNotificationTb.classList.add('visible');
       setTimeout(() => {
-        burnNotificationTb.style.display = 'none';
+        burnNotificationTb.classList.remove('visible');
       }, 2000);
     }
     function debounce(func, delay) {
@@ -549,10 +563,12 @@
           previewProgressPercentTextTb.style.display = 'none';
 
           previewProgressBarFillTb.classList.remove('rounded-full', 'flex', 'items-center', 'justify-center');
+          previewProgressBarFillTb.classList.add('flex', 'items-center', 'justify-end');
           previewProgressBarFillTb.style.position = 'relative';
           previewProgressBarFillTb.style.overflow = 'hidden';
           if (!previewProgressBarFillTb.querySelector('img')) {
-            previewProgressBarFillTb.innerHTML = '<img src="../public/images/BURN_text.png" class="absolute right-0 top-0 h-full" style="image-rendering: pixelated; width: auto; max-width: none;">';
+            previewProgressBarFillTb.innerHTML =
+              '<img src="../public/images/BURN_text.png" class="h-8" style="image-rendering: pixelated; width: auto; max-width: none;">';
           }
         } else {
           tokenBurnPreviewBoxTb.classList.add('aspect-square');
@@ -593,7 +609,7 @@
           if (selectedColorPresetIdTb === 'basedd') {
             const hasCustomTexts = goalData.some(g => g.text);
             if (hasCustomTexts) {
-              previewGoalsListTb.className = 'text-base w-full flex flex-col items-start space-y-2';
+              previewGoalsListTb.className = 'text-base w-full flex flex-col items-start';
               goalData.forEach(goal => {
                 const isReached = exampleBurnAmount >= goal.value;
                 const goalElement = document.createElement('div');
