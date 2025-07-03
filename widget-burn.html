@@ -441,6 +441,8 @@
         const currentSupply = parseFloat(data.result.value.uiAmountString);
         const newBurnAmount = INITIAL_SUPPLY - currentSupply - initialAmountBurned;
 
+        console.log('lastBurnAmount', lastBurnAmount);
+        console.log('newBurnAmount', newBurnAmount);
         if (selectedColorPresetId === 'basedd' && lastBurnAmount !== null && newBurnAmount > lastBurnAmount) {
           const burntSinceLast = newBurnAmount - lastBurnAmount;
           if (burntSinceLast > 0) {
@@ -487,7 +489,7 @@
       applyStyles(params.get('colorPreset'), params.get('bgOpacity') === 'true');
 
       fetchTokenSupply();
-      setInterval(fetchTokenSupply, 10000);
+      setInterval(fetchTokenSupply, 5000);
       updateDisplay();
     }
 
