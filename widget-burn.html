@@ -15,15 +15,12 @@
     html,
     body {
       margin: 0;
-      overflow: hidden;
       background: transparent;
       font-family: 'Arial', sans-serif;
       width: 600px;
-      height: 600px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
       font-size: 24px;
       position: relative;
     }
@@ -119,6 +116,24 @@
       color: var(--goal-reached-text-color);
       text-decoration: line-through;
     }
+
+    #burn-notification {
+      min-height: 2rem;
+      opacity: 0;
+      transform: scale(0.8);
+      transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+
+    #burn-notification.visible {
+      opacity: 1;
+      transform: scale(1);
+      pointer-events: auto;
+    }
   </style>
 </head>
 
@@ -133,6 +148,7 @@
       <span id="progress-text">0%</span>
     </div>
     <div id="goals-list"></div>
+    <div id="burn-notification"></div>
     <div id="error-message">Error</div>
   </div>
   <script>
@@ -144,6 +160,7 @@
     const progressSectionElement = document.getElementById('progress-section');
     const errorDiv = document.getElementById('error-message');
     const backgroundOverlay = document.getElementById('background-opacity-overlay');
+    const burnNotificationElement = document.getElementById('burn-notification');
 
     const SVG_SIZE = 72;
     const checkboxCheckedSvg = (size = SVG_SIZE) =>
@@ -152,6 +169,7 @@
       `<svg id="Checkbox--Streamline-Carbon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" height="${size}" width="${size}"><title>checkbox</title><path d="M13 2H3a1 1 0 0 0 -1 1v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1 -1V3a1 1 0 0 0 -1 -1ZM3 13V3h10v10Z" fill="#000000" stroke-width="0.5"></path><path id="_Transparent_Rectangle_" d="M0 0h16v16H0Z" fill="none" stroke-width="0.5"></path></svg>`;
 
     let currentBurnAmount = 0;
+    let lastBurnAmount = null;
     const goals = [];
     const INITIAL_SUPPLY = 1_000_000_000;
     let tokenAddress = '';
@@ -242,6 +260,19 @@
 
         progressTextElement.style.display = 'block';
       }
+    }
+
+    function showBurnNotification(amount) {
+      if (!burnNotificationElement) return;
+      const formattedAmount = formatBaseddNumber(amount);
+      burnNotificationElement.innerHTML = `
+        <img src="./public/images/flame_black.png" alt="flame" style="height: 1.5rem; width: auto;">
+        <span style="font-weight: 600; font-size: 1.25rem; color: #000000;">${formattedAmount} $BASEDD</span>
+      `;
+      burnNotificationElement.classList.add('visible');
+      setTimeout(() => {
+        burnNotificationElement.classList.remove('visible');
+      }, 2000);
     }
 
     function showError(message) {
@@ -408,9 +439,16 @@
         }
 
         const currentSupply = parseFloat(data.result.value.uiAmountString);
-        console.log('currentSupply', currentSupply);
-        currentBurnAmount = INITIAL_SUPPLY - currentSupply - initialAmountBurned;
-        console.log('currentBurnAmount', currentBurnAmount);
+        const newBurnAmount = INITIAL_SUPPLY - currentSupply - initialAmountBurned;
+
+        if (selectedColorPresetId === 'basedd' && lastBurnAmount !== null && newBurnAmount > lastBurnAmount) {
+          const burntSinceLast = newBurnAmount - lastBurnAmount;
+          if (burntSinceLast > 0) {
+            showBurnNotification(burntSinceLast);
+          }
+        }
+        currentBurnAmount = newBurnAmount;
+        lastBurnAmount = newBurnAmount;
         updateDisplay();
         errorDiv.style.display = 'none';
       } catch (error) {
