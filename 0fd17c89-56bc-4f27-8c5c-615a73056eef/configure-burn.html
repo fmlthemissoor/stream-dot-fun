@@ -208,6 +208,16 @@
           </div>
         </div>
         <div>
+          <h2 class="text-xl font-semibold mb-4 text-white">2. Initial value (Optional)</h2>
+          <div class="form-control w-full">
+            <input type="text" id="initialValue" placeholder="e.g., 10000"
+              class="input w-full bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+            <label class="label" id="initialValueErrorLabel" style="display: none">
+              <span class="label-text-alt text-rose-500 ml-2 text-base" id="initialValueErrorText"></span>
+            </label>
+          </div>
+        </div>
+        <div>
           <h2 class="text-xl font-semibold mb-4 text-white">Amount of Previously Burned Tokens to Ignore (Optional)</h2>
           <div class="form-control w-full">
             <input type="text" id="initialAmountBurned" placeholder="e.g., 1000000"
@@ -331,6 +341,7 @@
     const defaultUrlMessage = 'Complete the configuration to generate the widget link.';
     let generatedUrlElement, tokenAddressInput, copyBtnElement, urlNoteElement;
     let tokenAddressErrorLabel, tokenAddressErrorText;
+    let initialValueInput, initialValueErrorLabel, initialValueErrorText;
     let initialAmountBurnedInput, initialAmountBurnedErrorLabel, initialAmountBurnedErrorText, initialAmountBurnedHelpLabel, initialAmountBurnedHelpText;
     const MAX_GOALS = 5;
     const burnGoalInputs = [], customTextInputs = [], burnGoalErrorLabels = [], burnGoalErrorTexts = [];
@@ -410,6 +421,20 @@
         tokenAddressErrorText.textContent = 'Token address is required.';
         tokenAddressInput.classList.add('input-error', 'border-error');
         isValid = false;
+      }
+
+      initialValueErrorLabel.style.display = 'none';
+      initialValueErrorText.textContent = '';
+      initialValueInput.classList.remove('input-error', 'border-error');
+      const initialValueRaw = initialValueInput.value.trim();
+      if (initialValueRaw) {
+        const initialValueVal = parseFloat(initialValueRaw.replace(/[^\d.-]/g, ''));
+        if (isNaN(initialValueVal) || initialValueVal < 0) {
+          initialValueErrorLabel.style.display = 'block';
+          initialValueErrorText.textContent = 'Initial value must be a non-negative number.';
+          initialValueInput.classList.add('input-error', 'border-error');
+          isValid = false;
+        }
       }
 
       initialAmountBurnedErrorLabel.style.display = 'none';
@@ -698,6 +723,14 @@
         const params = new URLSearchParams();
         params.set('token', tokenAddress);
 
+        const initialValueRaw = initialValueInput.value.trim();
+        if (initialValueRaw) {
+          const initialValueVal = parseFloat(initialValueRaw.replace(/[^\d.-]/g, ''));
+          if (!isNaN(initialValueVal) && initialValueVal >= 0) {
+            params.set('initialValue', initialValueVal);
+          }
+        }
+
         const initialAmountRaw = initialAmountBurnedInput.value.trim();
         if (initialAmountRaw) {
           const initialAmountVal = parseFloat(initialAmountRaw.replace(/[^\d.-]/g, ''));
@@ -774,6 +807,9 @@
         urlNoteElement = document.getElementById('urlNote');
         tokenAddressErrorLabel = document.getElementById('tokenAddressErrorLabel');
         tokenAddressErrorText = document.getElementById('tokenAddressErrorText');
+        initialValueInput = document.getElementById('initialValue');
+        initialValueErrorLabel = document.getElementById('initialValueErrorLabel');
+        initialValueErrorText = document.getElementById('initialValueErrorText');
         initialAmountBurnedInput = document.getElementById('initialAmountBurned');
         initialAmountBurnedErrorLabel = document.getElementById('initialAmountBurnedErrorLabel');
         initialAmountBurnedErrorText = document.getElementById('initialAmountBurnedErrorText');
@@ -809,7 +845,7 @@
         generateUrl();
         const debouncedFetch = debounce(fetchInitialBurnAmount, 500);
 
-        [tokenAddressInput, initialAmountBurnedInput, ...burnGoalInputs, ...customTextInputs].forEach(input => {
+        [tokenAddressInput, initialValueInput, initialAmountBurnedInput, ...burnGoalInputs, ...customTextInputs].forEach(input => {
           if (input) input.addEventListener('input', () => {
             validateInputs();
             generateUrl();

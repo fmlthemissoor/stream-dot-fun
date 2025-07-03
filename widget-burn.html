@@ -173,6 +173,7 @@
     const goals = [];
     const INITIAL_SUPPLY = 1_000_000_000;
     let tokenAddress = '';
+    let initialValue = 0;
     let initialAmountBurned = 0;
     let selectedColorPresetId = 'light';
 
@@ -440,7 +441,7 @@
         }
 
         const currentSupply = parseFloat(data.result.value.uiAmountString);
-        const newBurnAmount = INITIAL_SUPPLY - currentSupply - initialAmountBurned;
+        const newBurnAmount = INITIAL_SUPPLY - currentSupply - initialAmountBurned + initialValue;
 
         console.log('lastBurnAmount', lastBurnAmount);
         console.log('newBurnAmount', newBurnAmount);
@@ -466,6 +467,14 @@
       if (!tokenAddress) {
         showError('Token address missing in URL.');
         return;
+      }
+
+      const initialValueRaw = params.get('initialValue');
+      if (initialValueRaw) {
+        const parsedAmount = parseFloat(initialValueRaw);
+        if (!isNaN(parsedAmount) && parsedAmount >= 0) {
+          initialValue = parsedAmount;
+        }
       }
 
       const initialAmountBurnedRaw = params.get('initialAmountBurned');
