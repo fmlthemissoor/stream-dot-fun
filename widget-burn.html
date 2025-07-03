@@ -77,27 +77,20 @@
       display: none;
     }
 
-    #tokenBurnProgress {
+    #tokenBurnProgressContainer {
       width: 70%;
       height: 0.7rem;
       margin-top: 0.5rem;
       border-radius: 0.5rem;
       overflow: hidden;
       background-color: #e5e7eb;
-      -webkit-appearance: none;
-      appearance: none;
     }
 
-    #tokenBurnProgress::-webkit-progress-bar {
-      background-color: #e5e7eb;
-    }
-
-    #tokenBurnProgress::-webkit-progress-value {
+    #tokenBurnProgressBar {
+      height: 100%;
       background-color: var(--progress-bar-fill-color);
-    }
-
-    #tokenBurnProgress::-moz-progress-bar {
-      background-color: var(--progress-bar-fill-color);
+      width: 0%;
+      transition: width 0.5s ease-in-out;
     }
 
     #progress-text {
@@ -133,26 +126,37 @@
   <div id="background-opacity-overlay"></div>
   <div id="widget-container">
     <div id="token-burn-display">Tokens Burnt: Loading...</div>
-    <div id="goals-list"></div>
     <div id="progress-section">
-      <progress id="tokenBurnProgress" value="0" max="100"></progress>
+      <div id="tokenBurnProgressContainer">
+        <div id="tokenBurnProgressBar"></div>
+      </div>
       <span id="progress-text">0%</span>
     </div>
+    <div id="goals-list"></div>
     <div id="error-message">Error</div>
   </div>
   <script>
     const displayElement = document.getElementById('token-burn-display');
-    const progressElement = document.getElementById('tokenBurnProgress');
+    const progressContainerElement = document.getElementById('tokenBurnProgressContainer');
+    const progressBarElement = document.getElementById('tokenBurnProgressBar');
     const progressTextElement = document.getElementById('progress-text');
     const goalsListElement = document.getElementById('goals-list');
     const progressSectionElement = document.getElementById('progress-section');
     const errorDiv = document.getElementById('error-message');
     const backgroundOverlay = document.getElementById('background-opacity-overlay');
 
+    const SVG_SIZE = 72;
+    const checkboxCheckedSvg = (size = SVG_SIZE) =>
+      `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" id="Check-Box--Streamline-Outlined-Material" height="${size}" width="${size}"><g id="check-box"><path id="Vector" d="M10.475 15.975 17.7 8.75l-1.075 -1.075 -6.15 6.15L7.5 10.85l-1.075 1.075 4.05 4.05ZM4.5 21c-0.4 0 -0.75 -0.15 -1.05 -0.45 -0.3 -0.3 -0.45 -0.65 -0.45 -1.05V4.5c0 -0.4 0.15 -0.75 0.45 -1.05C3.75 3.15 4.1 3 4.5 3h15c0.4 0 0.75 0.15 1.05 0.45 0.3 0.3 0.45 0.65 0.45 1.05v15c0 0.4 -0.15 0.75 -0.45 1.05 -0.3 0.3 -0.65 0.45 -1.05 0.45H4.5Zm0 -1.5h15V4.5H4.5v15Z" fill="#000000" stroke-width="0.5"></path></g></svg>`;
+    const checkboxEmptySvg = (size = SVG_SIZE) =>
+      `<svg id="Checkbox--Streamline-Carbon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" height="${size}" width="${size}"><title>checkbox</title><path d="M13 2H3a1 1 0 0 0 -1 1v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1 -1V3a1 1 0 0 0 -1 -1ZM3 13V3h10v10Z" fill="#000000" stroke-width="0.5"></path><path id="_Transparent_Rectangle_" d="M0 0h16v16H0Z" fill="none" stroke-width="0.5"></path></svg>`;
+
     let currentBurnAmount = 0;
     const goals = [];
     const INITIAL_SUPPLY = 1_000_000_000;
     let tokenAddress = '';
+    let initialAmountBurned = 0;
+    let selectedColorPresetId = 'light';
 
     const colorPresets = {
       light: {
@@ -176,9 +180,17 @@
         progressPercentText: '#FFFFFF',
         goalReachedText: '#d9bd56',
       },
+      basedd: {
+        tokenBurnText: '#000000',
+        goalText: '#000000',
+        progressBarFill: '#FFFFFF',
+        progressPercentText: '#000000',
+        goalReachedText: '#000000',
+      },
     };
 
     function applyStyles(presetId = 'light', hasBgOpacity = false) {
+      selectedColorPresetId = presetId;
       const preset = colorPresets[presetId] || colorPresets.light;
       backgroundOverlay.style.display = hasBgOpacity ? 'block' : 'none';
       document.documentElement.style.setProperty('--token-burn-text-color', preset.tokenBurnText);
@@ -186,6 +198,50 @@
       document.documentElement.style.setProperty('--progress-percent-text-color', preset.progressPercentText);
       document.documentElement.style.setProperty('--progress-bar-fill-color', preset.progressBarFill);
       document.documentElement.style.setProperty('--goal-reached-text-color', preset.goalReachedText);
+
+      const widgetContainer = document.getElementById('widget-container');
+      if (presetId === 'basedd') {
+        widgetContainer.style.fontFamily = 'Impact, sans-serif';
+      } else {
+        widgetContainer.style.fontFamily = '';
+      }
+
+      if (presetId === 'basedd') {
+        progressContainerElement.style.width = '90%';
+        progressContainerElement.style.height = '2.5rem';
+        progressContainerElement.style.backgroundColor = '#000000';
+        progressContainerElement.style.border = '2px solid #000000';
+        progressContainerElement.style.borderRadius = '0';
+        progressContainerElement.style.overflow = 'hidden';
+
+        progressBarElement.style.backgroundColor = preset.progressBarFill;
+        progressBarElement.style.display = 'flex';
+        progressBarElement.style.alignItems = 'center';
+        progressBarElement.style.justifyContent = 'flex-end';
+        progressBarElement.style.borderRadius = '0';
+        progressBarElement.style.overflow = 'hidden';
+        progressBarElement.style.position = 'relative';
+        if (!progressBarElement.querySelector('img')) {
+          progressBarElement.innerHTML =
+            '<img src="./public/images/BURN_text.png" style="height: 2rem; image-rendering: pixelated; width: auto; max-width: none;">';
+        }
+
+        progressTextElement.style.display = 'none';
+      } else {
+        progressContainerElement.style.width = '70%';
+        progressContainerElement.style.height = '0.7rem';
+        progressContainerElement.style.backgroundColor = '#e5e7eb';
+        progressContainerElement.style.border = 'none';
+        progressContainerElement.style.borderRadius = '0.5rem';
+
+        progressBarElement.style.backgroundColor = preset.progressBarFill;
+        progressBarElement.style.display = 'block';
+        progressBarElement.style.position = 'static';
+        progressBarElement.style.borderRadius = '0.5rem';
+        progressBarElement.innerHTML = '';
+
+        progressTextElement.style.display = 'block';
+      }
     }
 
     function showError(message) {
@@ -202,43 +258,127 @@
       return num.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
     }
 
+    function formatBaseddNumber(num, numberDecimals = 1) {
+      if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(numberDecimals)}M`;
+      if (num >= 1_000) return `${(num / 1_000).toFixed(numberDecimals)}K`;
+      return num.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    }
+
     function updateDisplay() {
-      displayElement.textContent = `Tokens Burnt: ${formatNumber(currentBurnAmount)}`;
+      if (selectedColorPresetId === 'basedd') {
+        displayElement.textContent = `${formatBaseddNumber(currentBurnAmount)} $BASEDD BURNT`;
+      } else {
+        displayElement.textContent = `Tokens Burnt: ${formatNumber(currentBurnAmount)}`;
+      }
       if (goals.length > 0) {
         goals.forEach((goal) => {
           if (!goal.reached && currentBurnAmount >= goal.value) goal.reached = true;
         });
         goalsListElement.style.display = 'flex';
         goalsListElement.innerHTML = '';
-        let nextGoal = null;
-        let prevGoalValue = 0;
 
-        goals.forEach((goal) => {
-          const goalDiv = document.createElement('div');
-          goalDiv.className = 'goal-item';
-          goalDiv.textContent = `${formatNumber(goal.value)} - ${goal.text}`;
-          if (goal.reached) {
-            goalDiv.classList.add('goal-reached');
-            prevGoalValue = goal.value;
+        if (selectedColorPresetId === 'basedd') {
+          const hasCustomTexts = goals.some((g) => g.text);
+          if (hasCustomTexts) {
+            goalsListElement.style.flexDirection = 'column';
+            goalsListElement.style.alignItems = 'flex-start';
+            goalsListElement.style.width = '90%';
+            goalsListElement.style.gap = '0';
+            goals.forEach((goal) => {
+              const isReached = currentBurnAmount >= goal.value;
+              const goalElement = document.createElement('div');
+
+              const topRow = document.createElement('div');
+              topRow.style.display = 'flex';
+              topRow.style.alignItems = 'center';
+              topRow.style.gap = '0.5rem';
+              topRow.style.textAlign = 'left';
+
+              const checkbox = document.createElement('div');
+              checkbox.innerHTML = isReached ? checkboxCheckedSvg() : checkboxEmptySvg();
+              topRow.appendChild(checkbox);
+
+              const goalTextElement = document.createElement('div');
+              goalTextElement.style.fontWeight = '600';
+              goalTextElement.style.fontSize = '1.25rem';
+              goalTextElement.textContent = goal.text;
+              goalTextElement.style.color = 'var(--goal-text-color)';
+              topRow.appendChild(goalTextElement);
+
+              goalElement.appendChild(topRow);
+
+              const goalValueElement = document.createElement('div');
+              goalValueElement.style.fontSize = '0.875rem';
+              goalValueElement.style.fontWeight = '600';
+              goalValueElement.style.textAlign = 'center';
+              goalValueElement.style.marginTop = '-0.25rem';
+              goalValueElement.style.width = '3rem';
+              goalValueElement.textContent = formatBaseddNumber(goal.value, 0);
+              goalValueElement.style.color = '#000000';
+              goalElement.appendChild(goalValueElement);
+
+              goalsListElement.appendChild(goalElement);
+            });
           } else {
-            goalDiv.style.color = 'var(--goal-text-color)';
-            if (!nextGoal) nextGoal = goal;
-          }
-          goalsListElement.appendChild(goalDiv);
-        });
+            goalsListElement.style.flexDirection = 'row';
+            goalsListElement.style.justifyContent = 'space-between';
+            goalsListElement.style.alignItems = 'flex-start';
+            goalsListElement.style.width = '90%';
+            goals.forEach((goal) => {
+              const isReached = currentBurnAmount >= goal.value;
+              const goalContainer = document.createElement('div');
+              goalContainer.style.display = 'flex';
+              goalContainer.style.flexDirection = 'column';
+              goalContainer.style.alignItems = 'center';
 
-        if (nextGoal) {
-          progressSectionElement.style.display = 'flex';
-          const progress = Math.min(
-            ((currentBurnAmount - prevGoalValue) / (nextGoal.value - prevGoalValue)) * 100,
-            100,
-          );
-          progressElement.value = progress;
-          progressTextElement.textContent = `${progress.toFixed(0)}%`;
+              const checkbox = document.createElement('div');
+              checkbox.innerHTML = isReached ? checkboxCheckedSvg() : checkboxEmptySvg();
+              goalContainer.appendChild(checkbox);
+
+              const goalValueElement = document.createElement('div');
+              goalValueElement.style.fontSize = '0.875rem';
+              goalValueElement.style.fontWeight = '600';
+              goalValueElement.style.marginTop = '-0.25rem';
+              goalValueElement.style.width = '3rem';
+              goalValueElement.textContent = formatBaseddNumber(goal.value, 0);
+              goalValueElement.style.color = '#000000';
+              goalContainer.appendChild(goalValueElement);
+
+              goalsListElement.appendChild(goalContainer);
+            });
+          }
         } else {
+          goalsListElement.style.flexDirection = 'column';
+          goalsListElement.style.alignItems = 'center';
+          goalsListElement.style.width = 'auto';
+          goalsListElement.style.gap = '0.5rem';
+          goals.forEach((goal) => {
+            const goalDiv = document.createElement('div');
+            goalDiv.className = 'goal-item';
+            goalDiv.textContent = `${formatNumber(goal.value)}${goal.text ? ` - ${goal.text}` : ''}`;
+            if (goal.reached) {
+              goalDiv.classList.add('goal-reached');
+            } else {
+              goalDiv.style.color = 'var(--goal-text-color)';
+            }
+            goalsListElement.appendChild(goalDiv);
+          });
+        }
+
+        const highestGoal = goals.reduce((max, g) => Math.max(max, g.value), 0);
+
+        if (highestGoal > 0) {
           progressSectionElement.style.display = 'flex';
-          progressElement.value = 100;
-          progressTextElement.textContent = 'All Goals Reached!';
+          const progress = Math.min((currentBurnAmount / highestGoal) * 100, 100);
+          progressBarElement.style.width = `${progress}%`;
+
+          if (currentBurnAmount >= highestGoal) {
+            progressTextElement.textContent = 'All Goals Reached!';
+          } else {
+            progressTextElement.textContent = `${progress.toFixed(0)}%`;
+          }
+        } else {
+          progressSectionElement.style.display = 'none';
         }
       } else {
         goalsListElement.style.display = 'none';
@@ -269,7 +409,7 @@
 
         const currentSupply = parseFloat(data.result.value.uiAmountString);
         console.log('currentSupply', currentSupply);
-        currentBurnAmount = INITIAL_SUPPLY - currentSupply;
+        currentBurnAmount = INITIAL_SUPPLY - currentSupply - initialAmountBurned;
         console.log('currentBurnAmount', currentBurnAmount);
         updateDisplay();
         errorDiv.style.display = 'none';
@@ -287,12 +427,20 @@
         return;
       }
 
-      for (let i = 1; i <= 3; i++) {
+      const initialAmountBurnedRaw = params.get('initialAmountBurned');
+      if (initialAmountBurnedRaw) {
+        const parsedAmount = parseFloat(initialAmountBurnedRaw);
+        if (!isNaN(parsedAmount) && parsedAmount >= 0) {
+          initialAmountBurned = parsedAmount;
+        }
+      }
+
+      for (let i = 1; i <= 5; i++) {
         const goalVal = params.get(`burnGoal${i}`);
         if (goalVal) {
           goals.push({
             value: parseFloat(goalVal),
-            text: params.get(`customText${i}`) || `Burn goal ${i}`,
+            text: params.get(`customText${i}`),
             reached: false,
           });
         }
