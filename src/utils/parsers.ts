@@ -1,8 +1,9 @@
 import { audioPresets, type AudioPresetName } from "../constants/audio";
-import { buyBotColorPresets, type ColorPresetName } from "../constants/color";
+import { buyBotColorPresets, marketCapColorPresets, type ColorPresetName } from "../constants/color";
 import { GIF_URL_SET } from "../constants/gifs";
+import { MarketCapGoal } from "../types/market-cap-goal";
 
-export interface WidgetConfig {
+export interface BuyBotWidgetConfig {
   token: string;
   valueTiers: [number, number, number];
   gifTiers: [string, string, string];
@@ -12,7 +13,16 @@ export interface WidgetConfig {
   applyBackgroundOpacity: boolean;
 }
 
-export const parseWidgetConfig = (searchParams: URLSearchParams): { error: boolean; config: WidgetConfig | null } => {
+export interface MarketCapWidgetConfig {
+  token: string;
+  goals: MarketCapGoal[];
+  colorPreset: ColorPresetName;
+  applyBackgroundOpacity: boolean;
+}
+
+export const parseBuyBotWidgetConfig = (
+  searchParams: URLSearchParams,
+): { error: boolean; config: BuyBotWidgetConfig | null } => {
   const token = searchParams.get("token");
   if (!token) {
     return { error: true, config: null };
@@ -54,7 +64,7 @@ export const parseWidgetConfig = (searchParams: URLSearchParams): { error: boole
 
   const applyBackgroundOpacity = searchParams.get("bgOpacity") === "true";
 
-  const newConfig: WidgetConfig = {
+  const newConfig: BuyBotWidgetConfig = {
     token,
     valueTiers: [value1, value2, value3],
     gifTiers: [gifTier1, gifTier2, gifTier3],
@@ -64,4 +74,46 @@ export const parseWidgetConfig = (searchParams: URLSearchParams): { error: boole
     applyBackgroundOpacity,
   };
   return { error: false, config: newConfig };
+};
+
+export const parseMarketCapWidgetConfig = (
+  searchParams: URLSearchParams,
+): { error: boolean; config: MarketCapWidgetConfig | null } => {
+  const token = searchParams.get("token");
+  if (!token) {
+    return { error: true, config: null };
+  }
+
+  const goals: MarketCapGoal[] = [];
+  for (let i = 1; i <= 3; i++) {
+    const capGoal = searchParams.get(`capGoal${i}`);
+    if (capGoal) {
+      const parsedCapGoal = parseFloat(capGoal);
+      if (!isNaN(parsedCapGoal) && parsedCapGoal > 0) {
+        goals.push({
+          value: parsedCapGoal,
+          text: searchParams.get(`customText${i}`) || `Market cap goal ${i}`,
+          reached: false,
+        });
+      }
+    }
+  }
+
+  const colorPresetQuery = searchParams.get("colorPreset");
+  let activeColorPreset: ColorPresetName = "light";
+  if (colorPresetQuery && colorPresetQuery in marketCapColorPresets) {
+    activeColorPreset = colorPresetQuery as ColorPresetName;
+  }
+
+  const applyBackgroundOpacity = searchParams.get("bgOpacity") === "true";
+
+  return {
+    error: false,
+    config: {
+      token,
+      goals,
+      colorPreset: activeColorPreset,
+      applyBackgroundOpacity,
+    },
+  };
 };

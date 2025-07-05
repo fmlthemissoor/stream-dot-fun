@@ -104,7 +104,7 @@ export const Landing = () => {
     const canGenerateUrl = tokenAddress && allTiersAreValid && allTierInputsFilled && threeGifsSelected;
 
     if (canGenerateUrl) {
-      const baseUrl = `https://streamdotfun.com${generatePreviewLink ? "/preview" : "/widget"}`;
+      const baseUrl = `https://streamdotfun.com/widget/buy-bot${generatePreviewLink ? "-preview" : ""}`;
       const params = new URLSearchParams();
       params.set("token", tokenAddress);
       valueThresholds.forEach((val, index) => {

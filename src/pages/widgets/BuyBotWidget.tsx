@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { IFramePortal } from "../../components/iframe/IFramePortal";
 import { BuyBotCard } from "../../components/widget-cards/BuyBotCard";
 import { audioPresets, type AudioPreset } from "../../constants/audio";
-import { parseWidgetConfig } from "../../utils/parsers";
+import { parseBuyBotWidgetConfig } from "../../utils/parsers";
 
 interface TradeData {
   tier: number;
@@ -25,7 +25,7 @@ export const BuyBotWidget = () => {
   const heartbeatInterval = useRef<ReturnType<typeof setInterval> | null>(null);
   const reconnectAttempts = useRef(0);
 
-  const { error, config } = useMemo(() => parseWidgetConfig(searchParams), [searchParams]);
+  const { error, config } = useMemo(() => parseBuyBotWidgetConfig(searchParams), [searchParams]);
 
   const [activeTrade, setActiveTrade] = useState<TradeData | null>(null);
   const [isVisible, setIsVisible] = useState(false);

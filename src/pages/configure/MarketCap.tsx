@@ -3,6 +3,7 @@ import { FaCheck } from "react-icons/fa";
 import { PreviewCard } from "../../components/configure/PreviewCard";
 import { WidgetUrlSection } from "../../components/configure/WidgetUrlSection";
 import { ColorPresetName, marketCapColorPresets } from "../../constants/color";
+import { formatCurrency } from "../../utils/currency";
 
 const marketCapColorPresetOptions = Object.entries(marketCapColorPresets).map(([id, preset]) => ({
   id: id as ColorPresetName,
@@ -73,7 +74,7 @@ export const MarketCap = () => {
     const canGenerateUrl = tokenAddress.trim() && isValid;
 
     if (canGenerateUrl) {
-      const baseUrl = "https://www.streamdotfun.com/widget-market-cap";
+      const baseUrl = "https://www.streamdotfun.com/widget/market-cap";
       const params = new URLSearchParams();
       params.set("token", tokenAddress);
 
@@ -131,31 +132,20 @@ export const MarketCap = () => {
       }
     }
 
-    const formatCurrency = (val: number) => {
-      if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(2)}m`;
-      if (val >= 10_000) return `${(val / 1000).toFixed(0)}k`;
-      return val.toLocaleString(undefined, {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-      });
-    };
-
     const formattedMarketCap = formatCurrency(exampleMarketCap);
     let nextGoal: { value: number; text: string } | null = null;
-    let prevGoalValue = 0;
     let progress = 0;
     let allGoalsReached = false;
 
     for (const goal of validGoals) {
-      if (exampleMarketCap < goal.value) {
-        if (!nextGoal) nextGoal = goal;
-      } else {
-        prevGoalValue = goal.value;
+      if (exampleMarketCap < goal.value && !nextGoal) {
+        nextGoal = goal;
       }
     }
 
     if (nextGoal) {
-      progress = Math.min(((exampleMarketCap - prevGoalValue) / (nextGoal.value - prevGoalValue)) * 100, 100);
+      const rawPercentage = (exampleMarketCap / nextGoal.value) * 100;
+      progress = Math.max(0, Math.min(rawPercentage, 100));
     } else if (validGoals.length > 0) {
       allGoalsReached = true;
       progress = 100;

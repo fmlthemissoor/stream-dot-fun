@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { IFramePortal } from "../../components/iframe/IFramePortal";
 import { BuyBotCard } from "../../components/widget-cards/BuyBotCard";
 import { audioPresets, type AudioPreset } from "../../constants/audio";
-import { parseWidgetConfig } from "../../utils/parsers";
+import { parseBuyBotWidgetConfig } from "../../utils/parsers";
 
 const PREVIEW_SOL_AMOUNTS = [1, 5, 10];
 const PREVIEW_USD_AMOUNTS = [170, 850, 1700];
@@ -15,7 +15,7 @@ export const BuyBotPreview = () => {
   const [searchParams] = useSearchParams();
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  const { error, config } = useMemo(() => parseWidgetConfig(searchParams), [searchParams]);
+  const { error, config } = useMemo(() => parseBuyBotWidgetConfig(searchParams), [searchParams]);
 
   const [currentTierIndex, setCurrentTierIndex] = useState(0);
   const [isVisible, setIsVisible] = useState(false);
