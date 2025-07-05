@@ -353,34 +353,24 @@
               </label>
             </div>
           </div>
-          <!-- Section 2: Style Preset -->
+          <!-- Section 2: Style -->
           <div>
-            <h2 class="text-xl font-semibold mb-4 text-white">2. Select Style Preset</h2>
+            <h2 class="text-xl font-semibold mb-4 text-white">2. Select Style</h2>
             <div class="grid grid-cols-2 gap-4" id="stylePresetOptionsContainer">
               <!-- Style preset buttons will be dynamically inserted here -->
             </div>
-          </div>
-          <!-- Section 3: Blacklisted words -->
-          <div>
-            <h2 class="text-xl font-semibold mb-4 text-white">
-              3. Blacklisted Words <span class="text-base font-normal text-gray-400">(optional)</span>
-            </h2>
-            <div class="form-control w-full">
-              <input type="text" id="blacklist-input" placeholder="e.g., badword, anotherbadword..."
-                class="input w-full bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
-            </div>
-            <label class="label">
-              <span class="label-text-alt text-config-help-text">Words are filtered if they appear in a message.
-                Case-insensitive.</span>
-            </label>
-            <div id="blacklist-tags-container" class="mt-2 flex flex-wrap gap-2">
-              <!-- Blacklist tags will be injected here -->
+            <div class="form-control mt-4">
+              <label class="cursor-pointer label justify-start gap-4">
+                <input type="checkbox" id="removeAvatars"
+                  class="checkbox checkbox-custom-pink bg-config-input-bg border-config-input-border" />
+                <span class="label-text text-white text-base">Remove Avatars</span>
+              </label>
             </div>
           </div>
-          <!-- Section 4: Widget Dimensions -->
+          <!-- Section 3: Widget Dimensions -->
           <div>
             <h2 class="text-xl font-semibold mb-4 text-white">
-              4. Widget Dimensions <span class="text-base font-normal text-gray-400">(optional)</span>
+              3. Widget Dimensions <span class="text-base font-normal text-gray-400">(optional)</span>
             </h2>
             <div class="flex gap-4">
               <div class="form-control w-1/2">
@@ -408,17 +398,21 @@
               <span class="label-text-alt text-config-help-text">Min: 200x100. Defaults to 600x600 if empty.</span>
             </label>
           </div>
-          <!-- Section 5: Misc -->
+          <!-- Section 4: Blacklisted words -->
           <div>
             <h2 class="text-xl font-semibold mb-4 text-white">
-              5. Misc <span class="text-base font-normal text-gray-400">(optional)</span>
+              4. Blacklisted Words <span class="text-base font-normal text-gray-400">(optional)</span>
             </h2>
-            <div class="form-control">
-              <label class="cursor-pointer label justify-start gap-4">
-                <input type="checkbox" id="removeAvatars"
-                  class="checkbox checkbox-custom-pink bg-config-input-bg border-config-input-border" />
-                <span class="label-text text-white text-base">Remove Avatars</span>
-              </label>
+            <div class="form-control w-full">
+              <input type="text" id="blacklist-input" placeholder="e.g., badword, anotherbadword..."
+                class="input w-full bg-config-input-bg border border-config-input-border placeholder-config-placeholder-text text-white rounded-lg focus:outline-none focus:border-custom-pink" />
+            </div>
+            <label class="label">
+              <span class="label-text-alt text-config-help-text">Words are filtered if they appear in a message.
+                Case-insensitive.</span>
+            </label>
+            <div id="blacklist-tags-container" class="mt-2 flex flex-wrap gap-2">
+              <!-- Blacklist tags will be injected here -->
             </div>
           </div>
         </div>
