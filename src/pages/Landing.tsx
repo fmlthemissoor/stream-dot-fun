@@ -610,15 +610,14 @@ export const Landing = () => {
                   overflow-hidden rounded-lg border-2 border-custom-pink p-4 text-sm text-config-placeholder-text"
                 style={previewBoxStyle}
               >
-                {addBackgroundOpacity && <div className="backgroundOpacityOverlay" />}
+                {addBackgroundOpacity && <div id="widgetBackgroundOpacityOverlay" />}
                 <img
                   src={previewGifUrl}
                   alt="Preview GIF"
                   className="relative z-10 mb-3 h-[40%] w-[40%] object-contain"
                 />
                 <div
-                  className="gif-text-preview relative z-10 px-2 text-center text-base font-semibold sm:text-2xl
-                    md:text-lg lg:text-xl"
+                  className="relative z-10 px-2 text-center text-base font-semibold sm:text-2xl md:text-lg lg:text-xl"
                 >
                   <div className="mb-0.5" style={{ color: previewTextColors?.walletAddress }}>
                     {previewTexts.traderName}

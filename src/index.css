@@ -2,12 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --config-form-bg: rgba(255, 255, 255, 0.1);
-  --config-url-section-bg: rgba(0, 0, 0, 0.2);
-  --custom-pink: #af1f5a;
-}
-
 /* Style for the custom pink checkmark */
 .checkbox-custom-pink:checked {
   --chkbg: #af1f5a;
@@ -18,20 +12,6 @@
 /* Ensure Font Awesome icons are vertically aligned a bit better with text if needed */
 .fab {
   vertical-align: middle;
-}
-
-.backgroundOpacityOverlay {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  background-image: url("/images/opaque-background.png");
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  width: 100%;
-  height: 100%;
 }
 
 /* Custom pink range slider */

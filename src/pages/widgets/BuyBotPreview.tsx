@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { BuyBotCard } from "../../components/buy-bot-card/BuyBotCard";
 import { IFramePortal } from "../../components/iframe/IFramePortal";
+import { BuyBotCard } from "../../components/widget-cards/BuyBotCard";
 import { audioPresets, type AudioPreset } from "../../constants/audio";
 import { parseWidgetConfig } from "../../utils/parsers";
-import styles from "./BuyBotPreview.css?raw";
 
 const PREVIEW_SOL_AMOUNTS = [1, 5, 10];
 const PREVIEW_USD_AMOUNTS = [170, 850, 1700];
 const PAUSE_BETWEEN_FLASHES_MS = 1000;
-const DEFAULT_GIF_DURATION_SECONDS = 3;
+const DEFAULT_GIF_DURATION_SECONDS = 60;
 
 export const BuyBotPreview = () => {
   const [searchParams] = useSearchParams();
@@ -67,7 +66,7 @@ export const BuyBotPreview = () => {
 
   if (error) {
     return (
-      <IFramePortal styles={styles}>
+      <IFramePortal styles="">
         <div id="widgetErrorMessage" style={{ display: "block" }}>
           Something is wrong, check your widget link.
           <br />
@@ -93,7 +92,7 @@ export const BuyBotPreview = () => {
   };
 
   return (
-    <IFramePortal styles={styles}>
+    <IFramePortal styles="">
       <BuyBotCard {...cardProps} />
     </IFramePortal>
   );

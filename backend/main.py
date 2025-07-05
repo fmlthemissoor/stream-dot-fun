@@ -4,6 +4,7 @@ import logging
 from collections import defaultdict, deque
 from datetime import datetime, timezone
 
+import httpx
 import redis.asyncio as redis
 import socketio
 from dotenv import load_dotenv
@@ -46,7 +47,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-MAX_CACHE_SIZE = 10
+MAX_CACHE_SIZE = 25
 
 
 # Store active connections
@@ -243,7 +244,7 @@ class ConnectionManager:
             )
             await sio.emit(
                 "getMessageHistory",
-                {"roomId": room_id, "before": None, "limit": 10},
+                {"roomId": room_id, "before": None, "limit": MAX_CACHE_SIZE},
                 callback=lambda history_data: asyncio.create_task(self.handle_message_history(room_id, history_data)),
             )
 
@@ -279,11 +280,13 @@ class ConnectionManager:
             logger.warning(f"No history messages received for room {room_id}")
             return
 
-        for msg in history_messages[-MAX_CACHE_SIZE:]:
-            self.message_cache[room_id].append(msg)
+        self.message_cache[room_id] = deque(history_messages, maxlen=MAX_CACHE_SIZE)
 
         logger.info(
-            f"Message history ({len(self.message_cache[room_id])} messages): {[m.get('message') for m in self.message_cache[room_id]]}"
+            (
+                f"Message history ({len(self.message_cache[room_id])} messages): "
+                f"{[m.get('message') for m in self.message_cache[room_id]]}"
+            )
         )
 
         self.initial_messages_received[room_id].set()
@@ -313,9 +316,7 @@ class ConnectionManager:
             # Do not proceed with a corrupted history
             return
 
-        self.message_cache[room_id].clear()
-        for msg in history_messages[-MAX_CACHE_SIZE:]:
-            self.message_cache[room_id].append(msg)
+        self.message_cache[room_id] = deque(history_messages, maxlen=MAX_CACHE_SIZE)
 
         logger.info(f"Cache for room {room_id} replaced with {len(self.message_cache[room_id])} messages.")
 
@@ -444,7 +445,29 @@ async def create_donation(room_id: str, donation: Donation):
     return {"status": "donation published"}
 
 
-# --- End Donation Feature ---
+@app.get("/token-supply/{token_address}")
+async def get_token_supply(token_address: str):
+    solana_api_url = "https://api.mainnet-beta.solana.com"
+    headers = {"Content-Type": "application/json"}
+    payload = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "getTokenSupply",
+        "params": [token_address],
+    }
+
+    # TODO: too many logs here
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.post(solana_api_url, json=payload, headers=headers)
+            response.raise_for_status()  # Raise an exception for bad status codes
+            return response.json()
+        except httpx.HTTPStatusError as e:
+            logger.error(f"Error fetching token supply: {e}")
+            return {"error": "Failed to fetch token supply from Solana API"}, e.response.status_code
+        except httpx.RequestError as e:
+            logger.error(f"Request to Solana API failed: {e}")
+            return {"error": "Failed to connect to Solana API"}, 503
 
 
 @app.websocket("/chat/{room_id}")

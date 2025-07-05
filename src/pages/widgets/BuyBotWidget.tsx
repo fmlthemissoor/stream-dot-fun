@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { BuyBotCard } from "../../components/buy-bot-card/BuyBotCard";
 import { IFramePortal } from "../../components/iframe/IFramePortal";
+import { BuyBotCard } from "../../components/widget-cards/BuyBotCard";
 import { audioPresets, type AudioPreset } from "../../constants/audio";
 import { parseWidgetConfig } from "../../utils/parsers";
-// NOTE: Using preview styles as they are generic enough for the widget card
-import styles from "./BuyBotPreview.css?raw";
 
 interface TradeData {
   tier: number;
@@ -79,7 +77,7 @@ export const BuyBotWidget = () => {
       ws.current.onmessage = (event) => {
         try {
           const message = JSON.parse(event.data);
-          console.log("Widget: Received message", message);
+          console.log("Widget: Received message", message.data[0]);
 
           if (message.channel === "token_activity" && message.data) {
             for (const tx of message.data) {
@@ -187,7 +185,7 @@ export const BuyBotWidget = () => {
 
   if (error) {
     return (
-      <IFramePortal styles={styles}>
+      <IFramePortal styles="">
         <div id="widgetErrorMessage" style={{ display: "block" }}>
           Something is wrong, check your widget link.
           <br />
@@ -197,24 +195,18 @@ export const BuyBotWidget = () => {
     );
   }
 
-  if (!config || !activeTrade) {
-    return (
-      <IFramePortal styles={styles}>
-        <div />
-      </IFramePortal>
-    );
-  }
-
-  const cardProps = {
-    ...activeTrade,
-    colorPreset: config.colorPreset,
-    isVisible: isVisible,
-    applyBackgroundOpacity: config.applyBackgroundOpacity,
-  };
-
   return (
-    <IFramePortal styles={styles}>
-      <BuyBotCard {...cardProps} />
+    <IFramePortal styles="">
+      {config && activeTrade && (
+        <BuyBotCard
+          {...{
+            ...activeTrade,
+            colorPreset: config.colorPreset,
+            isVisible: isVisible,
+            applyBackgroundOpacity: config.applyBackgroundOpacity,
+          }}
+        />
+      )}
     </IFramePortal>
   );
 };

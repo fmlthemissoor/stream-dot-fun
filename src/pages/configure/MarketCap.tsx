@@ -284,7 +284,7 @@ export const MarketCap = () => {
               backgroundColor: addBackgroundOpacity ? "rgba(255, 255, 255, 1)" : selectedPreset?.previewBoxBG,
             }}
           >
-            {addBackgroundOpacity && <div className="backgroundOpacityOverlay" style={{ zIndex: 5 }} />}
+            {addBackgroundOpacity && <div id="widgetBackgroundOpacityOverlay" />}
             <div className="relative z-10 flex w-full flex-col items-center justify-center space-y-4 text-center">
               <div className="block text-2xl font-bold leading-tight" style={{ color: selectedPreset?.marketCapText }}>
                 Market Cap: ${previewData.formattedMarketCap}

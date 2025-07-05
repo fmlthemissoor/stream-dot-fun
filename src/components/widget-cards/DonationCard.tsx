@@ -1,5 +1,5 @@
 import { buyBotColorPresets, type ColorPresetName } from "../../constants/color";
-import styles from "./DonationCard.css?raw";
+import styles from "./widget-styles.css?raw";
 
 interface DonationCardProps {
   donaterAddress: string;
@@ -26,7 +26,7 @@ export const DonationCard = ({
       <style>{styles}</style>
       <div id="flash-overlay" className={isVisible ? "flash-visible" : ""}>
         {applyBackgroundOpacity && <div id="widgetBackgroundOpacityOverlay" />}
-        <div className="gif-text">
+        <div className="widget-text">
           <div>
             <span style={{ color: walletAddress }}>{shortAddress}</span>{" "}
             <span style={{ color: actionWord }}>donated</span>{" "}

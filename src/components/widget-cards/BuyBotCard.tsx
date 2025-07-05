@@ -1,6 +1,6 @@
 import { buyBotColorPresets, type ColorPresetName } from "../../constants/color";
 import { DEFAULT_PREVIEW_GIF_URL } from "../../constants/gifs";
-import styles from "./BuyBotCard.css?raw";
+import styles from "./widget-styles.css?raw";
 
 interface BuyBotCardProps {
   tier: number;
@@ -33,15 +33,22 @@ export const BuyBotCard = ({
     <div>
       <style>{styles}</style>
       <div id="flash-overlay" className={isVisible ? "flash-visible" : ""}>
-        {applyBackgroundOpacity && <div id="previewBackgroundOpacityOverlay" />}
+        {applyBackgroundOpacity && <div id="widgetBackgroundOpacityOverlay" />}
         <img
           src={gifUrl}
           alt="Tier Preview"
           onError={(e) => {
             e.currentTarget.src = DEFAULT_PREVIEW_GIF_URL;
           }}
+          style={{
+            width: "30%",
+            height: "30%",
+            objectFit: "contain",
+            marginBottom: "1.875rem",
+            zIndex: 1,
+          }}
         />
-        <div className="gif-text">
+        <div className="widget-text">
           <div style={{ color: walletAddress }}>{traderName}</div>
           <div>
             <span style={{ color: actionWord }}>{actionText}</span>{" "}

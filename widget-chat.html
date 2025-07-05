@@ -9,10 +9,8 @@
       margin: 0;
       overflow: hidden;
       background: transparent;
-      width: 600px;
-      /* 600px at 16px base */
-      height: 600px;
-      /* 600px at 16px base */
+      width: 100vw;
+      height: 100vh;
       font-size: 1rem;
       font-family: sans-serif;
       position: relative;
@@ -20,8 +18,8 @@
     }
 
     #chat-container {
-      width: 600px;
-      height: 600px;
+      width: 100%;
+      height: 100%;
       display: flex;
       flex-direction: column-reverse;
       box-sizing: border-box;
@@ -102,24 +100,24 @@
     @keyframes slideIn {
       from {
         opacity: 0;
-        transform: translateY(1.25rem);
+        transform: translateX(-100%);
       }
 
       to {
         opacity: 1;
-        transform: translateY(0);
+        transform: translateX(0);
       }
     }
 
     @keyframes slideOut {
       from {
         opacity: 1;
-        transform: translateY(0);
+        transform: translateX(0);
       }
 
       to {
         opacity: 0;
-        transform: translateY(1.25rem);
+        transform: translateX(-100%);
       }
     }
 
@@ -205,12 +203,35 @@
     let ws;
     let reconnectAttempts = 0;
     const maxReconnectAttempts = Infinity;
-    let userColorIndex = 0; // For rotating username colors
+    const userColorMap = {};
+    let nextColorIndex = 0;
     let hasReceivedMessages = false;
 
     const params = new URLSearchParams(window.location.search);
     const token = params.get('token');
     let relayUrl = params.get('relayUrl') || 'wss://api.streamdotfun.com/v1';
+    const blacklistParam = params.get('blacklist');
+    const blacklist = blacklistParam ? blacklistParam.toLowerCase().split(',') : [];
+    const style = params.get('style') || 'pump-fun'; // 'classic' or 'pump-fun'
+    const width = params.get('width') || '600';
+    const height = params.get('height') || '600';
+    const removeAvatars = params.get('removeAvatars') === 'true';
+
+    function setWidgetSize() {
+      const root = document.documentElement;
+      const body = document.body;
+      const container = document.getElementById('chat-container');
+
+      const w = `${width}px`;
+      const h = `${height}px`;
+
+      root.style.width = w;
+      root.style.height = h;
+      body.style.width = w;
+      body.style.height = h;
+      container.style.width = w;
+      container.style.height = h;
+    }
 
     // Sanitize the relayUrl to prevent connection errors
     if (relayUrl.startsWith('http')) {
@@ -219,6 +240,8 @@
     }
     // Remove any trailing slash to prevent double slashes in the path
     relayUrl = relayUrl.replace(/\/$/, '');
+
+    setWidgetSize();
 
     if (!token || token.trim() === '') {
       console.error('CRITICAL ERROR: Token parameter is missing or empty.');
@@ -260,24 +283,35 @@
         const message = JSON.parse(event.data);
 
         if (message.type === 'initialMessages') {
-          console.log('📥 Received initial messages');
+          console.log(`📥 Received ${message.data.length} initial messages`);
           // Backend sends messages sorted oldest to newest.
           // We append them, so they appear in correct order with flex-direction: column.
           message.data.forEach((msg) => {
-            addMessageToChat(msg, false, false); // Add without trimming
+            if (!isMessageBlacklisted(msg)) {
+              addMessageToChat(msg, false, false); // Add without trimming
+            }
           });
           trimOverflowingMessages(); // Trim once after all are added
         } else if (message.type === 'newMessage') {
           console.log('📨 New message:', message.data);
-          addMessageToChat(message.data, true, true);
+          if (!isMessageBlacklisted(message.data)) {
+            addMessageToChat(message.data, true, true);
+          }
         } else if (message.type === 'messageDeleted') {
           console.log('🗑️ Message deleted:', message.data);
           removeMessageFromChat(message.data.messageId);
         } else if (message.type === 'chatWiped') {
           console.log('🧹 Chat wiped, received new messages');
           chatContainer.innerHTML = '';
+          // Reset user color mapping
+          for (const key in userColorMap) {
+            delete userColorMap[key];
+          }
+          nextColorIndex = 0;
           message.data.forEach((msg) => {
-            addMessageToChat(msg, false, false);
+            if (!isMessageBlacklisted(msg)) {
+              addMessageToChat(msg, false, false);
+            }
           });
           trimOverflowingMessages();
         }
@@ -301,17 +335,89 @@
       }
     }
 
+    function isMessageBlacklisted(messagePayload) {
+      if (blacklist.length === 0) return false;
+
+      let messageTextCleaned = messagePayload.message;
+
+      // 1. If it's a reply, ignore the initial @mention part for filtering.
+      if (messagePayload.replyPreview) {
+        const mentionMatch = messageTextCleaned.match(/^@\S+\s/);
+        if (mentionMatch) {
+          messageTextCleaned = messageTextCleaned.substring(mentionMatch[0].length);
+        }
+      }
+
+      const lowerCaseMessage = messageTextCleaned.toLowerCase();
+
+      // 2. Check for whole words, not substrings.
+      for (const word of blacklist) {
+        // The blacklist words are already lowercased.
+        // We create a regex with word boundaries (\b) to match whole words.
+        const escapedWord = word.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+        const regex = new RegExp(`\\b${escapedWord}\\b`);
+
+        if (regex.test(lowerCaseMessage)) {
+          console.log(`Filtering message because it contains blacklisted word: "${word}"`);
+          return true;
+        }
+      }
+
+      return false;
+    }
+
     function processMessageText(messageText, isReply) {
       if (!isReply) return messageText;
 
       // Only process @mention at the very start of the message, and shorten if it's a public key
       return messageText.replace(/^@(\w+)/, (match, username) => {
         let displayUsername = username;
-        if (username.length === 44 && !username.includes(' ')) {
+        if (username.length >= 43) {
           displayUsername = username.substring(0, 6);
         }
         return `<span class="mention">@${displayUsername}</span>`;
       });
+    }
+
+    function applyStyles() {
+      if (style === 'classic') {
+        const styleSheet = document.createElement('style');
+        styleSheet.textContent = `
+          .chat-message {
+            background-color: transparent !important;
+            padding: 0.25rem 0.5rem;
+            align-items: flex-start;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
+            font-weight: bold;
+            display: flex;
+            gap: 0.5rem;
+            max-width: 100% !important;
+          }
+          .username {
+            font-weight: bold;
+            white-space: nowrap;
+          }
+          .message-text {
+            display: inline;
+            font-weight: bold;
+            margin-top: 0;
+          }
+          .message-header {
+            display: inline;
+          }
+          .message-content {
+            display: contents;
+          }
+          .reply-preview {
+            display: none;
+          }
+          .avatar {
+            width: 1.5rem;
+            height: 1.5rem;
+          }
+        `;
+        document.head.appendChild(styleSheet);
+      }
     }
 
     function addMessageToChat(payload, animate = true, trim = true) {
@@ -321,7 +427,7 @@
 
       // Truncate long usernames
       let displayUsername = username;
-      if (username.length === 44 && !username.includes(' ')) {
+      if (username.length >= 43) {
         // Likely a public key
         displayUsername = username.substring(0, 6);
       }
@@ -346,25 +452,28 @@
         messageElement.style.animation = 'none';
       }
 
-      // Create avatar
-      const avatar = document.createElement('img');
-      avatar.classList.add('avatar');
-      avatar.src = profile_image || '';
-      avatar.alt = displayUsername;
-      avatar.onerror = function () {
-        this.style.display = 'none';
-        const fallback = document.createElement('div');
-        fallback.classList.add('avatar');
-        fallback.style.backgroundColor = generateAvatarColor(username);
-        fallback.textContent = displayUsername.charAt(0).toUpperCase();
-        fallback.style.display = 'flex';
-        fallback.style.alignItems = 'center';
-        fallback.style.justifyContent = 'center';
-        fallback.style.fontSize = '0.875rem';
-        fallback.style.fontWeight = 'bold';
-        fallback.style.paddingTop = '0.125rem';
-        this.parentNode.insertBefore(fallback, this);
-      };
+      if (!removeAvatars) {
+        // Create avatar
+        const avatar = document.createElement('img');
+        avatar.classList.add('avatar');
+        avatar.src = profile_image || '';
+        avatar.alt = displayUsername;
+        avatar.onerror = function () {
+          this.style.display = 'none';
+          const fallback = document.createElement('div');
+          fallback.classList.add('avatar');
+          fallback.style.backgroundColor = generateAvatarColor(username);
+          fallback.textContent = displayUsername.charAt(0).toUpperCase();
+          fallback.style.display = 'flex';
+          fallback.style.alignItems = 'center';
+          fallback.style.justifyContent = 'center';
+          fallback.style.fontSize = '0.875rem';
+          fallback.style.fontWeight = 'bold';
+          fallback.style.paddingTop = '0.125rem';
+          this.parentNode.insertBefore(fallback, this);
+        };
+        messageElement.appendChild(avatar);
+      }
 
       // Create message content
       const messageContent = document.createElement('div');
@@ -374,11 +483,15 @@
       const messageHeader = document.createElement('div');
       messageHeader.classList.add('message-header');
 
+      if (!userColorMap.hasOwnProperty(username)) {
+        userColorMap[username] = nextColorIndex++;
+      }
+      const colorIndex = userColorMap[username] % 8;
+
       const usernameElement = document.createElement('span');
       usernameElement.classList.add('username');
-      usernameElement.classList.add(`username-color-${userColorIndex % 8}`);
+      usernameElement.classList.add(`username-color-${colorIndex}`);
       usernameElement.textContent = displayUsername;
-      userColorIndex++; // Rotate to next color
 
       messageHeader.appendChild(usernameElement);
 
@@ -402,11 +515,18 @@
         messageTextElement.textContent = message;
       }
 
-      messageContent.appendChild(messageHeader);
-      messageContent.appendChild(messageTextElement);
-
-      messageElement.appendChild(avatar);
-      messageElement.appendChild(messageContent);
+      if (style === 'classic') {
+        const separator = document.createTextNode(': ');
+        messageHeader.appendChild(usernameElement);
+        messageElement.appendChild(messageHeader);
+        messageElement.appendChild(separator);
+        messageElement.appendChild(messageTextElement);
+      } else {
+        messageHeader.appendChild(usernameElement);
+        messageContent.appendChild(messageHeader);
+        messageContent.appendChild(messageTextElement);
+        messageElement.appendChild(messageContent);
+      }
 
       chatContainer.prepend(messageElement);
 
@@ -430,10 +550,10 @@
     function removeMessageFromChat(messageId) {
       const messageElement = chatContainer.querySelector(`[data-timestamp='${messageId}']`);
       if (messageElement) {
-        messageElement.style.animation = 'slideOut 0.5s ease-out forwards';
+        messageElement.style.animation = 'slideOut 0.3s ease-out forwards';
         setTimeout(() => {
           messageElement.remove();
-        }, 500);
+        }, 300);
       }
     }
 
@@ -445,6 +565,8 @@
       const hue = Math.abs(hash) % 360;
       return `hsl(${hue}, 50%, 50%)`;
     }
+
+    applyStyles();
   </script>
 </body>
 

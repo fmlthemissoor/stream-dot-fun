@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { DonationCard } from "../../components/donation-card/DonationCard";
 import { IFramePortal } from "../../components/iframe/IFramePortal";
+import { DonationCard } from "../../components/widget-cards/DonationCard";
 import { buyBotColorPresets, type ColorPresetName } from "../../constants/color";
-import styles from "./BuyBotPreview.css?raw"; // Reusing styles for the error message
 
 const ALERT_DURATION_MS = 8000;
 const MAX_RECONNECT_ATTEMPTS = 10;

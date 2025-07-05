@@ -37,8 +37,11 @@ export const Navbar = () => {
           >
             Market Cap
           </Link>
+          <Link to="/configure/chat" className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink">
+            Chat
+          </Link>
+          <span className="cursor-not-allowed rounded px-2 py-2 text-gray-500 opacity-50">Burn Goals</span>
           <span className="cursor-not-allowed rounded px-2 py-2 text-gray-500 opacity-50">Subathon</span>
-          <span className="cursor-not-allowed rounded px-2 py-2 text-gray-500 opacity-50">Chat</span>
           <span className="cursor-not-allowed rounded px-2 py-2 text-gray-500 opacity-50">Donations</span>
           <a
             href="https://streamdotfun.gitbook.io/streamdotfun"

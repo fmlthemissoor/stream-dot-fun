@@ -4,6 +4,8 @@ import "./App.css";
 import { SolanaWalletProvider } from "./components/wallet/SolanaWalletProvider";
 import { WithNavbar } from "./components/WithNavbar";
 import { WithPulsatingSpheres } from "./components/WithPulsatingSpheres";
+import { BurnGoals } from "./pages/configure/BurnGoals";
+import { Chat } from "./pages/configure/Chat";
 import { DonateMe } from "./pages/configure/DonateMe";
 import { MarketCap } from "./pages/configure/MarketCap";
 import { Subathon } from "./pages/configure/Subathon";
@@ -21,6 +23,8 @@ const App = () => {
             <Route element={<WithNavbar />}>
               <Route path="/" element={<Landing />} />
               <Route path="/configure/market-cap" element={<MarketCap />} />
+              <Route path="/configure/chat" element={<Chat />} />
+              <Route path="/configure/burn-goals" element={<BurnGoals />} />
               <Route path="/configure/subathon" element={<Subathon />} />
               <Route path="/donate-me" element={<DonateMe />} />
             </Route>
@@ -29,6 +33,8 @@ const App = () => {
           <Route path="/widget/buy-bot" element={<BuyBotWidget />} />
           <Route path="/widget/buy-bot-preview" element={<BuyBotPreview />} />
           <Route path="/widget/market-cap" element={<div className="bg-orange-200 p-4">Widget Market Cap</div>} />
+          <Route path="/widget/chat" element={<div className="bg-orange-200 p-4">Widget Chat</div>} />
+          <Route path="/widget/burn-goals" element={<div className="bg-orange-200 p-4">Widget Burn Goals</div>} />
           <Route path="/widget/subathon" element={<div className="bg-blue-200 p-4">Widget Subathon</div>} />
           <Route path="/widget/donation" element={<DonationWidget />} />
         </Routes>
