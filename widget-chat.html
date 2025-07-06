@@ -384,23 +384,26 @@
         const styleSheet = document.createElement('style');
         styleSheet.textContent = `
           .chat-message {
-            background-color: transparent !important;
+            background-color: transparent;
             padding: 0.25rem 0.5rem;
-            align-items: flex-start;
+            align-items: center;
             text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
             font-weight: bold;
             display: flex;
             gap: 0.5rem;
-            max-width: 100% !important;
+            max-width: 100%;
+            justify-content: flex-start;
           }
           .username {
             font-weight: bold;
             white-space: nowrap;
+            line-height: 1.5rem;
           }
           .message-text {
             display: inline;
             font-weight: bold;
             margin-top: 0;
+            line-height: 1.5rem;
           }
           .message-header {
             display: inline;
@@ -412,8 +415,8 @@
             display: none;
           }
           .avatar {
-            width: 1.5rem;
-            height: 1.5rem;
+            width: 1rem;
+            height: 1rem;
           }
         `;
         document.head.appendChild(styleSheet);
@@ -459,18 +462,26 @@
         avatar.src = profile_image || '';
         avatar.alt = displayUsername;
         avatar.onerror = function () {
-          this.style.display = 'none';
           const fallback = document.createElement('div');
-          fallback.classList.add('avatar');
+          fallback.style.width = '1rem';
+          fallback.style.height = '1rem';
+          fallback.style.borderRadius = '50%';
           fallback.style.backgroundColor = generateAvatarColor(username);
-          fallback.textContent = displayUsername.charAt(0).toUpperCase();
+          fallback.style.color = 'white';
           fallback.style.display = 'flex';
           fallback.style.alignItems = 'center';
           fallback.style.justifyContent = 'center';
-          fallback.style.fontSize = '0.875rem';
-          fallback.style.fontWeight = 'bold';
-          fallback.style.paddingTop = '0.125rem';
+
+          const initials = document.createElement('div');
+          initials.textContent = username.charAt(0).toUpperCase();
+          initials.style.fontSize = '0.875rem';
+          initials.style.fontWeight = 'bold';
+          initials.style.paddingTop = '0.125rem';
+          initials.style.textShadow = 'none';
+
+          fallback.appendChild(initials);
           this.parentNode.insertBefore(fallback, this);
+          this.remove();
         };
         messageElement.appendChild(avatar);
       }
