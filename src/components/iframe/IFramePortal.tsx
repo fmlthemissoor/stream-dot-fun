@@ -4,9 +4,11 @@ import { createPortal } from "react-dom";
 interface IFramePortalProps {
   children: ReactNode;
   styles: string;
+  width?: string;
+  height?: string;
 }
 
-export const IFramePortal = ({ children, styles }: IFramePortalProps) => {
+export const IFramePortal = ({ children, styles, width = "600px", height = "600px" }: IFramePortalProps) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
 
@@ -51,11 +53,7 @@ export const IFramePortal = ({ children, styles }: IFramePortalProps) => {
   }, [styles]);
 
   return (
-    <iframe
-      ref={iframeRef}
-      title="buy-bot-preview"
-      style={{ width: "600px", height: "600px", border: "none", background: "transparent" }}
-    >
+    <iframe ref={iframeRef} title="widget-iframe" style={{ width, height, border: "none", background: "transparent" }}>
       {mountNode && createPortal(children, mountNode)}
     </iframe>
   );

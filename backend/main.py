@@ -47,7 +47,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-MAX_CACHE_SIZE = 25
+MAX_CACHE_SIZE = 50
 
 
 # Store active connections

@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import chatPreviewStyles from "./chat-preview.css?raw";
 
 type MockMessage = {
   id: number;
@@ -205,14 +206,14 @@ me.`,
 ];
 
 const usernameColors = [
-  "text-[#8dff9d]",
-  "text-[#ffd700]",
-  "text-[#ff69b4]",
-  "text-[#87ceeb]",
-  "text-[#ffa500]",
-  "text-[#da70d6]",
-  "text-[#98fb98]",
-  "text-[#f0e68c]",
+  "username-color-0",
+  "username-color-1",
+  "username-color-2",
+  "username-color-3",
+  "username-color-4",
+  "username-color-5",
+  "username-color-6",
+  "username-color-7",
 ];
 
 const MessageWithMentions = ({ text }: { text: string }) => {
@@ -225,7 +226,7 @@ const MessageWithMentions = ({ text }: { text: string }) => {
 
     return (
       <>
-        <span className="font-medium text-sky-400">@{mentionUsername}</span>
+        <span className="mention">@{mentionUsername}</span>
         {restOfMessage}
       </>
     );
@@ -234,7 +235,7 @@ const MessageWithMentions = ({ text }: { text: string }) => {
   return <>{text}</>;
 };
 
-const FallbackAvatar = ({ username, size = 6 }: { username: string; size?: number }) => {
+const FallbackAvatar = ({ username, size = "large" }: { username: string; size?: "large" | "small" }) => {
   const initial = (username || "U").charAt(0).toUpperCase();
   let hash = 0;
   for (let i = 0; i < username.length; i++) {
@@ -244,17 +245,21 @@ const FallbackAvatar = ({ username, size = 6 }: { username: string; size?: numbe
   const color = `hsl(${hue}, 50%, 50%)`;
 
   return (
-    <div
-      className={`flex h-${size} w-${size} aspect-square shrink-0 items-center justify-center rounded-full
-        text-${size === 6 ? "sm" : "xs"} font-bold [text-shadow:none]`}
-      style={{ backgroundColor: color }}
-    >
-      <div className={`${size == 6 ? "-mt-0.375" : ""}`}>{initial}</div>
+    <div className={`fallback-avatar ${size}`} style={{ backgroundColor: color }}>
+      <div>{initial}</div>
     </div>
   );
 };
 
-const Avatar = ({ profile_image, username, size = 6 }: { profile_image: string; username: string; size?: number }) => {
+const Avatar = ({
+  profile_image,
+  username,
+  size = "large",
+}: {
+  profile_image: string;
+  username: string;
+  size?: "large" | "small";
+}) => {
   const [hasError, setHasError] = useState(!profile_image);
 
   useEffect(() => {
@@ -265,14 +270,7 @@ const Avatar = ({ profile_image, username, size = 6 }: { profile_image: string; 
     return <FallbackAvatar username={username} size={size} />;
   }
 
-  return (
-    <img
-      src={profile_image}
-      alt={username}
-      className={`h-${size} w-${size} shrink-0 rounded-full bg-[#444]`}
-      onError={() => setHasError(true)}
-    />
-  );
+  return <img src={profile_image} alt={username} className={`avatar ${size}`} onError={() => setHasError(true)} />;
 };
 
 const ChatMessage = ({
@@ -292,44 +290,24 @@ const ChatMessage = ({
 }) => {
   const displayUsername = msg.username.length >= 43 ? msg.username.substring(0, 6) : msg.username;
   const animationClass = isAnimatingOut ? "animate-slideOut" : animate ? "animate-slideIn" : "";
-
-  if (style === "classic") {
-    return (
-      <div
-        className={`flex max-w-full items-center gap-2 bg-transparent px-2 py-1 font-bold
-          [text-shadow:1px_1px_3px_rgb(0_0_0_/_80%)] ${animationClass}`}
-      >
-        {!removeAvatars && <Avatar profile_image={msg.profile_image} username={msg.username} size={4} />}
-        <div className="min-w-0 leading-4">
-          <span className={`${colorClass} whitespace-nowrap font-bold`}>{displayUsername}</span>
-          {" : "}
-          <span className="font-bold">
-            <MessageWithMentions text={msg.message} />
-          </span>
-        </div>
-      </div>
-    );
-  }
+  const messageClasses = ["chat-message", style, animationClass].filter(Boolean).join(" ");
 
   return (
-    <div
-      className={`mt-1.5 flex max-w-[90%] items-start gap-2 self-start break-words rounded-2xl bg-[#2d2d2d] p-3
-        [hyphens:auto] ${animationClass}`}
-    >
-      {!removeAvatars && <Avatar profile_image={msg.profile_image} username={msg.username} />}
-      <div className="min-w-0 flex-1">
-        {msg.replyPreview && (
-          <div
-            className="mb-2.5 break-words rounded-lg border-l-2 border-[#b0b0b0] bg-white/10 p-1 px-2 text-sm italic
-              text-[#aaa]"
-          >
-            {msg.replyPreview}
-          </div>
-        )}
-        <div className="flex items-baseline gap-2">
-          <span className={`${colorClass} text-sm font-bold`}>{displayUsername}</span>
+    <div className={messageClasses}>
+      {!removeAvatars && (
+        <Avatar
+          profile_image={msg.profile_image}
+          username={msg.username}
+          size={style === "classic" ? "small" : "large"}
+        />
+      )}
+      <div className="message-content">
+        {msg.replyPreview && style !== "classic" && <div className="reply-preview">{msg.replyPreview}</div>}
+        <div className="message-header">
+          <span className={`username ${colorClass}`}>{displayUsername}</span>
+          {style === "classic" && <span className="message-separator"> :</span>}
         </div>
-        <div className="mt-1.5 break-words leading-tight [hyphens:auto]">
+        <div className="message-text">
           <MessageWithMentions text={msg.message} />
         </div>
       </div>
@@ -355,6 +333,8 @@ export const ChatPreview = ({
   const nextColorIndex = useRef(0);
   const nextMessageId = useRef(mockMessages.length + 1);
   const animationTimeoutIds = useRef<NodeJS.Timeout[]>([]);
+  const width = Number(dimensions.width) || 600;
+  const height = Number(dimensions.height) || 600;
 
   const getColorForUser = (username: string) => {
     if (!userColorMap.current[username]) {
@@ -364,20 +344,22 @@ export const ChatPreview = ({
     return userColorMap.current[username];
   };
 
-  useEffect(() => {
-    const updateScale = () => {
-      if (previewContainerRef.current) {
-        const computedStyle = getComputedStyle(previewContainerRef.current);
-        const paddingX = parseFloat(computedStyle.paddingLeft) + parseFloat(computedStyle.paddingRight);
-        const availableWidth = previewContainerRef.current.clientWidth - paddingX;
-        const scaleValue = availableWidth / 1000;
-        setScale(scaleValue);
-      }
-    };
+  const updateScale = useCallback(() => {
+    if (previewContainerRef.current) {
+      const computedStyle = getComputedStyle(previewContainerRef.current);
+      const paddingX = parseFloat(computedStyle.paddingLeft) + parseFloat(computedStyle.paddingRight);
+      const availableWidth = previewContainerRef.current.clientWidth - paddingX;
+
+      const scaleValue = availableWidth / 1000;
+      setScale(scaleValue);
+    }
+  }, []);
+
+  useLayoutEffect(() => {
     updateScale();
     window.addEventListener("resize", updateScale);
     return () => window.removeEventListener("resize", updateScale);
-  }, []);
+  }, [updateScale]);
 
   useLayoutEffect(() => {
     const container = chatContainerRef.current;
@@ -398,69 +380,52 @@ export const ChatPreview = ({
   }, [messages]);
 
   useEffect(() => {
-    const runAnimationCycle = () => {
+    // This effect now correctly handles the animation loop, including resetting it.
+    animationTimeoutIds.current.forEach(clearTimeout);
+    animationTimeoutIds.current = [];
+
+    // Initial message state
+    setMessages(mockMessages.slice(0, -1));
+
+    const cycle = () => {
       const lastMessage = mockMessages[mockMessages.length - 1];
       const messageId = nextMessageId.current++;
 
       const t1 = setTimeout(() => {
         setMessages((prev) => [...prev, { ...lastMessage, id: messageId, animate: true }]);
+      }, 2000); // Wait before showing
 
-        const t2 = setTimeout(() => {
-          setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, isAnimatingOut: true } : m)));
+      const t2 = setTimeout(() => {
+        setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, isAnimatingOut: true } : m)));
+      }, 6000); // 2s wait + 4s visible
 
-          const t3 = setTimeout(() => {
-            setMessages(mockMessages.slice(0, -1));
-            runAnimationCycle(); // loop
-          }, 300); // slide out animation duration
+      const t3 = setTimeout(() => {
+        setMessages(mockMessages.slice(0, -1)); // Reset and prepare for next cycle
+      }, 6300); // 6s + 0.3s slide-out
 
-          animationTimeoutIds.current.push(t3);
-        }, 60000); // time message is visible
-
-        animationTimeoutIds.current.push(t2);
-      }, 2000); // time between messages
-
-      animationTimeoutIds.current.push(t1);
+      animationTimeoutIds.current.push(t1, t2, t3);
     };
 
-    runAnimationCycle();
+    cycle(); // Start first cycle
+    const intervalId = setInterval(cycle, 6500); // Loop the cycle
 
-    const timeouts = animationTimeoutIds;
     return () => {
-      timeouts.current.forEach(clearTimeout);
+      clearInterval(intervalId);
+      animationTimeoutIds.current.forEach(clearTimeout);
     };
-  }, []);
-
-  useEffect(() => {
-    setMessages(mockMessages.slice(0, -1));
-  }, [style, removeAvatars]);
-
-  const width = Number(dimensions.width) || 600;
-  const height = Number(dimensions.height) || 600;
+  }, [style, removeAvatars, dimensions]);
 
   return (
     <>
-      <style>
-        {`
-          @keyframes slideIn {
-            from { opacity: 0; transform: translateX(-100%); }
-            to { opacity: 1; transform: translateX(0); }
-          }
-          .animate-slideIn { animation: slideIn 0.3s ease-out; }
-
-          @keyframes slideOut {
-            from { opacity: 1; transform: translateX(0); }
-            to { opacity: 0; transform: translateX(-100%); }
-          }
-          .animate-slideOut { animation: slideOut 0.3s ease-out forwards; }
-        `}
-      </style>
+      <style>{chatPreviewStyles}</style>
       <div
         ref={previewContainerRef}
         className="relative mx-auto w-full overflow-hidden rounded-lg border-2 border-custom-pink bg-white p-4"
-        style={{ aspectRatio: `${width} / ${height}` }}
+        style={{ aspectRatio: "1 / 1" }}
       >
         <div
           ref={chatWrapperRef}
+          id="chat-container-wrapper"
           style={{
             width: `${width}px`,
             height: `${height}px`,

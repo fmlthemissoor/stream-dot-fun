@@ -13,13 +13,6 @@ export interface BuyBotWidgetConfig {
   applyBackgroundOpacity: boolean;
 }
 
-export interface MarketCapWidgetConfig {
-  token: string;
-  goals: MarketCapGoal[];
-  colorPreset: ColorPresetName;
-  applyBackgroundOpacity: boolean;
-}
-
 export const parseBuyBotWidgetConfig = (
   searchParams: URLSearchParams,
 ): { error: boolean; config: BuyBotWidgetConfig | null } => {
@@ -76,6 +69,13 @@ export const parseBuyBotWidgetConfig = (
   return { error: false, config: newConfig };
 };
 
+export interface MarketCapWidgetConfig {
+  token: string;
+  goals: MarketCapGoal[];
+  colorPreset: ColorPresetName;
+  applyBackgroundOpacity: boolean;
+}
+
 export const parseMarketCapWidgetConfig = (
   searchParams: URLSearchParams,
 ): { error: boolean; config: MarketCapWidgetConfig | null } => {
@@ -114,6 +114,58 @@ export const parseMarketCapWidgetConfig = (
       goals,
       colorPreset: activeColorPreset,
       applyBackgroundOpacity,
+    },
+  };
+};
+
+export interface ChatWidgetConfig {
+  token: string;
+  relayUrl: string;
+  blacklist: string[];
+  style: "classic" | "pump-fun";
+  width: string;
+  height: string;
+  removeAvatars: boolean;
+}
+
+export const parseChatWidgetConfig = (
+  searchParams: URLSearchParams,
+): { error: boolean; config: ChatWidgetConfig | null } => {
+  const token = searchParams.get("token");
+  if (!token || token.trim() === "") {
+    return { error: true, config: null };
+  }
+
+  const relayUrl = searchParams.get("relayUrl") || "wss://api.streamdotfun.com/v1";
+
+  const blacklistParam = searchParams.get("blacklist");
+  const blacklist = blacklistParam ? blacklistParam.toLowerCase().split(",") : [];
+
+  const styleParam = searchParams.get("style");
+  const style = styleParam === "classic" ? "classic" : "pump-fun";
+
+  const width = searchParams.get("width") || "600";
+  const height = searchParams.get("height") || "600";
+
+  const removeAvatars = searchParams.get("removeAvatars") === "true";
+
+  // Sanitize relayUrl
+  let sanitizedRelayUrl = relayUrl;
+  if (sanitizedRelayUrl.startsWith("http")) {
+    sanitizedRelayUrl = sanitizedRelayUrl.replace(/^http/, "ws");
+  }
+  sanitizedRelayUrl = sanitizedRelayUrl.replace(/\/$/, "");
+
+  return {
+    error: false,
+    config: {
+      token,
+      relayUrl: sanitizedRelayUrl,
+      blacklist,
+      style,
+      width,
+      height,
+      removeAvatars,
     },
   };
 };
