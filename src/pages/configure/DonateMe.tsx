@@ -1,11 +1,14 @@
 import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
+import { Connection, VersionedTransaction } from "@solana/web3.js";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { sendDonation } from "../../api/donate";
+
 const MIN_SOL_AMOUNT = 0.01;
 
 export const DonateMe = () => {
-  const { publicKey } = useWallet();
+  const { publicKey, signTransaction } = useWallet();
 
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
@@ -20,14 +23,12 @@ export const DonateMe = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [txSignature, setTxSignature] = useState<string | null>(null);
+
+  const connection = new Connection(import.meta.env.VITE_SOLANA_RPC_URL);
 
   useEffect(() => {
-    if (publicKey) {
-      console.log("publicKey", publicKey.toBase58());
-      setDonaterAddress(publicKey.toBase58());
-    } else {
-      setDonaterAddress("");
-    }
+    setDonaterAddress(publicKey?.toBase58() ?? "");
   }, [publicKey]);
 
   const validateSolAmount = () => {
@@ -42,34 +43,85 @@ export const DonateMe = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    if (!publicKey || !signTransaction) {
+      setError("Please connect your wallet first");
+      return;
+    }
+
     if (!validateSolAmount()) {
       return;
     }
 
-    if (!token) {
-      setError("Receiver token not specified in URL.");
+    if (!token || !devWallet) {
+      setError("Receiver token or dev wallet not specified in URL.");
       return;
     }
 
     setIsLoading(true);
     setSuccess(false);
     setError(null);
+    setTxSignature(null);
 
     try {
-      console.log("sending donation", {
-        donater_wallet_address: donaterAddress,
-        streamer_token_address: token,
-        streaner_dev_wallet_address: devWallet,
-        sol_amount: parseFloat(solAmount),
-        message: message || null,
+      // Step 1: Create the transaction on the backend
+      const amountInLamports = Math.floor(parseFloat(solAmount) * 1e9);
+
+      const donationData = {
+        amount_lamports: amountInLamports,
+        donor_pubkey: donaterAddress,
+        streamer_wallet: devWallet,
+        streamer_token_mint: token,
+        message: message !== "" ? message : undefined,
+      };
+
+      console.log("Creating donation transaction:", donationData);
+
+      const response = await sendDonation(donationData);
+      console.log("Backend response:", response);
+
+      if (!response.transaction?.transaction) {
+        throw new Error("No transaction received from backend");
+      }
+
+      // Step 2: Decode the base64 transaction
+      const transactionBuffer = Buffer.from(response.transaction.transaction, "base64");
+      const transaction = VersionedTransaction.deserialize(transactionBuffer);
+
+      console.log("Transaction decoded successfully");
+
+      // Step 3: Sign the transaction with the connected wallet
+      const signedTransaction = await signTransaction(transaction);
+      console.log("Transaction signed successfully");
+
+      // Step 4: Send the signed transaction to the network
+      const signature = await connection.sendRawTransaction(signedTransaction.serialize(), {
+        skipPreflight: false,
+        preflightCommitment: "confirmed",
       });
 
+      console.log("Transaction submitted, signature:", signature);
+
+      // Step 5: Confirm the transaction
+      await connection.confirmTransaction(signature, "confirmed");
+      console.log("Transaction confirmed!");
+
+      setTxSignature(signature);
       setSuccess(true);
       setSolAmount("");
       setMessage("");
-      setTimeout(() => setSuccess(false), 3000);
     } catch (err: any) {
-      const errorMessage = err?.detail?.[0]?.msg || err?.detail || "Something went wrong.";
+      console.error("Transaction error:", err);
+
+      let errorMessage = "Transaction failed";
+      if (err.message?.includes("User rejected")) {
+        errorMessage = "Transaction was cancelled by user";
+      } else if (err.message?.includes("insufficient funds")) {
+        errorMessage = "Insufficient SOL balance";
+      } else if (err.message) {
+        errorMessage = err.message;
+      }
+
       setError(`❌ ${errorMessage}`);
     } finally {
       setIsLoading(false);
@@ -186,33 +238,45 @@ export const DonateMe = () => {
             type="submit"
             id="submit-button"
             className="btn w-full border-none bg-custom-pink bg-opacity-75 text-white transition-colors
-              hover:bg-custom-pink/50"
-            disabled={isLoading || isGettingQuote}
+              hover:bg-custom-pink/50 disabled:bg-custom-pink/25 disabled:text-white"
+            disabled={isLoading || !publicKey}
           >
-            {isGettingQuote ? (
-              <span className="flex items-center justify-center">
-                <span className="loading loading-spinner mr-2 text-white"></span>
-                Getting Jupiter Quotes...
-              </span>
-            ) : isLoading ? (
+            {isLoading ? (
               <span className="flex items-center justify-center">
                 <span className="loading loading-spinner mr-2 text-white"></span>
                 Processing Donation...
               </span>
+            ) : !publicKey ? (
+              <span>Connect Wallet to Donate</span>
             ) : (
               <span>Donate</span>
             )}
           </button>
         </form>
       </div>
+
       {success && (
-        <div id="success-message" className="p-8 text-center text-xl text-green-400">
-          ✅ Donation sent!
+        <div id="success-message" className="mt-4 rounded-lg bg-green-900/20 p-6 text-center">
+          <div className="mb-2 text-xl text-green-400">✅ Donation Successful!</div>
+          {txSignature && (
+            <div className="text-sm text-green-300">
+              <p className="mb-2">Transaction confirmed on Solana blockchain</p>
+              <a
+                href={`https://explorer.solana.com/tx/${txSignature}?cluster=devnet`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="break-all font-mono text-xs text-blue-400 underline hover:text-blue-300"
+              >
+                View on Solana Explorer: {txSignature}
+              </a>
+            </div>
+          )}
         </div>
       )}
+
       {error && (
-        <div id="error-message" className="p-8 text-center text-xl text-red-400">
-          {error}
+        <div id="error-message" className="mt-4 rounded-lg bg-red-900/20 p-6 text-center">
+          <div className="text-xl text-red-400">{error}</div>
         </div>
       )}
     </div>

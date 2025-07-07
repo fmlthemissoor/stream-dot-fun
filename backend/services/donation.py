@@ -1,0 +1,78 @@
+import logging
+from datetime import datetime
+
+from sqlmodel import Session
+
+from ..models.donation import Donation, DonationState
+from ..repositories.donation import DonationRepository
+from ..settings import get_settings
+from .solana import SolanaService
+
+settings = get_settings()
+logger = logging.getLogger(__name__)
+
+
+class DonationService:
+    def __init__(self, db: Session):
+        self.db = db
+        self.repo = DonationRepository(db)
+        self.solana_service = SolanaService()
+
+    def create_donation(
+        self,
+        donor_pubkey: str,
+        streamer_wallet: str,
+        streamer_token_mint: str,
+        amount_lamports: int,
+        message: str | None = None,
+    ) -> Donation:
+        """Create a new donation record."""
+        logger.info(f"Creating donation: {amount_lamports} lamports from {donor_pubkey}")
+
+        # Create donation with initial state
+        current_time = datetime.utcnow()
+        donation = Donation(
+            donor_pubkey=donor_pubkey,
+            streamer_wallet=streamer_wallet,
+            streamer_token_mint=streamer_token_mint,
+            lamports_in=amount_lamports,
+            message=message,
+            state=DonationState.PENDING,
+            created_at=current_time,
+            updated_at=current_time,
+        )
+
+        # Save to database
+        created_donation = self.repo.create(donation)
+        logger.info(f"Created donation with ID: {created_donation.id}")
+
+        return created_donation
+
+    def get_donation(self, donation_id: str) -> Donation | None:
+        """Get a donation by its ID."""
+        return self.repo.get_by_id(donation_id)
+
+    def get_donations_by_state(self, state: DonationState) -> list[Donation]:
+        """Get all donations with a specific state."""
+        return self.repo.get_by_state(state.value)
+
+    def create_donation_transaction(self, donation: Donation) -> dict:
+        """Create a Solana transaction for the donation."""
+        try:
+            # Create memo with donation ID for tracking
+            memo = f"donation:{donation.id}"
+
+            # Create transaction using Solana service
+            if donation.lamports_in is None:
+                raise ValueError("Donation amount is required")
+
+            transaction_data = self.solana_service.create_donation_transaction(
+                donor_pubkey=donation.donor_pubkey, amount_lamports=donation.lamports_in, memo=memo
+            )
+
+            logger.info(f"Transaction created for donation {donation.id}")
+            return transaction_data
+
+        except Exception as e:
+            logger.error(f"Error creating transaction for donation {donation.id}: {e}")
+            raise

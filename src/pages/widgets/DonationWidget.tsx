@@ -135,8 +135,8 @@ export const DonationWidget = () => {
       {activeDonation && (
         <DonationCard
           {...{
-            donaterAddress: activeDonation.donater_wallet_address,
-            solAmount: activeDonation.sol_amount,
+            donaterAddress: activeDonation.donor_pubkey,
+            solAmount: activeDonation.amount_lamports / 1e9, // Convert lamports to SOL
             message: activeDonation.message,
             colorPreset: colorPreset,
             isVisible: isAlertVisible,

@@ -8,6 +8,10 @@ class Settings(BaseSettings):
     ENVIRONMENT: Literal["dev", "prod"] = "dev"
     ALLOWED_ORIGINS: str = ""
     REDIS_URL: str = "redis://localhost:6379/0"
+    DATABASE_URL: str
+
+    DEV_WALLET_ADDRESS: str
+    SOLANA_RPC_URL: str = "https://api.devnet.solana.com"
 
     MOCK_EXTERNAL_API: bool = False
 

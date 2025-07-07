@@ -2,16 +2,22 @@ import asyncio
 import json
 import logging
 from collections import defaultdict, deque
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 import httpx
 import redis.asyncio as redis
 import socketio
 from dotenv import load_dotenv
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from settings import get_settings
+from sqlmodel import Session, SQLModel
+
+from .db.session import engine, get_session
+from .services.chain_watcher import ChainWatcherService
+from .services.donation import DonationService
+from .settings import get_settings
 
 load_dotenv()
 settings = get_settings()
@@ -20,6 +26,34 @@ is_dev = settings.ENVIRONMENT == "dev"
 
 # Setup Redis client
 redis_client = redis.from_url(settings.REDIS_URL, decode_responses=True)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Handle application startup and shutdown."""
+    # Startup
+    logger.info("🚀 Starting up application...")
+    logger.info("📊 Creating database tables...")
+    SQLModel.metadata.create_all(engine)
+    logger.info("✅ Database tables created successfully!")
+
+    # Start chain watcher
+    db_session = next(get_session())
+    chain_watcher = ChainWatcherService(db_session, redis_client)
+    watcher_task = asyncio.create_task(chain_watcher.watch_transactions())
+    logger.info("🔗 Chain watcher started successfully!")
+
+    yield
+
+    # Shutdown
+    logger.info("🛑 Shutting down application...")
+    watcher_task.cancel()
+    try:
+        await watcher_task
+    except asyncio.CancelledError:
+        logger.info("🔗 Chain watcher stopped")
+    logger.info("✅ Application shutdown complete!")
+
 
 # Configure logging
 logging.basicConfig(
@@ -34,6 +68,7 @@ app = FastAPI(
     openapi_url="/openapi.json" if is_dev else None,
     docs_url="/docs" if is_dev else None,
     redoc_url="/redoc" if is_dev else None,
+    lifespan=lifespan,
 )
 
 # Enable CORS for your widget
@@ -343,11 +378,12 @@ manager = ConnectionManager()
 
 
 # --- Donation Feature ---
-class Donation(BaseModel):
-    donater_address: str = Field(..., max_length=44)
-    receiver_ca: str = Field(..., max_length=44)
-    sol_amount: float
-    message: str | None = Field(default=None, max_length=255)
+class DonationRequest(BaseModel):
+    amount_lamports: int = Field(..., description="Amount in lamports (must be positive)")
+    donor_pubkey: str = Field(..., max_length=44, description="Donor's public key")
+    streamer_wallet: str = Field(..., max_length=44, description="Streamer's wallet address")
+    streamer_token_mint: str = Field(..., max_length=44, description="Streamer's token mint address")
+    message: str | None = Field(default=None, max_length=255, description="Optional donation message")
 
 
 class DonationConnectionManager:
@@ -438,11 +474,33 @@ async def donation_websocket_endpoint(websocket: WebSocket, room_id: str):
 
 
 @app.post("/donations/{room_id}")
-async def create_donation(room_id: str, donation: Donation):
+async def create_donation(room_id: str, donation: DonationRequest, db: Session = Depends(get_session)):
     logger.info(f"Received donation for room {room_id}: {json.dumps(donation.model_dump(), indent=2)}")
-    channel = f"donations:{room_id}"
-    await redis_client.publish(channel, donation.model_dump_json())
-    return {"status": "donation published"}
+
+    # Create donation service
+    donation_service = DonationService(db)
+
+    # Create donation in database
+    created_donation = donation_service.create_donation(
+        donor_pubkey=donation.donor_pubkey,
+        streamer_wallet=donation.streamer_wallet,
+        streamer_token_mint=donation.streamer_token_mint,
+        amount_lamports=donation.amount_lamports,
+        message=donation.message,
+    )
+
+    # Create transaction for the user to sign
+    try:
+        transaction_data = donation_service.create_donation_transaction(created_donation)
+    except Exception as e:
+        logger.error(f"Failed to create transaction: {e}")
+        # Still return success for donation creation, but without transaction
+        transaction_data = {"error": "Failed to create transaction"}
+
+    # Return response with transaction
+    return {
+        "transaction": transaction_data,
+    }
 
 
 @app.get("/token-supply/{token_address}")
