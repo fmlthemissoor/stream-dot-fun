@@ -3,15 +3,16 @@ import axios from "axios";
 const API_URL = "https://api.streamdotfun.com/v1";
 
 export interface DonationData {
-  donater_address: string;
-  receiver_ca: string;
+  donater_wallet_address: string;
+  streamer_token_address: string;
+  streamer_dev_wallet_address: string;
   sol_amount: number;
-  message: string | null;
+  message?: string;
 }
 
 export const sendDonation = async (data: DonationData) => {
   try {
-    const response = await axios.post(`${API_URL}/donations/${data.receiver_ca}`, data);
+    const response = await axios.post(`${API_URL}/donations/${data.streamer_token_address}`, data);
     return response.data;
   } catch (error) {
     if (axios.isAxiosError(error) && error.response) {

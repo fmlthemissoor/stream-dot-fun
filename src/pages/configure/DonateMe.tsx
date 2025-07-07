@@ -2,14 +2,15 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { sendDonation } from "../../api/donate";
-
 const MIN_SOL_AMOUNT = 0.01;
 
 export const DonateMe = () => {
   const { publicKey } = useWallet();
+
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
+  const devWallet = searchParams.get("devWallet");
+  const tokenName = searchParams.get("tokenName");
 
   const [donaterAddress, setDonaterAddress] = useState("");
   const [solAmount, setSolAmount] = useState("");
@@ -55,15 +56,15 @@ export const DonateMe = () => {
     setError(null);
 
     try {
-      await sendDonation({
-        donater_address: donaterAddress,
-        receiver_ca: token,
+      console.log("sending donation", {
+        donater_wallet_address: donaterAddress,
+        streamer_token_address: token,
+        streaner_dev_wallet_address: devWallet,
         sol_amount: parseFloat(solAmount),
         message: message || null,
       });
 
       setSuccess(true);
-      setDonaterAddress("");
       setSolAmount("");
       setMessage("");
       setTimeout(() => setSuccess(false), 3000);
@@ -75,15 +76,17 @@ export const DonateMe = () => {
     }
   };
 
-  if (!token) {
+  if (!token || !devWallet) {
     return (
       <div id="mainContent" className="container mx-auto max-w-2xl p-4 pt-8 md:p-8 md:pt-12">
         <div
           className="form-section w-full space-y-6 rounded-xl border border-config-form-border bg-config-form-bg p-6
             shadow-xl md:p-8"
         >
-          <h1 className="text-center text-3xl font-bold text-red-500">Error: Receiver token not specified in URL.</h1>
-          <p className="mt-4 text-center">Please add ?token=YOUR_TOKEN to the URL.</p>
+          <h1 className="text-center text-3xl font-bold text-red-500">Error: Missing Parameters</h1>
+          <p className="mt-4 text-center">
+            Please ensure your URL includes both <code>?token=...</code> and <code>&devWallet=...</code> parameters.
+          </p>
         </div>
       </div>
     );
@@ -100,9 +103,26 @@ export const DonateMe = () => {
           shadow-xl md:p-8"
       >
         <h1 className="mb-2 text-center text-3xl font-bold text-white">Make a Donation</h1>
+
         <p id="donating-to" className="mb-6 text-center text-gray-400">
-          You are donating to <span className="font-mono text-custom-pink">{token}</span>
+          You are donating to{" "}
+          {tokenName ? (
+            <span className="font-mono text-custom-pink">{decodeURIComponent(tokenName)}</span>
+          ) : (
+            <span className="font-mono text-custom-pink">{token}</span>
+          )}{" "}
+          <br />
+          <span className="font-mono text-custom-pink">{token}</span>
         </p>
+
+        <div className="mb-4 rounded-lg bg-blue-900/20 p-4">
+          <h3 className="mb-2 text-sm font-semibold text-blue-300">🔥 Token Burn Integration</h3>
+          <p className="text-xs text-blue-200">
+            Your donation will be split: 80% to developer, 10% to burn STREAMDOTFUN token, 10% to burn streamer's token.
+            We use Jupiter's swap engine to convert SOL to tokens before burning them.
+          </p>
+        </div>
+
         <form id="donation-form" className="space-y-4" onSubmit={handleSubmit}>
           <div>
             <label htmlFor="donater_address" className="mb-2 block text-sm font-semibold">
@@ -113,10 +133,12 @@ export const DonateMe = () => {
               id="donater_address"
               name="donater_address"
               required
+              readOnly
               maxLength={44}
               className="input w-full rounded-lg border border-config-input-border bg-config-input-bg text-white
                 placeholder-config-placeholder-text focus:border-custom-pink focus:outline-none"
               value={donaterAddress}
+              placeholder="Connect your wallet to fill this automatically"
               onChange={(e) => setDonaterAddress(e.target.value)}
             />
           </div>
@@ -165,9 +187,21 @@ export const DonateMe = () => {
             id="submit-button"
             className="btn w-full border-none bg-custom-pink bg-opacity-75 text-white transition-colors
               hover:bg-custom-pink/50"
-            disabled={isLoading}
+            disabled={isLoading || isGettingQuote}
           >
-            {isLoading ? <span className="loading loading-spinner text-white"></span> : <span>Donate</span>}
+            {isGettingQuote ? (
+              <span className="flex items-center justify-center">
+                <span className="loading loading-spinner mr-2 text-white"></span>
+                Getting Jupiter Quotes...
+              </span>
+            ) : isLoading ? (
+              <span className="flex items-center justify-center">
+                <span className="loading loading-spinner mr-2 text-white"></span>
+                Processing Donation...
+              </span>
+            ) : (
+              <span>Donate</span>
+            )}
           </button>
         </form>
       </div>

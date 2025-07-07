@@ -1,18 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { DonationData } from "../../api/donate";
 import { IFramePortal } from "../../components/iframe/IFramePortal";
 import { DonationCard } from "../../components/widget-cards/DonationCard";
 import { buyBotColorPresets, type ColorPresetName } from "../../constants/color";
 
 const ALERT_DURATION_MS = 8000;
 const MAX_RECONNECT_ATTEMPTS = 10;
-
-interface DonationData {
-  donater_address: string;
-  sol_amount: number;
-  message?: string;
-}
 
 export const DonationWidget = () => {
   const [searchParams] = useSearchParams();
@@ -21,6 +16,11 @@ export const DonationWidget = () => {
   const alertQueue = useRef<DonationData[]>([]);
   const [activeDonation, setActiveDonation] = useState<DonationData | null>(null);
   const [isAlertVisible, setIsAlertVisible] = useState(false);
+
+  const isDonationActive = useRef(false);
+  useEffect(() => {
+    isDonationActive.current = activeDonation !== null;
+  }, [activeDonation]);
 
   const { token, relayUrl, colorPreset, applyBackgroundOpacity } = useMemo(() => {
     const token = searchParams.get("token");
@@ -70,7 +70,7 @@ export const DonationWidget = () => {
           if (message.type === "newDonation") {
             console.log("📨 New donation:", message.data);
             alertQueue.current.push(message.data);
-            if (!isAlertVisible) {
+            if (!isDonationActive.current) {
               processQueue();
             }
           }
@@ -101,7 +101,7 @@ export const DonationWidget = () => {
         ws.current = null;
       }
     };
-  }, [token, relayUrl, isAlertVisible]);
+  }, [token, relayUrl]);
 
   useEffect(() => {
     if (activeDonation) {
@@ -120,7 +120,7 @@ export const DonationWidget = () => {
 
   if (!token) {
     return (
-      <IFramePortal styles={styles}>
+      <IFramePortal styles="">
         <div id="widgetErrorMessage" style={{ display: "block" }}>
           Something is wrong, check your widget link.
           <br />
@@ -130,26 +130,20 @@ export const DonationWidget = () => {
     );
   }
 
-  if (!activeDonation) {
-    return (
-      <IFramePortal styles={styles}>
-        <div />
-      </IFramePortal>
-    );
-  }
-
-  const cardProps = {
-    donaterAddress: activeDonation.donater_address,
-    solAmount: activeDonation.sol_amount,
-    message: activeDonation.message,
-    colorPreset: colorPreset,
-    isVisible: isAlertVisible,
-    applyBackgroundOpacity: applyBackgroundOpacity,
-  };
-
   return (
-    <IFramePortal styles={styles}>
-      <DonationCard {...cardProps} />
+    <IFramePortal styles="">
+      {activeDonation && (
+        <DonationCard
+          {...{
+            donaterAddress: activeDonation.donater_wallet_address,
+            solAmount: activeDonation.sol_amount,
+            message: activeDonation.message,
+            colorPreset: colorPreset,
+            isVisible: isAlertVisible,
+            applyBackgroundOpacity: applyBackgroundOpacity,
+          }}
+        />
+      )}
     </IFramePortal>
   );
 };
