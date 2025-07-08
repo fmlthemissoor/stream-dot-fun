@@ -1,19 +1,15 @@
-import inject from "@rollup/plugin-inject";
-import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
 
-// https://vite.dev/config/
 export default defineConfig({
-  plugins: [
-    react(),
-    inject({
-      Buffer: ["buffer", "Buffer"],
-    }),
-  ],
+  plugins: [react()],
+  define: {
+    global: 'window',
+    'process.env': {},
+  },
   resolve: {
     alias: {
-      buffer: "buffer/",
+      buffer: 'buffer/',
     },
   },
-  base: "/",
 });

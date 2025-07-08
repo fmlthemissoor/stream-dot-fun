@@ -9,7 +9,7 @@ import { parseBuyBotWidgetConfig } from "../../utils/parsers";
 const PREVIEW_SOL_AMOUNTS = [1, 5, 10];
 const PREVIEW_USD_AMOUNTS = [170, 850, 1700];
 const PAUSE_BETWEEN_FLASHES_MS = 1000;
-const DEFAULT_GIF_DURATION_SECONDS = 60;
+const DEFAULT_GIF_DURATION_SECONDS = 3;
 
 export const BuyBotPreview = () => {
   const [searchParams] = useSearchParams();
@@ -20,7 +20,6 @@ export const BuyBotPreview = () => {
   const [currentTierIndex, setCurrentTierIndex] = useState(0);
   const [isVisible, setIsVisible] = useState(false);
 
-  // TODO: this is a mess
   useEffect(() => {
     if (!config || error) return;
 
