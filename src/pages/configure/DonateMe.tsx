@@ -3,7 +3,7 @@ import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { Connection, VersionedTransaction } from "@solana/web3.js";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { sendDonation } from "../../api/donate";
+import { sendDonation, updateDonationSignature } from "../../api/donate";
 
 const MIN_SOL_AMOUNT = 0.01;
 
@@ -25,7 +25,7 @@ export const DonateMe = () => {
   const [error, setError] = useState<string | null>(null);
   const [txSignature, setTxSignature] = useState<string | null>(null);
 
-  const connection = new Connection(import.meta.env.VITE_SOLANA_RPC_URL);
+  const connection = new Connection(import.meta.env.VITE_SOLANA_RPC_HOST);
 
   useEffect(() => {
     setDonaterAddress(publicKey?.toBase58() ?? "");
@@ -38,23 +38,26 @@ export const DonateMe = () => {
       setSolAmountError(`Amount must be a number and at least ${MIN_SOL_AMOUNT} SOL.`);
       return false;
     }
+
     return true;
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-
-    if (!publicKey || !signTransaction) {
-      setError("Please connect your wallet first");
-      return;
-    }
+    if (!publicKey || !signTransaction) return;
 
     if (!validateSolAmount()) {
       return;
     }
 
+    const solAmountNum = parseFloat(solAmount);
+    if (solAmountNum < MIN_SOL_AMOUNT) {
+      setError(`❌ Minimum donation amount is ${MIN_SOL_AMOUNT} SOL`);
+      return;
+    }
+
     if (!token || !devWallet) {
-      setError("Receiver token or dev wallet not specified in URL.");
+      setError("❌ Missing token or dev wallet parameters");
       return;
     }
 
@@ -64,24 +67,23 @@ export const DonateMe = () => {
     setTxSignature(null);
 
     try {
-      // Step 1: Create the transaction on the backend
-      const amountInLamports = Math.floor(parseFloat(solAmount) * 1e9);
+      console.log("Starting donation process...");
 
-      const donationData = {
-        amount_lamports: amountInLamports,
-        donor_pubkey: donaterAddress,
+      // Step 1: Create donation and get transaction
+      const response = await sendDonation({
+        amount_lamports: Math.floor(solAmountNum * 1_000_000_000),
+        donor_pubkey: publicKey.toString(),
         streamer_wallet: devWallet,
         streamer_token_mint: token,
         message: message !== "" ? message : undefined,
-      };
+      });
 
-      console.log("Creating donation transaction:", donationData);
+      console.log("Donation created:", response);
 
-      const response = await sendDonation(donationData);
-      console.log("Backend response:", response);
-
-      if (!response.transaction?.transaction) {
-        throw new Error("No transaction received from backend");
+      // Extract donation ID from response
+      const donationId = response.transaction.donation_id;
+      if (!donationId) {
+        throw new Error("No donation ID returned from server");
       }
 
       // Step 2: Decode the base64 transaction
@@ -90,23 +92,42 @@ export const DonateMe = () => {
 
       console.log("Transaction decoded successfully");
 
+      // 🔧 BLOCKHASH FIX: Get fresh blockhash and update transaction
+      console.log("Getting fresh blockhash...");
+      const latestBlockhash = await connection.getLatestBlockhash();
+
+      // Update the transaction with fresh blockhash
+      transaction.message.recentBlockhash = latestBlockhash.blockhash;
+      console.log("Transaction updated with fresh blockhash");
+
       // Step 3: Sign the transaction with the connected wallet
       const signedTransaction = await signTransaction(transaction);
       console.log("Transaction signed successfully");
 
       // Step 4: Send the signed transaction to the network
-      const signature = await connection.sendRawTransaction(signedTransaction.serialize(), {
+      const signatureHash = await connection.sendRawTransaction(signedTransaction.serialize(), {
         skipPreflight: false,
         preflightCommitment: "confirmed",
       });
 
-      console.log("Transaction submitted, signature:", signature);
+      console.log("Transaction submitted, signature:", signatureHash);
 
-      // Step 5: Confirm the transaction
-      await connection.confirmTransaction(signature, "confirmed");
+      // Step 5: Update donation with signature in database
+      await updateDonationSignature(donationId, signatureHash);
+      console.log("Donation updated with signature");
+
+      // Step 6: Confirm the transaction (reuse the same blockhash)
+      await connection.confirmTransaction(
+        {
+          signature: signatureHash,
+          blockhash: latestBlockhash.blockhash,
+          lastValidBlockHeight: latestBlockhash.lastValidBlockHeight,
+        },
+        "confirmed",
+      );
       console.log("Transaction confirmed!");
 
-      setTxSignature(signature);
+      setTxSignature(signatureHash);
       setSuccess(true);
       setSolAmount("");
       setMessage("");
@@ -118,6 +139,8 @@ export const DonateMe = () => {
         errorMessage = "Transaction was cancelled by user";
       } else if (err.message?.includes("insufficient funds")) {
         errorMessage = "Insufficient SOL balance";
+      } else if (err.message?.includes("Blockhash not found")) {
+        errorMessage = "Transaction expired - please try again";
       } else if (err.message) {
         errorMessage = err.message;
       }
@@ -262,7 +285,7 @@ export const DonateMe = () => {
             <div className="text-sm text-green-300">
               <p className="mb-2">Transaction confirmed on Solana blockchain</p>
               <a
-                href={`https://explorer.solana.com/tx/${txSignature}?cluster=devnet`}
+                href={`https://explorer.solana.com/tx/${txSignature}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="break-all font-mono text-xs text-blue-400 underline hover:text-blue-300"

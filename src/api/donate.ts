@@ -22,3 +22,17 @@ export const sendDonation = async (data: DonationData) => {
     throw new Error("An unexpected error occurred.");
   }
 };
+
+export const updateDonationSignature = async (donationId: string, signature: string) => {
+  try {
+    const response = await axios.patch(`${API_URL}/donations/${donationId}/signature`, {
+      signature: signature,
+    });
+    return response.data;
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response) {
+      throw error.response.data;
+    }
+    throw new Error("An unexpected error occurred.");
+  }
+};
