@@ -73,7 +73,7 @@ services:
       - .env
     environment:
       - ENVIRONMENT=prod
-      - WORKERS=2
+      - WORKERS=1
       - PYTHONUNBUFFERED=1
       - REDIS_URL=redis://redis:6379/0
       - POSTGRES_PASSWORD_FILE=/run/secrets/db-password
@@ -81,7 +81,7 @@ services:
       - DATABASE_URL=postgresql://postgres:<password>@db:5432/streamdotfun-postgres
     deploy:
       mode: replicated
-      replicas: 3
+      replicas: 1
     restart: always
     depends_on:
       db:
