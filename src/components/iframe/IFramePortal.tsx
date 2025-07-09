@@ -26,10 +26,11 @@ export const IFramePortal = ({ children, styles, width = "600px", height = "600p
       // 3. Access the iframe's internal document
       const doc = iframeNode.contentWindow.document;
 
-      // 4. Prepare the iframe's body and inject styles
+      // Set both html and body to unset
+      doc.documentElement.style.background = "unset";
       doc.body.style.margin = "0";
       doc.body.style.overflow = "hidden";
-      doc.body.style.backgroundColor = "transparent";
+      doc.body.style.background = "unset";
 
       const styleEl = doc.createElement("style");
       styleEl.textContent = styles;
@@ -53,7 +54,7 @@ export const IFramePortal = ({ children, styles, width = "600px", height = "600p
   }, [styles]);
 
   return (
-    <iframe ref={iframeRef} title="widget-iframe" style={{ width, height, border: "none", background: "transparent" }}>
+    <iframe ref={iframeRef} title="widget-iframe" style={{ width, height, border: "none", background: "unset" }}>
       {mountNode && createPortal(children, mountNode)}
     </iframe>
   );

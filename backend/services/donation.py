@@ -70,9 +70,36 @@ class DonationService:
                 donor_pubkey=donation.donor_pubkey, amount_lamports=donation.lamports_in, memo=memo
             )
 
+            # Include donation ID in the response
+            transaction_data["donation_id"] = str(donation.id)
+
             logger.info(f"Transaction created for donation {donation.id}")
             return transaction_data
 
         except Exception as e:
             logger.error(f"Error creating transaction for donation {donation.id}: {e}")
+            raise
+
+    def update_donation_signature(self, donation_id: str, signature: str) -> Donation | None:
+        """Update a donation with the transaction signature after user signs it."""
+        try:
+            # Get the donation
+            donation = self.repo.get_by_id(donation_id)
+            if not donation:
+                logger.error(f"Donation {donation_id} not found")
+                return None
+
+            # Update the donation with signature and change state to SIGNED
+            donation.sig_in = signature
+            donation.state = DonationState.SIGNED
+            donation.updated_at = datetime.utcnow()
+
+            # Save to database
+            updated_donation = self.repo.update(donation)
+            logger.info(f"Updated donation {donation_id} with signature and state SIGNED")
+
+            return updated_donation
+
+        except Exception as e:
+            logger.error(f"Error updating donation signature for {donation_id}: {e}")
             raise

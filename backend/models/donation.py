@@ -8,8 +8,8 @@ from sqlmodel import Field, SQLModel
 
 class DonationState(str, Enum):
     PENDING = "pending"
+    SIGNED = "signed"
     RECEIVED = "received"
-    SPLIT_PENDING = "split_pending"
     SETTLED = "settled"
     FAILED = "failed"
 

@@ -97,7 +97,7 @@
       position: absolute;
       width: 100%;
       height: 100%;
-      background-image: url('./public/images/opaque-background.png');
+      background-image: url('/images/opaque-background.png');
       background-size: cover;
       background-position: center;
       background-repeat: no-repeat;
@@ -210,6 +210,29 @@
       }
     }
 
+    function playAudio(base64AudioData) {
+      try {
+        // Convert base64 to blob
+        const byteCharacters = atob(base64AudioData);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+          byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        const blob = new Blob([byteArray], { type: 'audio/wav' });
+
+        // Create audio element and play
+        const audio = new Audio(URL.createObjectURL(blob));
+        audio.play().catch(error => {
+          console.error('Error playing audio:', error);
+        });
+
+        console.log('🎵 Audio playback started');
+      } catch (error) {
+        console.error('Error processing audio data:', error);
+      }
+    }
+
     function onError(err) {
       console.error('❌ WebSocket error:', err);
     }
@@ -240,7 +263,8 @@
     }
 
     function triggerAlert(data) {
-      const { donater_address, sol_amount, message } = data;
+      const { donor_pubkey, amount_lamports, message, audio } = data;
+      const sol_amount = amount_lamports / 1e9;
 
       // Clean up previous content
       while (flashOverlay.children.length > 1) {
@@ -259,7 +283,7 @@
       textContainer.className = 'gif-text';
 
       // Shorten donater address
-      const shortAddress = donater_address.length > 6 ? `${donater_address.substring(0, 6)}` : donater_address;
+      const shortAddress = donor_pubkey.length > 6 ? `${donor_pubkey.substring(0, 6)}` : donor_pubkey;
 
       const donaterInfo = document.createElement('div');
       donaterInfo.innerHTML = `
@@ -277,6 +301,12 @@
         textContainer.appendChild(messageElement);
       }
       flashOverlay.appendChild(textContainer);
+
+      // Play audio if available
+      if (audio) {
+        console.log('🎵 Playing donation message audio...');
+        playAudio(audio);
+      }
 
       requestAnimationFrame(() => {
         flashOverlay.classList.add('flash-visible');

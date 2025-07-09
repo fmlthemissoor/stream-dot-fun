@@ -2,7 +2,6 @@ import base64
 import logging
 
 from solana.rpc.api import Client
-from solders.hash import Hash
 from solders.message import MessageV0
 from solders.null_signer import NullSigner
 from solders.pubkey import Pubkey

@@ -17,12 +17,23 @@ from sqlmodel import Session, SQLModel
 from .db.session import engine, get_session
 from .services.chain_watcher import ChainWatcherService
 from .services.donation import DonationService
+from .services.donation_worker import DonationWorkerService
 from .settings import get_settings
 
 load_dotenv()
 settings = get_settings()
 
 is_dev = settings.ENVIRONMENT == "dev"
+
+# Configure logging
+logging.basicConfig(
+    # TODO: remove this
+    # level=logging.DEBUG if is_dev else logging.INFO,
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+logger = logging.getLogger(__name__)
 
 # Setup Redis client
 redis_client = redis.from_url(settings.REDIS_URL, decode_responses=True)
@@ -39,19 +50,35 @@ async def lifespan(app: FastAPI):
 
     # Start chain watcher
     db_session = next(get_session())
-    chain_watcher = ChainWatcherService(db_session, redis_client)
+    chain_watcher = ChainWatcherService(db_session)
     watcher_task = asyncio.create_task(chain_watcher.watch_transactions())
     logger.info("🔗 Chain watcher started successfully!")
+
+    # Start donation worker
+    donation_worker = DonationWorkerService(db_session)
+    worker_task = asyncio.create_task(donation_worker.start_worker())
+    logger.info("💰 Donation worker started successfully!")
 
     yield
 
     # Shutdown
     logger.info("🛑 Shutting down application...")
+
+    # Stop donation worker
+    await donation_worker.stop_worker()
+    worker_task.cancel()
+    try:
+        await worker_task
+    except asyncio.CancelledError:
+        logger.info("💰 Donation worker stopped")
+
+    # Stop chain watcher
     watcher_task.cancel()
     try:
         await watcher_task
     except asyncio.CancelledError:
         logger.info("🔗 Chain watcher stopped")
+
     logger.info("✅ Application shutdown complete!")
 
 
@@ -386,6 +413,10 @@ class DonationRequest(BaseModel):
     message: str | None = Field(default=None, max_length=255, description="Optional donation message")
 
 
+class DonationSignatureRequest(BaseModel):
+    signature: str = Field(..., max_length=88, description="Transaction signature")
+
+
 class DonationConnectionManager:
     def __init__(self) -> None:
         self.active_connections: dict[str, set[WebSocket]] = defaultdict(set)
@@ -501,6 +532,32 @@ async def create_donation(room_id: str, donation: DonationRequest, db: Session =
     return {
         "transaction": transaction_data,
     }
+
+
+@app.patch("/donations/{donation_id}/signature")
+async def update_donation_signature(
+    donation_id: str, signature_request: DonationSignatureRequest, db: Session = Depends(get_session)
+):
+    """Update a donation with the transaction signature after user signs it."""
+    logger.info(f"Updating donation {donation_id} with signature: {signature_request.signature}")
+
+    # Create donation service
+    donation_service = DonationService(db)
+
+    try:
+        # Update donation with signature
+        updated_donation = donation_service.update_donation_signature(donation_id, signature_request.signature)
+
+        if not updated_donation:
+            logger.error(f"Donation {donation_id} not found")
+            return {"error": "Donation not found"}, 404
+
+        logger.info(f"Successfully updated donation {donation_id} with signature")
+        return {"status": "success", "donation_id": donation_id}
+
+    except Exception as e:
+        logger.error(f"Failed to update donation signature: {e}")
+        return {"error": "Failed to update donation signature"}, 500
 
 
 @app.get("/token-supply/{token_address}")
