@@ -5,6 +5,7 @@ interface WidgetUrlSectionProps {
   copyButtonText: string;
   onCopy: () => void;
   children?: React.ReactNode;
+  title?: string;
 }
 
 export const WidgetUrlSection: React.FC<WidgetUrlSectionProps> = ({
@@ -12,12 +13,13 @@ export const WidgetUrlSection: React.FC<WidgetUrlSectionProps> = ({
   copyButtonText,
   onCopy,
   children,
+  title = "Widget URL",
 }) => {
   const isUrlGenerated = !generatedUrl.includes(" ");
 
   return (
     <div className="url-section w-full rounded-lg border border-config-form-border bg-config-url-section-bg p-6">
-      <h2 className="mb-2 text-lg font-semibold text-white">Widget URL</h2>
+      <h2 className="mb-2 text-lg font-semibold text-white">{title}</h2>
       <div
         className="url-display mb-4 break-all rounded-md border border-config-input-border bg-config-form-bg p-3
           font-mono text-xs text-white"

@@ -1,24 +1,22 @@
 import asyncio
 import base64
-import json
 import logging
 
-import redis.asyncio as redis
 from solana.rpc.api import Client
+from solana.rpc.commitment import Confirmed
 from solana.rpc.types import TxOpts
 from solders.instruction import AccountMeta, Instruction
 from solders.keypair import Keypair
 from solders.message import MessageV0
 from solders.pubkey import Pubkey
+from solders.signature import Signature
 from solders.system_program import TransferParams, transfer
 from solders.transaction import VersionedTransaction
 from spl.token.constants import TOKEN_PROGRAM_ID
 from spl.token.instructions import BurnParams, burn, get_associated_token_address
 
-from ..models.donation import Donation, DonationState
-from ..repositories.donation import DonationRepository
+from ..models.donation import Donation
 from ..settings import get_settings
-from .audio import AudioService
 from .jupiter import JupiterService
 
 settings = get_settings()
@@ -27,70 +25,23 @@ logger = logging.getLogger(__name__)
 
 
 class DonationDistributionService:
-    def __init__(self, db_session):
-        self.db_session = db_session
-        self.donation_repo = DonationRepository(db_session)
+    def __init__(self):
         self.rpc = Client(settings.SOLANA_RPC_URL)
         self.jupiter = JupiterService()
-        self.audio_service = AudioService()
 
         # Load dev wallet private key
         self.dev_keypair = Keypair.from_base58_string(settings.DEV_PRIVATE_KEY)
         self.dev_pubkey = self.dev_keypair.pubkey()
 
-        # Setup Redis client for notifications
-        self.redis_client = redis.from_url(settings.REDIS_URL, decode_responses=True)
+        # Fee tracking state (for previous donation's actual fees)
+        self.previous_dev_burn_fee = 5000  # Start with estimate
+        self.previous_streamer_burn_fee = 5000  # Start with estimate
 
         logger.info(f"DonationDistributionService initialized with dev wallet: {self.dev_pubkey}")
 
-    async def _notify_streamer(self, donation: Donation):
-        """
-        Send notification to the streamer's room about the successful donation.
-
-        Args:
-            donation: The processed donation
-        """
-        try:
-            # Use streamer_token_mint as room_id (this identifies the streamer)
-            room_id = donation.streamer_token_mint
-            channel = f"donations:{room_id}"
-
-            # Generate audio if message exists
-            audio_data = None
-            if donation.message and donation.message.strip():
-                try:
-                    logger.info(f"Generating audio for donation message: '{donation.message}'")
-                    audio_data = self.audio_service.generate_audio_base64(donation.message)
-                    if audio_data:
-                        logger.info(f"Audio generated successfully for donation {donation.id}")
-                    else:
-                        logger.warning(
-                            f"Failed to generate audio for donation {donation.id} - continuing without audio"
-                        )
-                except Exception as e:
-                    logger.error(f"Error generating audio for donation {donation.id}: {e}")
-                    logger.info("Donation processing will continue without audio")
-                    audio_data = None
-
-            # Create notification payload
-            notification_data = {
-                "donor_pubkey": donation.donor_pubkey,
-                "amount_lamports": donation.lamports_in,
-                "message": donation.message,
-            }
-
-            # Add audio data if available
-            if audio_data:
-                notification_data["audio"] = audio_data
-
-            # Publish to Redis channel
-            await self.redis_client.publish(channel, json.dumps(notification_data))
-            logger.info(f"Sent donation notification to channel {channel} for donation {donation.id}")
-
-        except Exception as e:
-            logger.error(f"Error sending donation notification: {e}")
-
-    async def process_received_donation(self, donation: Donation) -> bool:
+    async def process_received_donation(
+        self, donation_bundle: list[Donation], lamports_in: int, streamer_wallet: str, streamer_token_mint: str
+    ) -> dict | None:
         """
         Process a received donation by splitting it:
         - 80% to streamer wallet (minus proportional fees)
@@ -98,112 +49,99 @@ class DonationDistributionService:
         - 10% will be used to burn streamer token (minus swap + burn fees)
 
         Args:
-            donation: The donation to process
-
+            donation_bundle: The bundle of donations
+            lamports_in: The amount of lamports in the donation
+            streamer_wallet: The wallet of the streamer
+            streamer_token_mint: The mint of the streamer token
         Returns:
-            bool: True if successful, False otherwise
+            A dictionary with processing results if successful, None otherwise
         """
-        try:
-            if donation.state != DonationState.RECEIVED:
-                logger.warning(f"Donation {donation.id} is not in RECEIVED state: {donation.state}")
-                return False
 
-            if donation.lamports_in is None:
-                logger.error(f"Donation {donation.id} has no lamports_in amount")
-                return False
+        # Calculate amounts with NEW 80/10/10 split
+        total_amount = lamports_in
 
-            logger.info(f"Processing donation {donation.id}: {donation.lamports_in} lamports")
+        # Calculate fees for each operation
+        # Use actual fees from previous transaction instead of static 5000
+        streamer_fee = 5000  # Keep static for streamer transfer
+        logger.info(f"Previous dev burn fee: {self.previous_dev_burn_fee}")
+        logger.info(f"Previous streamer burn fee: {self.previous_streamer_burn_fee}")
+        dev_burn_fee = self.previous_dev_burn_fee + 10000  # Use actual from previous
+        streamer_burn_fee = self.previous_streamer_burn_fee + 10000  # Use actual from previous
+        total_fees = streamer_fee + dev_burn_fee + streamer_burn_fee  # 15000 total
 
-            # Calculate amounts with NEW 80/10/10 split
-            total_amount = donation.lamports_in
+        # Check if we have enough funds to cover all fees
+        if total_amount < total_fees:
+            logger.error(f"Donation bundle amount too small to cover fees. Need {total_fees}, have {total_amount}")
+            return None
 
-            # Calculate fees for each operation
-            streamer_fee = 5000  # Single transfer transaction
-            dev_burn_fee = 5000  # Combined swap + burn transaction
-            streamer_burn_fee = 5000  # Combined swap + burn transaction
-            total_fees = streamer_fee + dev_burn_fee + streamer_burn_fee  # 15000 total
+        # Calculate amounts after deducting respective fees
+        streamer_amount = int(total_amount * 0.8) - streamer_fee
+        dev_token_burn_amount = int(total_amount * 0.1) - dev_burn_fee
+        streamer_token_burn_amount = int(total_amount * 0.1) - streamer_burn_fee
 
-            # Check if we have enough funds to cover all fees
-            if total_amount < total_fees:
-                logger.error(f"Donation too small to cover fees. Need {total_fees}, have {total_amount}")
-                return False
+        # Verify all amounts are positive
+        if streamer_amount <= 0:
+            logger.error(f"Streamer amount too small after fees: {streamer_amount}")
+            return None
 
-            # Calculate amounts after deducting respective fees
-            streamer_amount = int(total_amount * 0.8) - streamer_fee
-            dev_token_burn_amount = int(total_amount * 0.1) - dev_burn_fee
-            streamer_token_burn_amount = int(total_amount * 0.1) - streamer_burn_fee
+        if dev_token_burn_amount <= 0:
+            logger.error(f"Dev token burn amount too small after fees: {dev_token_burn_amount}")
+            return None
 
-            # Verify all amounts are positive
-            if streamer_amount <= 0:
-                logger.error(f"Streamer amount too small after fees: {streamer_amount}")
-                return False
+        if streamer_token_burn_amount <= 0:
+            logger.error(f"Streamer token burn amount too small after fees: {streamer_token_burn_amount}")
+            return None
 
-            if dev_token_burn_amount <= 0:
-                logger.error(f"Dev token burn amount too small after fees: {dev_token_burn_amount}")
-                return False
+        # Verify math: total distributed + fees should equal total_amount
+        total_distributed = streamer_amount + dev_token_burn_amount + streamer_token_burn_amount + total_fees
 
-            if streamer_token_burn_amount <= 0:
-                logger.error(f"Streamer token burn amount too small after fees: {streamer_token_burn_amount}")
-                return False
+        if total_distributed != total_amount:
+            logger.error(f"Math error: distributed {total_distributed}, have {total_amount}")
+            return None
 
-            # Verify math: total distributed + fees should equal total_amount
-            total_distributed = streamer_amount + dev_token_burn_amount + streamer_token_burn_amount + total_fees
+        # Updated logging to show the 80/10/10 split with correct fees
+        logger.info("Distribution calculation (80/10/10 split with proper fees):")
+        logger.info(f"  Total: {total_amount} lamports")
+        logger.info(f"  Streamer amount (80%): {streamer_amount} lamports")
+        logger.info(f"  Dev token burn amount (10%): {dev_token_burn_amount} lamports")
+        logger.info(f"  Streamer token burn amount (10%): {streamer_token_burn_amount} lamports")
 
-            if total_distributed != total_amount:
-                logger.error(f"Math error: distributed {total_distributed}, have {total_amount}")
-                return False
+        # Execute the 80/10/10 split with token burns
+        logger.info("🔥 Executing donation split with token burns...")
 
-            # Updated logging to show the 80/10/10 split with correct fees
-            logger.info("Distribution calculation (80/10/10 split with proper fees):")
-            logger.info(f"  Total: {total_amount} lamports")
-            logger.info(f"  Streamer amount (80%): {streamer_amount} lamports")
-            logger.info(f"  Dev token burn amount (10%): {dev_token_burn_amount} lamports")
-            logger.info(f"  Streamer token burn amount (10%): {streamer_token_burn_amount} lamports")
+        success = await self._execute_donation_split(
+            donation_bundle,
+            streamer_wallet,
+            streamer_amount,
+            dev_token_burn_amount,
+            streamer_token_mint,
+            streamer_token_burn_amount,
+        )
 
-            # Execute the 80/10/10 split with token burns
-            logger.info("🔥 Executing donation split with token burns...")
+        if success:
+            return {
+                "lamports_streamer": streamer_amount,
+                "lamports_fee_est": total_fees,
+            }
+        else:
+            return None
 
-            success = await self._execute_donation_split(
-                donation, streamer_amount, dev_token_burn_amount, streamer_token_burn_amount
-            )
-
-            if success:
-                # Update donation record
-                donation.lamports_streamer = streamer_amount
-                donation.lamports_fee_est = total_fees
-                donation.state = DonationState.SETTLED
-
-                self.donation_repo.update(donation)
-
-                # Send notification to streamer
-                asyncio.create_task(self._notify_streamer(donation))
-
-                logger.info(f"Successfully processed donation {donation.id} with 80/10/10 split")
-                return True
-            else:
-                logger.error(f"Failed to send payment to streamer for donation {donation.id}")
-                return False
-
-        except Exception as e:
-            logger.error(f"Error processing donation {donation.id}: {e}")
-            return False
-
-    def _send_to_streamer(self, donation: Donation, amount_lamports: int, fee_lamports: int) -> bool:
+    def _send_to_streamer(self, donation_bundle: list[Donation], streamer_wallet: str, amount_lamports: int) -> bool:
         """
         Send lamports to the streamer wallet.
 
         Args:
             donation: The donation record
+            streamer_wallet: The wallet of the streamer
             amount_lamports: Amount to send to streamer
-            fee_lamports: Expected fee (for logging)
 
         Returns:
             bool: True if successful, False otherwise
         """
         try:
-            logger.info(f"Sending {amount_lamports} lamports to streamer: {donation.streamer_wallet}")
+            logger.info(f"Sending {amount_lamports} lamports to streamer: {streamer_wallet}")
 
-            streamer_pk = Pubkey.from_string(donation.streamer_wallet)
+            streamer_pk = Pubkey.from_string(streamer_wallet)
 
             # Create transfer instruction
             transfer_ix = transfer(
@@ -245,7 +183,8 @@ class DonationDistributionService:
                 logger.info(f"Transaction confirmed: {signature_str}")
 
                 # Store the outgoing signature as string
-                donation.sig_out = signature_str
+                for donation in donation_bundle:
+                    donation.sig_out = signature_str
 
                 return True
             else:
@@ -256,12 +195,63 @@ class DonationDistributionService:
             logger.error(f"Error sending to streamer: {e}")
             return False
 
-    def get_received_donations(self) -> list[Donation]:
-        """Get all donations that are in RECEIVED state and ready for processing."""
-        return self.donation_repo.get_by_state(DonationState.RECEIVED.value)
+    async def _get_transaction_fee(self, signature_str: str) -> int:
+        """
+        Get the actual fee paid for a transaction.
+
+        Args:
+            signature_str: Transaction signature as string
+
+        Returns:
+            int: Actual fee in lamports, or 5000 (fallback) if failed
+        """
+        try:
+            signature = Signature.from_string(signature_str)
+            max_retries = 5
+            retry_delay_secs = 2  # Wait 2 seconds between retries
+
+            for attempt in range(max_retries):
+                try:
+                    # Use "confirmed" commitment as the transaction was confirmed to this level
+                    # Add max_supported_transaction_version=0 to handle versioned transactions
+                    response = self.rpc.get_transaction(
+                        signature, commitment=Confirmed, max_supported_transaction_version=0
+                    )
+                    if (
+                        response.value
+                        and response.value.transaction
+                        and response.value.transaction.meta
+                        and response.value.transaction.meta.fee is not None
+                    ):
+                        actual_fee = response.value.transaction.meta.fee
+                        logger.info(f"📊 Actual transaction fee for transaction {signature_str}: {actual_fee} lamports")
+                        return actual_fee
+                    else:
+                        logger.info(
+                            f"Fee info not yet available for {signature_str} on attempt {attempt + 1}. Retrying..."
+                        )
+
+                except Exception as e:
+                    logger.warning(f"Exception on get_transaction attempt {attempt + 1}: {e}")
+
+                if attempt < max_retries - 1:
+                    await asyncio.sleep(retry_delay_secs)
+
+            logger.warning(f"No fee info found for transaction {signature_str} after {max_retries} attempts.")
+            return 5000  # Fallback to estimate
+
+        except Exception as e:
+            logger.error(f"Error fetching transaction fee for {signature_str}: {e}")
+            return 5000  # Fallback to estimate
 
     async def _execute_donation_split(
-        self, donation: Donation, streamer_amount: int, dev_token_burn_amount: int, streamer_token_burn_amount: int
+        self,
+        donation_bundle: list[Donation],
+        streamer_wallet: str,
+        streamer_amount: int,
+        dev_token_burn_amount: int,
+        streamer_token_mint: str,
+        streamer_token_burn_amount: int,
     ) -> bool:
         """
         Execute the 80/10/10 donation split:
@@ -281,7 +271,7 @@ class DonationDistributionService:
         try:
             # Step 1: Send 80% to streamer (existing logic)
             logger.info(f"💰 Sending 80% ({streamer_amount} lamports) to streamer...")
-            streamer_success = self._send_to_streamer(donation, streamer_amount, 5000)
+            streamer_success = self._send_to_streamer(donation_bundle, streamer_wallet, streamer_amount)
 
             if not streamer_success:
                 logger.error("❌ Failed to send payment to streamer")
@@ -289,29 +279,37 @@ class DonationDistributionService:
 
             logger.info("✅ Streamer payment successful")
 
-            # Step 2: Buy dev token (10%)
+            # Step 2: Buy dev token (10%) and capture fee
             dev_buy_success = True
             if hasattr(settings, "DEV_TOKEN_MINT") and settings.DEV_TOKEN_MINT:
                 logger.info(f"🔥 Buying dev token with {dev_token_burn_amount} lamports...")
-                dev_buy_success = await self._buy_token(settings.DEV_TOKEN_MINT, dev_token_burn_amount, "dev token")
+                dev_buy_success, dev_tx_signature = await self._buy_token_with_signature(
+                    settings.DEV_TOKEN_MINT, dev_token_burn_amount, "dev token"
+                )
 
                 if dev_buy_success:
-                    logger.info("✅ Dev token purchase successful")
+                    # Fetch actual fee and update state for next donation
+                    actual_fee = await self._get_transaction_fee(dev_tx_signature)
+                    self.previous_dev_burn_fee = actual_fee
+                    logger.info(f"✅ Dev token purchase successful (fee estimate: {actual_fee} lamports)")
                 else:
-                    logger.warning("⚠️ Dev token purchase failed")
+                    logger.error(f"❌ Dev token purchase failed: {dev_tx_signature}")
             else:
                 logger.warning("⚠️ DEV_TOKEN_MINT not configured - skipping dev token purchase")
 
-            # Step 3: Buy streamer token (10%)
+            # Step 3: Buy streamer token (10%) and capture fee
             logger.info(f"🔥 Buying streamer token with {streamer_token_burn_amount} lamports...")
-            streamer_buy_success = await self._buy_token(
-                donation.streamer_token_mint, streamer_token_burn_amount, "streamer token"
+            streamer_buy_success, streamer_tx_signature = await self._buy_token_with_signature(
+                streamer_token_mint, streamer_token_burn_amount, "streamer token"
             )
 
             if streamer_buy_success:
-                logger.info("✅ Streamer token purchase successful")
+                # Fetch actual fee and update state for next donation
+                actual_fee = await self._get_transaction_fee(streamer_tx_signature)
+                self.previous_streamer_burn_fee = actual_fee
+                logger.info(f"✅ Streamer token purchase successful (fee estimate: {actual_fee} lamports)")
             else:
-                logger.warning("⚠️ Streamer token purchase failed")
+                logger.error(f"❌ Streamer token purchase failed: {streamer_tx_signature}")
 
             # Consider overall success if streamer payment succeeded
             # (token purchases are bonus features, streamer payment is essential)
@@ -328,17 +326,10 @@ class DonationDistributionService:
             logger.error(f"Error in donation split execution: {e}")
             return False
 
-    async def _buy_token(self, token_mint: str, sol_amount: int, token_name: str) -> bool:
+    async def _buy_token_with_signature(self, token_mint: str, sol_amount: int, token_name: str) -> tuple[bool, str]:
         """
         Buy tokens with SOL using Jupiter swap, then burn all acquired tokens in a single transaction.
-
-        Args:
-            token_mint: Token mint address
-            sol_amount: Amount of SOL to use for buying tokens
-            token_name: Human-readable token name for logging
-
-        Returns:
-            bool: True if successful, False otherwise
+        Returns a tuple (success: bool, signature: str).
         """
         try:
             logger.info(f"🔥 Starting {token_name} token purchase and burn...")
@@ -347,7 +338,7 @@ class DonationDistributionService:
             quote_response = await self.jupiter.get_sol_to_token_quote(token_mint, sol_amount)
             if not quote_response:
                 logger.error(f"❌ Failed to get Jupiter quote for {token_name}")
-                return False
+                return False, ""
 
             expected_output_amount = int(quote_response.get("outAmount", 0))
             logger.info(f"📊 Expected {token_name} output amount: {expected_output_amount}")
@@ -361,29 +352,29 @@ class DonationDistributionService:
 
             if not instructions_data:
                 logger.error(f"❌ Failed to get Jupiter instructions for {token_name}")
-                return False
+                return False, ""
 
             # Execute combined swap and burn transaction
-            transaction_success = await self._execute_swap_and_burn_transaction(
+            transaction_success, signature_str = await self._execute_swap_and_burn_transaction_with_signature(
                 instructions_data, token_mint, token_name, expected_output_amount
             )
 
             if transaction_success:
                 logger.info(f"✅ Successfully bought and burned {token_name} tokens in single transaction!")
-                return True
+                return True, signature_str
             else:
                 logger.error(f"❌ {token_name} swap and burn transaction failed")
-                return False
+                return False, ""
 
         except Exception as e:
             logger.error(f"Error buying and burning {token_name} tokens: {e}")
-            return False
+            return False, ""
 
-    async def _execute_swap_and_burn_transaction(
+    async def _execute_swap_and_burn_transaction_with_signature(
         self, instructions_data: dict, token_mint: str, token_name: str, expected_output_amount: int
-    ) -> bool:
+    ) -> tuple[bool, str]:
         """
-        Execute a combined Jupiter swap and token burn transaction.
+        Execute a combined Jupiter swap and token burn transaction and return signature.
 
         Args:
             instructions_data: Instructions data from Jupiter API
@@ -392,7 +383,7 @@ class DonationDistributionService:
             expected_output_amount: Expected token output amount from Jupiter quote
 
         Returns:
-            bool: True if successful, False otherwise
+            tuple: (success: bool, signature: str)
         """
         try:
             logger.info(f"🚀 Executing combined {token_name} swap and burn transaction...")
@@ -425,18 +416,18 @@ class DonationDistributionService:
             )
             if not burn_instruction_dict:
                 logger.error(f"❌ Failed to create burn instruction for {token_name}")
-                return False
+                return False, ""
 
             jupiter_instructions.append(burn_instruction_dict)
 
             # Execute the combined transaction
-            success = await self._execute_combined_transaction(jupiter_instructions, token_name)
+            success, signature_str = await self._execute_combined_transaction(jupiter_instructions, token_name)
 
-            return success
+            return success, signature_str
 
         except Exception as e:
             logger.error(f"Error executing combined swap and burn for {token_name}: {e}")
-            return False
+            return False, ""
 
     async def _create_burn_instruction_with_amount(
         self, token_mint: str, token_name: str, burn_amount: int
@@ -491,7 +482,7 @@ class DonationDistributionService:
             logger.error(f"Error creating burn instruction for {token_name}: {e}")
             return None
 
-    async def _execute_combined_transaction(self, instructions: list, token_name: str) -> bool:
+    async def _execute_combined_transaction(self, instructions: list, token_name: str) -> tuple[bool, str]:
         """
         Execute a combined transaction with Jupiter swap and token burn instructions.
 
@@ -500,7 +491,7 @@ class DonationDistributionService:
             token_name: Human-readable token name for logging
 
         Returns:
-            bool: True if successful, False otherwise
+            tuple: (success: bool, signature: str)
         """
         try:
             # Convert all instructions to Solana format
@@ -526,7 +517,7 @@ class DonationDistributionService:
 
                 except Exception as ix_error:
                     logger.error(f"Failed to build instruction {i}: {ix_error}")
-                    return False
+                    return False, ""
 
             # Get fresh blockhash and build transaction
             blockhash_resp = self.rpc.get_latest_blockhash()
@@ -562,10 +553,10 @@ class DonationDistributionService:
 
                     if confirm_response.value[0].err is None:
                         logger.info(f"✅ Combined {token_name} swap and burn transaction confirmed!")
-                        return True
+                        return True, signature_str
                     else:
                         logger.error(f"❌ Combined {token_name} transaction failed: {confirm_response.value[0].err}")
-                        return False
+                        return False, ""
 
                 except Exception as confirm_error:
                     retry_count += 1
@@ -576,13 +567,13 @@ class DonationDistributionService:
                         logger.error(
                             f"❌ {token_name} confirmation failed after {max_retries} attempts: {confirm_error}"
                         )
-                        return False
+                        return False, ""
 
-            return False
+            return False, ""
 
         except Exception as e:
             logger.error(f"Error executing combined {token_name} transaction: {e}")
-            return False
+            return False, ""
 
     def _convert_jupiter_instruction(self, jupiter_ix: dict) -> dict:
         """
@@ -599,4 +590,3 @@ class DonationDistributionService:
     async def close(self):
         """Clean up resources."""
         await self.jupiter.close()
-        self.audio_service.close()

@@ -21,7 +21,11 @@ class Settings(BaseSettings):
     # Deepgram API configuration
     DEEPGRAM_API_KEY: str
 
-    MOCK_EXTERNAL_API: bool = False
+    BETA_ACCESS_TOKEN: str | None = None
+    ALLOWED_BETA_TOKEN_ADDRESSES: list[str] | None = [
+        "EDkDcWMPCgP4CAT8JQjd2oeF4TN9akBU21xA8q29pump",
+        "AU1dQQhLho6M5YuyRvhvofPrQWt3sRiB9FmsXtW3pump",
+    ]
 
     @property
     def BASE_URL(self) -> str:

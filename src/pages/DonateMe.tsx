@@ -3,7 +3,7 @@ import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { Connection, VersionedTransaction } from "@solana/web3.js";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { sendDonation, updateDonationSignature } from "../../api/donate";
+import { sendDonation, updateDonationSignature } from "../api/donate";
 
 const MIN_SOL_AMOUNT = 0.01;
 
@@ -135,12 +135,16 @@ export const DonateMe = () => {
       console.error("Transaction error:", err);
 
       let errorMessage = "Transaction failed";
-      if (err.message?.includes("User rejected")) {
+      if (err.detail?.includes("not enabled for donations during the beta period")) {
+        errorMessage = "This token is not currently supported for donations. Thank you for your interest!";
+      } else if (err.message?.includes("User rejected")) {
         errorMessage = "Transaction was cancelled by user";
       } else if (err.message?.includes("insufficient funds")) {
         errorMessage = "Insufficient SOL balance";
       } else if (err.message?.includes("Blockhash not found")) {
         errorMessage = "Transaction expired - please try again";
+      } else if (err.detail) {
+        errorMessage = err.detail;
       } else if (err.message) {
         errorMessage = err.message;
       }
@@ -182,12 +186,14 @@ export const DonateMe = () => {
         <p id="donating-to" className="mb-6 text-center text-gray-400">
           You are donating to{" "}
           {tokenName ? (
-            <span className="font-mono text-custom-pink">{decodeURIComponent(tokenName)}</span>
+            <>
+              <span className="font-mono text-custom-pink">{decodeURIComponent(tokenName)}</span>
+              <br />
+              <span className="font-mono text-custom-pink">{token}</span>
+            </>
           ) : (
             <span className="font-mono text-custom-pink">{token}</span>
-          )}{" "}
-          <br />
-          <span className="font-mono text-custom-pink">{token}</span>
+          )}
         </p>
 
         <div className="mb-4 rounded-lg bg-blue-900/20 p-4">

@@ -4,12 +4,23 @@ export interface BuyBotColorPreset {
   walletAddress: string;
   actionWord: string;
   buyAmount: string;
+  previewBoxBG: string;
 }
 
 export const buyBotColorPresets: Record<ColorPresetName, BuyBotColorPreset> = {
-  light: { walletAddress: "#cbf8d8", actionWord: "#FFFFFF", buyAmount: "#e7ffb4" },
-  dark: { walletAddress: "#00640e", actionWord: "#000000", buyAmount: "#a78d24" },
-  bright: { walletAddress: "#8dff9d", actionWord: "#FFFFFF", buyAmount: "#ffe166" },
+  light: { walletAddress: "#cbf8d8", actionWord: "#FFFFFF", buyAmount: "#e7ffb4", previewBoxBG: "rgba(0, 0, 0, 0.1)" },
+  dark: {
+    walletAddress: "#00640e",
+    actionWord: "#000000",
+    buyAmount: "#a78d24",
+    previewBoxBG: "rgba(255, 255, 255, 1.0)",
+  },
+  bright: {
+    walletAddress: "#8dff9d",
+    actionWord: "#FFFFFF",
+    buyAmount: "#ffe166",
+    previewBoxBG: "rgba(0, 0, 0, 0.1)",
+  },
 };
 
 export interface MarketCapColorPreset {

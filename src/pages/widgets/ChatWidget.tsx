@@ -150,11 +150,6 @@ export const ChatWidget = () => {
     );
   }
 
-  console.log(
-    "messages",
-    messages.map((m) => m.message),
-  );
-
   return (
     <ChatCard
       messages={messages}

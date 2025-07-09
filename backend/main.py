@@ -9,7 +9,7 @@ import httpx
 import redis.asyncio as redis
 import socketio
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlmodel import Session, SQLModel
@@ -417,6 +417,10 @@ class DonationSignatureRequest(BaseModel):
     signature: str = Field(..., max_length=88, description="Transaction signature")
 
 
+class BetaTokenRequest(BaseModel):
+    token: str
+
+
 class DonationConnectionManager:
     def __init__(self) -> None:
         self.active_connections: dict[str, set[WebSocket]] = defaultdict(set)
@@ -496,6 +500,14 @@ donation_manager = DonationConnectionManager()
 
 @app.websocket("/donations/{room_id}")
 async def donation_websocket_endpoint(websocket: WebSocket, room_id: str):
+    # Beta access check for allowed tokens
+    if settings.ALLOWED_BETA_TOKEN_ADDRESSES:
+        if room_id not in settings.ALLOWED_BETA_TOKEN_ADDRESSES:
+            logger.warning(f"Donation attempt for non-whitelisted token: {room_id}")
+            raise HTTPException(
+                status_code=403, detail="This token is not enabled for donations during the beta period."
+            )
+
     await donation_manager.connect(websocket, room_id)
     try:
         while True:
@@ -504,9 +516,29 @@ async def donation_websocket_endpoint(websocket: WebSocket, room_id: str):
         donation_manager.disconnect(websocket, room_id)
 
 
+@app.post("/beta/validate-token")
+async def validate_beta_token(request: BetaTokenRequest):
+    if not settings.BETA_ACCESS_TOKEN:
+        # If no token is set on the backend, validation is not needed.
+        return {"valid": True}
+
+    is_valid = request.token == settings.BETA_ACCESS_TOKEN
+    if not is_valid:
+        logger.warning("Invalid beta access token validation attempt.")
+    return {"valid": is_valid}
+
+
 @app.post("/donations/{room_id}")
 async def create_donation(room_id: str, donation: DonationRequest, db: Session = Depends(get_session)):
     logger.info(f"Received donation for room {room_id}: {json.dumps(donation.model_dump(), indent=2)}")
+
+    # Beta access check for allowed tokens
+    if settings.ALLOWED_BETA_TOKEN_ADDRESSES:
+        if donation.streamer_token_mint not in settings.ALLOWED_BETA_TOKEN_ADDRESSES:
+            logger.warning(f"Donation attempt for non-whitelisted token: {donation.streamer_token_mint}")
+            raise HTTPException(
+                status_code=403, detail="This token is not enabled for donations during the beta period."
+            )
 
     # Create donation service
     donation_service = DonationService(db)
