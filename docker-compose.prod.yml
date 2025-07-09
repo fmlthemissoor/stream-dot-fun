@@ -96,4 +96,9 @@ services:
       - "traefik.http.routers.backend.middlewares=strip-v1"
 
 volumes:
+  postgres_data:
   letsencrypt:
+
+secrets:
+  db-password:
+    file: db/password.txt
