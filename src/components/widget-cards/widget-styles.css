@@ -1,0 +1,75 @@
+#flash-overlay {
+  position: relative;
+  overflow: hidden;
+  width: 600px;
+  height: 600px;
+  z-index: 10;
+  opacity: 0;
+  transform: scale(0.8);
+  pointer-events: none;
+  transition:
+    opacity 0.2s ease-out,
+    transform 0.2s ease-out;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background-color: transparent;
+}
+
+#flash-overlay.flash-visible {
+  opacity: 1;
+  transform: scale(1);
+  position: relative;
+  /* For z-stacking */
+  z-index: 1;
+}
+
+#flash-overlay .widget-text {
+  color: #fff;
+  font: bold 2.25rem/1.4 sans-serif;
+  text-align: center;
+  padding: 0 1.875rem;
+  position: relative;
+  z-index: 1;
+}
+
+#flash-overlay .widget-text .donation-message {
+  font: italic 1.75rem/1.4 sans-serif;
+  max-width: 50ch;
+  margin: 1rem auto 0;
+  word-wrap: break-word;
+  position: relative;
+}
+
+#flash-overlay .widget-text div {
+  margin-bottom: 0.5em;
+}
+
+#widgetBackgroundOpacityOverlay {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  background-image: url("/images/opaque-background.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  z-index: 0;
+}
+
+#widgetErrorMessage {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 80%;
+  color: #ff6b6b;
+  text-align: center;
+  font-size: 1.5rem;
+  background-color: rgba(0, 0, 0, 0.85);
+  padding: 1.25rem;
+  border-radius: 0.625rem;
+  z-index: 100;
+  font-family: sans-serif;
+  box-shadow: 0 0 0.9375rem rgba(255, 107, 107, 0.5);
+}

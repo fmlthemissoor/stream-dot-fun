@@ -1,0 +1,848 @@
+<!doctype html>
+<html>
+
+<head>
+  <meta charset="utf-8" />
+  <style>
+    html,
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: transparent;
+      width: 600px;
+      height: 600px;
+      font-size: 16px;
+    }
+
+    /* html {
+      background: white;
+    } */
+
+    #flash-overlay {
+      position: relative;
+      /* Needed to contain absolute overlay */
+      overflow: hidden;
+      /* Needed to clip overlay if it's larger */
+      width: 600px;
+      height: 600px;
+      z-index: 10;
+      opacity: 0;
+      transform: scale(0.8);
+      /* Initial: slightly scaled down */
+      pointer-events: none;
+      /* Animate both opacity and transform */
+      transition:
+        opacity 0.2s ease-out,
+        transform 0.2s ease-out;
+      /* Ensure this is a flex container for centering content */
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+
+    #flash-overlay.flash-visible {
+      opacity: 1;
+      transform: scale(1);
+      /* Visible: normal size */
+    }
+
+    #flash-overlay.gif-flash {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      opacity: 1;
+    }
+
+    #flash-overlay img {
+      width: 30%;
+      height: 30%;
+      object-fit: contain;
+      margin-bottom: 1.875rem;
+      position: relative;
+      /* Ensure it's on top of the new overlay */
+      z-index: 1;
+    }
+
+    #flash-overlay .gif-text {
+      color: #fff;
+      /* Default, will be overridden by presets */
+      font: bold 2.25rem/1.4 sans-serif;
+      text-align: center;
+      padding: 0 1.875rem;
+      position: relative;
+      /* Ensure it's on top of the new overlay */
+      z-index: 1;
+    }
+
+    #flash-overlay .gif-text div {
+      margin-bottom: 0.5em;
+    }
+
+    #widgetBackgroundOpacityOverlay {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      background-image: url('/images/opaque-background.png');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      /* Behind content */
+      z-index: 0;
+      /* Initially hidden */
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="flash-overlay">
+    <div id="widgetBackgroundOpacityOverlay"></div>
+    <!-- New overlay div -->
+    <!-- Existing img and text will be dynamically added here by JS -->
+    <div id="widgetErrorMessage" style="
+          display: none;
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%);
+          width: 80%;
+          color: #ff6b6b;
+          text-align: center;
+          font-size: 1.5rem;
+          background-color: rgba(0, 0, 0, 0.85);
+          padding: 1.25rem;
+          border-radius: 0.625rem;
+          z-index: 100;
+          font-family: sans-serif;
+          box-shadow: 0 0 0.9375rem rgba(255, 107, 107, 0.5);
+        ">
+      Something is wrong, check your widget link. Check documentation at
+      https://streamdotfun.gitbook.io/streamdotfun
+    </div>
+  </div>
+
+  <script>
+    // --- START: Inlined GIF Data (mirroring AllGifsFromJs from index.html) ---
+    const AllGifsFromJs = {
+      Animals: [
+        'https://emoji.discadia.com/emojis/16ea3dff-17b3-4b25-981e-35ff6a4beb12.gif',
+        'https://emoji.discadia.com/emojis/7e5961b3-27f6-416d-952e-5d1d7775dfca.gif',
+        'https://emoji.discadia.com/emojis/051dc44b-36de-4991-9e28-d3d0fa49275b.GIF',
+        'https://emoji.discadia.com/emojis/20742bb2-afa8-472b-a082-f90aa3ba09cc.gif',
+        'https://emoji.discadia.com/emojis/c447f835-6a4d-4057-bf82-0ba0025899be.GIF',
+        'https://emoji.discadia.com/emojis/36ff126c-cc29-4575-9d40-3d2456fad630.gif',
+        'https://emoji.discadia.com/emojis/246c19d8-1553-480d-8dff-807ed51affbe.gif',
+        'https://emoji.discadia.com/emojis/0f645b48-9e74-4a1a-b300-660b549663ad.gif',
+        'https://emoji.discadia.com/emojis/84a25117-5b56-4c47-a41b-46d23600f540.gif',
+        'https://emoji.discadia.com/emojis/abd58804-614d-4c91-8141-8511ba769ce1.gif',
+        'https://emoji.discadia.com/emojis/a80acc00-4589-4eb5-8947-19ff417524fb.gif',
+        'https://emoji.discadia.com/emojis/17744163-e275-4ce3-84e4-d8a1a7cfd402.GIF',
+        'https://emoji.discadia.com/emojis/ab010ffa-5937-4331-9bb3-3e45757f9270.GIF',
+        'https://emoji.discadia.com/emojis/9d030922-3a4f-4890-ae6c-f60927cb46c6.gif',
+        'https://emoji.discadia.com/emojis/ef59a855-f905-432f-8343-1e28ec9eb07d.gif',
+        'https://emoji.discadia.com/emojis/Confused_Dog.gif',
+        'https://emoji.discadia.com/emojis/2b61ca79-dccf-4994-a8e9-5e6a22be72f1.GIF',
+      ],
+      Dance: [
+        'https://emoji.discadia.com/emojis/9fa603df-4864-439b-b78d-544c7f78cdca.gif',
+        'https://emoji.discadia.com/emojis/d3897e57-3a33-4136-a6bb-882343233261.gif',
+        'https://emoji.discadia.com/emojis/0e5a9fc6-c4c6-4dde-a83f-f5305ca7ce7c.gif',
+        'https://emoji.discadia.com/emojis/8c137b4f-d1af-4a61-a3d1-b2709aa50daf.gif',
+        'https://emoji.discadia.com/emojis/79e93a1a-0fdf-41fa-a0ed-a44f125f1fb5.gif',
+        'https://emoji.discadia.com/emojis/f1e6b317-6ffe-40e4-9af8-117d36636c6f.gif',
+        'https://emoji.discadia.com/emojis/ff7b89a9-888e-414e-9f33-b5d585c72eed.gif',
+        'https://emoji.discadia.com/emojis/6f3f493b-fb59-4037-9e48-89373178d4bb.gif',
+        'https://emoji.discadia.com/emojis/5d98a9f3-3566-4f5b-aa45-e35078854d4a.gif',
+        'https://emoji.discadia.com/emojis/0dcfa262-39b8-4d96-b7cf-b1926ad8e9cc.gif',
+        'https://emoji.discadia.com/emojis/cc378f9c-d1b2-4fd6-bad2-295a843f5fc8.gif',
+        'https://emoji.discadia.com/emojis/c3ac06a7-37a8-40dd-aa6f-0cb5129df429.gif',
+        'https://emoji.discadia.com/emojis/13a6621b-cfbe-4040-8ac2-3c5f0ee25be9.gif',
+      ],
+      Memes: [
+        'https://emoji.discadia.com/emojis/7328286e-2ac6-4d86-8b7f-c0f0b49eb6eb.gif',
+        'https://emoji.discadia.com/emojis/79503bd8-dde6-4554-a3cc-435b04284d3d.GIF',
+        'https://emoji.discadia.com/emojis/6c08dbae-5c40-49a2-ae84-3fd0205e7882.GIF',
+        'https://emoji.discadia.com/emojis/efdd6402-4101-4d24-afec-e8494b96dbd5.GIF',
+        'https://emoji.discadia.com/emojis/40e7ae72-0158-488c-905b-53933d82f077.gif',
+        'https://emoji.discadia.com/emojis/ccb09b67-7ee9-4b65-bdb4-5187103536bf.gif',
+        'https://emoji.discadia.com/emojis/c635e692-68d7-47f3-9143-9871b8b00ef2.gif',
+        'https://emoji.discadia.com/emojis/b3f0414d-99df-4c33-bdff-1f847648419d.gif',
+        'https://emoji.discadia.com/emojis/039cbc13-1468-4b0a-bbea-5768e0e23a50.gif',
+        'https://emoji.discadia.com/emojis/25f03d33-40e6-457c-a56c-09420da7ba4d.gif',
+        'https://emoji.discadia.com/emojis/8a5fc00e-6123-4953-b26c-3d92b967c4d6.GIF',
+        'https://emoji.discadia.com/emojis/93c58a39-7e79-4f5d-a7d8-4ddd35063d0d.gif',
+        'https://emoji.discadia.com/emojis/6a89df8a-8efe-4613-8db9-f96f18e57ce4.GIF',
+      ],
+      Money: [
+        'https://emoji.discadia.com/emojis/45a3f5e5-be26-42bd-bbe3-14e13d2a82b3.gif',
+        'https://emoji.discadia.com/emojis/5ef13e78-3a0b-421e-ac28-e77ebbf4d078.GIF',
+        'https://emoji.discadia.com/emojis/bba4850f-b177-412c-8827-e433c18f48f5.gif',
+        'https://emoji.discadia.com/emojis/a4293256-fb21-4341-b8e2-bd216f93cf46.gif',
+        'https://emoji.discadia.com/emojis/a0e70217-4b4d-4416-adef-2c1bde45ae0f.GIF',
+        'https://emoji.discadia.com/emojis/3329c40d-e158-49b7-8afb-e71c993ec3e2.GIF',
+        'https://emoji.discadia.com/emojis/cfb4e148-1662-46c0-affc-66674b85791a.GIF',
+        'https://emoji.discadia.com/emojis/b23c12cb-ac14-4537-8869-7f46e28167e9.GIF',
+        'https://emoji.discadia.com/emojis/f3917355-6d36-431a-992d-3e2ea1ac4678.GIF',
+        'https://emoji.discadia.com/emojis/2bcd87d9-9fab-45a0-a8ca-4ca5ebf36a19.gif',
+        'https://emoji.discadia.com/emojis/7423ce5b-d111-423e-bfcb-c10925f70fdf.gif',
+        'https://emoji.discadia.com/emojis/fad65b2e-e48f-44f7-a89c-71f2317295a4.GIF',
+        'https://emoji.discadia.com/emojis/96c6819f-c57e-4ca6-b5c2-e34210ea4e70.GIF',
+        'https://emoji.discadia.com/emojis/a6b5a066-5a01-48d2-a69c-2569fe982419.GIF',
+        'https://emoji.discadia.com/emojis/72ee21e2-e28b-4f25-baa0-b06870abce7c.GIF',
+        'https://emoji.discadia.com/emojis/ea64a2e3-0527-40dd-af23-4ac91397014e.GIF',
+        'https://emoji.discadia.com/emojis/cc252f92-86d6-4173-b9f0-c8d5ff5f75c7.GIF',
+      ],
+      NSFW: [
+        'https://emoji.discadia.com/emojis/de207f9f-2e1f-43ea-942f-a895daaaaa30.gif',
+        'https://emoji.discadia.com/emojis/62c5eb93-ea63-4aeb-9e29-037367a0dfe8.gif',
+        'https://emoji.discadia.com/emojis/55101801-2d00-4375-ade9-d3cdb76a0855.GIF',
+        'https://emoji.discadia.com/emojis/3849d3ca-fef6-4b30-9742-6460f917ffb7.GIF',
+        'https://emoji.discadia.com/emojis/9dd333bf-bc06-4fca-96e8-cdc03180d255.gif',
+        'https://emoji.discadia.com/emojis/4c2e98d9-bc76-405c-bfe4-beeaa2fc2c97.gif',
+      ],
+      Pepe: [
+        'https://emoji.discadia.com/emojis/7e00c2eb-f51a-4138-a9c9-4b95f04a8ea3.gif',
+        'https://emoji.discadia.com/emojis/eb2878e5-c9cd-4824-89d5-3f8787e9dad2.GIF',
+        'https://emoji.discadia.com/emojis/d67c7e72-fdfb-41d7-aab3-8f8bfc1fc149.gif',
+        'https://emoji.discadia.com/emojis/4220a066-4937-4ccc-b0d9-1cd07e291c80.gif',
+        'https://emoji.discadia.com/emojis/12ac48c6-7b71-41cf-8de7-d9ef6b7aef38.gif',
+        'https://emoji.discadia.com/emojis/2f3ff971-63d9-4b03-b235-d439e41cf30c.gif',
+        'https://emoji.discadia.com/emojis/1975af4c-7b4a-447c-8757-fa4a5ccbbfd8.gif',
+        'https://emoji.discadia.com/emojis/4489a92a-ac18-44ab-8f89-144d4cd2b622.GIF',
+        'https://emoji.discadia.com/emojis/e00f2bce-6fff-4871-aef7-5f63e28a1916.GIF',
+        'https://emoji.discadia.com/emojis/7a64d498-77ab-438b-936a-9154ac941799.GIF',
+        'https://emoji.discadia.com/emojis/10f4752a-6dd3-4c06-a649-797a02bff068.GIF',
+        'https://emoji.discadia.com/emojis/48393dbe-6ee0-4617-9d9d-57881ff3e92c.GIF',
+        'https://emoji.discadia.com/emojis/5ef13e78-3a0b-421e-ac28-e77ebbf4d078.GIF',
+        'https://emoji.discadia.com/emojis/99ac4629-930e-4404-ad0c-4f16ac770495.GIF',
+        'https://emoji.discadia.com/emojis/5ef13e78-3a0b-421e-ac28-e77ebbf4d078.GIF',
+        'https://emoji.discadia.com/emojis/dfbcbd1f-f53a-4561-bcf2-8ad41ac595e4.gif',
+        'https://emoji.discadia.com/emojis/a8045147-fe72-4f1d-8d93-a113ed7fc833.gif',
+        'https://emoji.discadia.com/emojis/89182000-2c6a-47fc-807c-53ba7034a6d4.gif',
+        'https://emoji.discadia.com/emojis/c861ca71-46be-4149-a7a7-974d483083ac.gif',
+        'https://emoji.discadia.com/emojis/86b924f9-452f-415a-bc0e-e4e3cfc56cce.gif',
+        'https://emoji.discadia.com/emojis/72e26cbc-254e-4064-94b9-1daec6a476f8.GIF',
+        'https://emoji.discadia.com/emojis/PepeDab.gif',
+        'https://emoji.discadia.com/emojis/b8341244-65ed-44a8-8367-5acef7d9de1d.GIF',
+        'https://media.tenor.com/2jyXimGaXXkAAAAj/peepo-hyperyump.gif',
+        'https://media.tenor.com/6IMNnDDZ_owAAAAi/peepodj.gif',
+        'https://media.tenor.com/WdQclWElveUAAAAi/peeposhake.gif',
+        'https://media.tenor.com/OSWzzKQ_ox4AAAAi/salami-pepo.gif',
+        'https://media.tenor.com/3OVWEW4Cw50AAAAj/feelsdankman-feelsdank.gif',
+        'https://media.tenor.com/r42sEdmyrcgAAAAi/pepega-pepe-the-frog.gif',
+        'https://media.tenor.com/MKKK91P4LvYAAAAi/petthepeepo-pepe-the-frog.gif',
+      ],
+      Trump: [
+        'https://emoji.discadia.com/emojis/f2b59b66-d22d-49a4-be9d-87281e2bf9d6.GIF',
+        'https://emoji.discadia.com/emojis/2da3a302-dc96-4388-8846-6f0dd839ade0.GIF',
+        'https://emoji.discadia.com/emojis/39640052-9b72-4f9e-a955-6a783ee00187.GIF',
+        'https://emoji.discadia.com/emojis/460f4a66-dff2-48df-a541-88d5676fbc44.gif',
+        'https://emoji.discadia.com/emojis/7e3e7d1f-2859-495c-965e-04da2dfb155b.GIF',
+        'https://emoji.discadia.com/emojis/7cf6863c-6912-47fb-a2ae-7545950158fe.GIF',
+        'https://emoji.discadia.com/emojis/51fd04d7-da4f-4e4c-a4dd-a0da02817303.gif',
+      ],
+      Collabs: [
+        'https://c.tenor.com/IoO9Y09oQG0AAAAC/tenor.gif',
+        'https://c.tenor.com/CnwJscDOVqMAAAAd/tenor.gif',
+        'https://c.tenor.com/XETSjz5hhREAAAAC/tenor.gif',
+        'https://c.tenor.com/Bj_vFJLEs68AAAAd/tenor.gif',
+        'https://s14.gifyu.com/images/bH8mZ.gif',
+        'https://media1.giphy.com/media/v1.Y2lkPTc5MGI3NjExdzU0bnAzenEyZG1qZ29laXljbzd6Mnpia2Uyb2YxMzRoMmdob2VkcCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/2VqVAKo12MxPMnYj69/giphy.gif',
+      ],
+    };
+    // --- END: Inlined GIF Data ---
+
+    // --- START: Create a flat list of all valid URLs for validation ---
+    const validGifUrlsSet = new Set();
+    if (typeof AllGifsFromJs === 'object' && AllGifsFromJs !== null) {
+      for (const category in AllGifsFromJs) {
+        if (Object.hasOwnProperty.call(AllGifsFromJs, category) && Array.isArray(AllGifsFromJs[category])) {
+          AllGifsFromJs[category].forEach((url) => validGifUrlsSet.add(url));
+        }
+      }
+    }
+    console.log(`Initialized with ${validGifUrlsSet.size} unique valid GIF URLs.`);
+    // --- END: Create a flat list ---
+
+    const flashOverlay = document.getElementById('flash-overlay');
+
+    // Renamed and added global state variables for managing the active flash
+    let activeFlashMainDurationTimeoutId = null;
+    let activeFlashFinalCleanupTimeoutId = null;
+    let activeAudioElement = null;
+    let activeRafId = null;
+
+    // Tiered configuration
+    let valueTierThresholds = [500, 1000, 2000]; // Default USD thresholds for Tier 1, Tier 2, Tier 3
+    let gifTierUrls = [
+      'https://i.giphy.com/media/v1.Y2lkPTc5MGI3NjExbHNqZm1yaWhovemQ1N3ZlMHB0NnNnaGdtZGI3dXQ5dGZzNW51ZHBmcyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/3o6ZtpxSZbQRR7d0gU/giphy.gif', // Default Tier 1 GIF
+      'https://i.giphy.com/media/v1.Y2lkPTc5MGI3NjExbHNqZm1yaWhovemQ1N3ZlMHB0NnNnaGdtZGI3dXQ5dGZzNW51ZHBmcyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/3o6ZtpxSZbQRR7d0gU/giphy.gif', // Default Tier 2 GIF
+      'https://i.giphy.com/media/v1.Y2lkPTc5MGI3NjExbHNqZm1yaWhovemQ1N3ZlMHB0NnNnaGdtZGI3dXQ5dGZzNW51ZHBmcyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/3o6ZtpxSZbQRR7d0gU/giphy.gif', // Default Tier 3 GIF
+    ];
+    let tierActionTexts = ['bought', 'aped', 'blasted'];
+    const defaultGifDuration = 2; // Default GIF duration in seconds
+
+    // Color Presets (copied from index.html)
+    const colorPresets = [
+      {
+        id: 'light',
+        name: 'Light',
+        colors: { walletAddress: '#cbf8d8', actionWord: '#FFFFFF', buyAmount: '#e7ffb4' },
+      },
+      {
+        id: 'dark',
+        name: 'Dark',
+        colors: { walletAddress: '#00640e', actionWord: '#000000', buyAmount: '#a78d24' },
+      },
+      {
+        id: 'bright',
+        name: 'Bright',
+        colors: { walletAddress: '#8dff9d', actionWord: '#FFFFFF', buyAmount: '#ffe166' },
+      },
+    ];
+    let activeColorPreset = colorPresets[0]; // Default to light
+    let applyBackgroundOpacity = false;
+    let audioVolume = 1.0;
+
+    // NEW: Audio Preset Mapping
+    const audioPresetMapping = {
+      clean: {
+        tier1: './public/sounds/clean-1.mp3',
+        tier2: './public/sounds/clean-2.mp3',
+        tier3: './public/sounds/clean-3.mp3',
+      },
+      brainrot: {
+        // Example: Replace with actual paths
+        tier1: './public/sounds/brainrot-1.mp3',
+        tier2: './public/sounds/brainrot-2.mp3',
+        tier3: './public/sounds/brainrot-3.mp3',
+      },
+      'anime-girl': {
+        // Example: Replace with actual paths
+        tier1: './public/sounds/anime-1.mp3',
+        tier2: './public/sounds/anime-2.mp3',
+        tier3: './public/sounds/anime-3.mp3',
+      },
+      // 'off' state is handled by activeAudioPresetFiles being null
+    };
+    let activeAudioPresetFiles = null; // Will hold the files for the selected preset, if any.
+
+    let gifDurationCache = { url: null, duration: null, timestamp: 0 }; // Cache for current GIF only
+    const GIF_DURATION_CACHE_DURATION = 60 * 60 * 1000; // Cache GIF duration for 60 minutes
+
+    const triggerFlash = async (usdAmount, tradeLines) => {
+      // Determine which tier this trade falls into
+      let currentTierIndex = -1; // -1 means no tier met
+      for (let i = valueTierThresholds.length - 1; i >= 0; i--) {
+        if (usdAmount >= valueTierThresholds[i]) {
+          currentTierIndex = i;
+          break;
+        }
+      }
+
+      // If no tier threshold is met, do nothing
+      if (currentTierIndex === -1) {
+        console.log(`Trade USD amount $${usdAmount.toFixed(2)} did not meet any tier threshold.`);
+        return;
+      }
+
+      console.log(`Trade USD amount $${usdAmount.toFixed(2)} hit Tier ${currentTierIndex + 1}`);
+
+      // Get the GIF and Audio for the current tier
+      const currentGifUrl = gifTierUrls[currentTierIndex];
+      let currentAudioFile = null;
+      if (activeAudioPresetFiles) {
+        const tierKey = `tier${currentTierIndex + 1}`; // e.g., 'tier1', 'tier2', 'tier3'
+        currentAudioFile = activeAudioPresetFiles[tierKey];
+      }
+
+      // 1. Cancel any ongoing/pending flash operations
+      if (activeRafId) {
+        cancelAnimationFrame(activeRafId);
+        activeRafId = null;
+      }
+      if (activeFlashMainDurationTimeoutId) {
+        clearTimeout(activeFlashMainDurationTimeoutId);
+        activeFlashMainDurationTimeoutId = null;
+      }
+      if (activeFlashFinalCleanupTimeoutId) {
+        clearTimeout(activeFlashFinalCleanupTimeoutId);
+        activeFlashFinalCleanupTimeoutId = null;
+      }
+
+      if (activeAudioElement) {
+        activeAudioElement.pause();
+        activeAudioElement.currentTime = 0;
+        activeAudioElement = null; // Important to nullify
+        console.log('Previous sound stopped and audio element discarded.');
+      }
+
+      // Immediately reset and hide the overlay, and clear content
+      flashOverlay.classList.remove('gif-flash', 'flash-visible');
+      flashOverlay.style.opacity = '0'; // Force to transparent to stop/reset transitions
+      flashOverlay.style.transform = 'scale(0.8)'; // Force to initial scale
+      while (flashOverlay.children.length > 1) {
+        if (flashOverlay.lastChild.id !== 'widgetBackgroundOpacityOverlay') {
+          flashOverlay.removeChild(flashOverlay.lastChild);
+        }
+      }
+
+      // Create a new audio element for *this* flash instance, only if currentAudioFile is set.
+      let newAudioForThisFlash = null;
+      if (currentAudioFile) {
+        newAudioForThisFlash = new Audio(currentAudioFile);
+        newAudioForThisFlash.preload = 'auto';
+        newAudioForThisFlash.volume = audioVolume; // Set the volume
+        activeAudioElement = newAudioForThisFlash; // This is now the globally "active" audio
+      } else {
+        // If there was a previously active audio, ensure it's stopped and cleared
+        if (activeAudioElement) {
+          activeAudioElement.pause();
+          activeAudioElement.currentTime = 0;
+          activeAudioElement = null;
+          console.log('Previous sound stopped (no new audio for this flash).');
+        }
+      }
+
+      // Capture current global values for this specific flash instance
+      const currentEffectiveDefaultGifDuration = defaultGifDuration; // Use the global default
+
+      activeRafId = requestAnimationFrame(async () => {
+        // Selectively clear previous dynamic content (image and text), LEAVE the overlay div
+        while (flashOverlay.children.length > 1) {
+          // Keep the first child (the overlay)
+          if (flashOverlay.lastChild.id !== 'widgetBackgroundOpacityOverlay') {
+            flashOverlay.removeChild(flashOverlay.lastChild);
+          }
+        }
+        // If for some reason the overlay isn't the first child, or to be super safe, ensure it exists or re-add it.
+        // For simplicity now, we assume it's there and the first child from initial HTML.
+
+        const widgetOverlayElement = document.getElementById('widgetBackgroundOpacityOverlay');
+        if (widgetOverlayElement) {
+          widgetOverlayElement.style.display = applyBackgroundOpacity ? 'block' : 'none';
+        }
+
+        flashOverlay.classList.add('gif-flash');
+
+        const img = document.createElement('img');
+        img.src = currentGifUrl;
+        img.alt = 'Trade celebration GIF';
+        img.onerror = () => {
+          console.error('Failed to load GIF:', currentGifUrl);
+          flashOverlay.classList.remove('flash-visible', 'gif-flash');
+          flashOverlay.style.opacity = '0';
+          flashOverlay.style.transform = 'scale(0.8)';
+          flashOverlay.innerHTML = '';
+          // If this flash's audio is active, stop it
+          if (activeAudioElement === newAudioForThisFlash && !newAudioForThisFlash.paused) {
+            newAudioForThisFlash.pause();
+            newAudioForThisFlash.currentTime = 0;
+          }
+          if (activeAudioElement === newAudioForThisFlash) {
+            activeAudioElement = null;
+          }
+        };
+        flashOverlay.appendChild(img);
+
+        // Add text below the gif
+        const textContainer = document.createElement('div');
+        textContainer.className = 'gif-text';
+        // Apply base text color from preset, individual parts can override
+        textContainer.style.color = activeColorPreset.colors.actionWord;
+
+        tradeLines.forEach((line, index) => {
+          const div = document.createElement('div');
+          if (index === 0) {
+            // Trader ID line
+            div.textContent = line;
+            div.style.color = activeColorPreset.colors.walletAddress;
+          } else {
+            // The action text + amount line - contains spans that need specific colors
+            // Create a temporary div to parse the HTML string
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = line; // line is like: <span style="color: white;">bought</span> <span style="color: #E7FFB4;">1.00 SOL ($170)</span>
+
+            const actionSpan = tempDiv.children[0];
+            const amountSpan = tempDiv.children[1];
+
+            if (actionSpan) actionSpan.style.color = activeColorPreset.colors.actionWord;
+            if (amountSpan) amountSpan.style.color = activeColorPreset.colors.buyAmount;
+
+            div.innerHTML = tempDiv.innerHTML; // Use the modified HTML
+          }
+          textContainer.appendChild(div);
+        });
+        flashOverlay.appendChild(textContainer);
+
+        // Use the default GIF duration
+        const displayDurationMs = defaultGifDuration * 1000;
+
+        // Make the overlay visible (starts CSS transition for opacity and transform)
+        flashOverlay.style.opacity = ''; // Remove inline style, let CSS class 'flash-visible' control opacity
+        flashOverlay.style.transform = ''; // Remove inline style, let CSS class 'flash-visible' control transform
+        flashOverlay.classList.add('flash-visible');
+
+        // Start playing sound, only if this audio is for this flash and an audio element was created
+        if (newAudioForThisFlash && activeAudioElement === newAudioForThisFlash) {
+          try {
+            await newAudioForThisFlash.play();
+            console.log('Sound started playing for current flash.');
+          } catch (error) {
+            if (activeAudioElement !== newAudioForThisFlash) {
+              console.warn('Sound play for this flash was interrupted by a newer flash, as expected:', error.message);
+            } else {
+              console.error('Failed to play sound:', error);
+            }
+          }
+        } else {
+          console.log('Sound play skipped; this flash instance was superseded by a newer one.');
+        }
+
+        activeRafId = null; // This rAF has now executed
+
+        // Set timeout to hide flash and stop sound after duration
+        activeFlashMainDurationTimeoutId = setTimeout(() => {
+          flashOverlay.classList.remove('flash-visible'); // Start fade out via CSS transition
+
+          // Stop sound if it's for this flash and still playing
+          if (
+            newAudioForThisFlash && // Check if audio was even initialized for this flash
+            activeAudioElement === newAudioForThisFlash &&
+            !newAudioForThisFlash.paused &&
+            !newAudioForThisFlash.ended
+          ) {
+            newAudioForThisFlash.pause();
+            newAudioForThisFlash.currentTime = 0;
+            console.log('Sound stopped (flash duration ended for this flash).');
+          }
+          activeFlashMainDurationTimeoutId = null; // This timeout has run
+
+          // Schedule the final cleanup after the CSS transition (0.2s)
+          activeFlashFinalCleanupTimeoutId = setTimeout(() => {
+            flashOverlay.style.opacity = '0';
+            flashOverlay.style.transform = 'scale(0.8)';
+            // Selectively clear dynamic content again, leave overlay div
+            while (flashOverlay.children.length > 1) {
+              if (flashOverlay.lastChild.id !== 'widgetBackgroundOpacityOverlay') {
+                flashOverlay.removeChild(flashOverlay.lastChild);
+              }
+            }
+            flashOverlay.classList.remove('gif-flash');
+
+            const widgetOverlayElementCleanup = document.getElementById('widgetBackgroundOpacityOverlay');
+            if (widgetOverlayElementCleanup) widgetOverlayElementCleanup.style.display = 'none';
+
+            console.log('Flash fully cleaned up.');
+            activeFlashFinalCleanupTimeoutId = null; // This cleanup timeout has run
+          }, 200); // CSS transition is 0.2s (from your #flash-overlay style)
+        }, displayDurationMs);
+      });
+    };
+
+    let ws;
+    let reconnectAttempts = 0;
+    const maxReconnectAttempts = 10;
+    let heartbeatInterval;
+
+    function connect() {
+      if (ws) {
+        ws.removeEventListener('open', onOpen);
+        ws.removeEventListener('message', onMessage);
+        ws.removeEventListener('error', onError);
+        ws.removeEventListener('close', onClose);
+        ws.close();
+      }
+
+      ws = new WebSocket('wss://ws.gmgn.ai/quotation');
+      ws.addEventListener('open', onOpen);
+      ws.addEventListener('message', onMessage);
+      ws.addEventListener('error', onError);
+      ws.addEventListener('close', onClose);
+    }
+
+    function onOpen() {
+      console.log('✅ WS open - attempting to subscribe to token events');
+      reconnectAttempts = 0; // Reset on successful connection
+
+      let showErrorOverlay = false;
+      const params = new URLSearchParams(window.location.search);
+      const tokenToSubscribe = params.get('token');
+      if (!tokenToSubscribe || tokenToSubscribe.trim() === '') {
+        console.error('CRITICAL ERROR: Token parameter is missing or empty.');
+        showErrorOverlay = true;
+      }
+
+      // Parse Tiered Value Thresholds
+      const valueQueryT1 = params.get('value1');
+      const valueQueryT2 = params.get('value2');
+      const valueQueryT3 = params.get('value3');
+
+      let pVal1 = NaN,
+        pVal2 = NaN,
+        pVal3 = NaN; // Parsed values
+
+      // This flag specifically tracks if an error occurred *within this value validation block*.
+      let errorInValueParams = false;
+
+      if (valueQueryT1 === null || valueQueryT2 === null || valueQueryT3 === null) {
+        console.error('CRITICAL ERROR: All three tier value parameters (value1, value2, value3) must be provided.');
+        showErrorOverlay = true; // Global error flag
+        errorInValueParams = true;
+      } else {
+        pVal1 = parseFloat(valueQueryT1);
+        pVal2 = parseFloat(valueQueryT2);
+        pVal3 = parseFloat(valueQueryT3);
+
+        if (isNaN(pVal1) || isNaN(pVal2) || isNaN(pVal3)) {
+          console.error(
+            'CRITICAL ERROR: All three tier value parameters (value1, value2, value3) must be valid numbers.',
+          );
+          showErrorOverlay = true;
+          errorInValueParams = true;
+        } else if (pVal1 <= 0 || pVal2 <= pVal1 || pVal3 <= pVal2) {
+          // Values must be positive and strictly ascending.
+          console.error(
+            'CRITICAL ERROR: Tier values must be positive and strictly ascending (e.g., 0 < value1 < value2 < value3).',
+          );
+          showErrorOverlay = true;
+          errorInValueParams = true;
+        }
+      }
+
+      if (!errorInValueParams) {
+        // If no errors *from this specific block*, assign parsed values.
+        // showErrorOverlay might still be true from a previous check (e.g., token).
+        valueTierThresholds[0] = pVal1;
+        valueTierThresholds[1] = pVal2;
+        valueTierThresholds[2] = pVal3;
+        console.log(
+          `USD value thresholds successfully parsed from URL: T1: $${valueTierThresholds[0]}, T2: $${valueTierThresholds[1]}, T3: $${valueTierThresholds[2]}`,
+        );
+      } else {
+        // An error occurred *within this value validation block*.
+        // Set to defaults. showErrorOverlay is guaranteed to be true here because errorInValueParams is true.
+        valueTierThresholds = [500, 1000, 2000]; // Default fallback values
+        console.log(
+          `USD value parameters invalid/incomplete. Using defaults. Error overlay will be shown. Defaults: T1: $${valueTierThresholds[0]}, T2: $${valueTierThresholds[1]}, T3: $${valueTierThresholds[2]}`,
+        );
+      }
+      // This console log now accurately reflects the content of valueTierThresholds,
+      // which will be the parsed values if all parameter checks (token, values, etc.) passed,
+      // or defaults if any critical error occurred (including in this value parsing block).
+      console.log(
+        `Final USD value thresholds array state for widget logic: T1: $${valueTierThresholds[0]}, T2: $${valueTierThresholds[1]}, T3: $${valueTierThresholds[2]}. (If errors occurred, these are defaults and widget may not run if showErrorOverlay is true).`,
+      );
+
+      // Parse Tiered GIFs
+      const gifTier1Query = params.get('gifTier1');
+      if (gifTier1Query) {
+        if (validGifUrlsSet.has(gifTier1Query)) {
+          gifTierUrls[0] = gifTier1Query;
+        } else {
+          console.warn(
+            `Provided gifTier1 URL "${gifTier1Query}" is not in the approved list. Using default: "${gifTierUrls[0]}"`,
+          );
+          showErrorOverlay = true;
+        }
+      }
+
+      const gifTier2Query = params.get('gifTier2');
+      if (gifTier2Query) {
+        if (validGifUrlsSet.has(gifTier2Query)) {
+          gifTierUrls[1] = gifTier2Query;
+        } else {
+          console.warn(
+            `Provided gifTier2 URL "${gifTier2Query}" is not in the approved list. Using default: "${gifTierUrls[1]}"`,
+          );
+          showErrorOverlay = true;
+        }
+      }
+
+      const gifTier3Query = params.get('gifTier3');
+      if (gifTier3Query) {
+        if (validGifUrlsSet.has(gifTier3Query)) {
+          gifTierUrls[2] = gifTier3Query;
+        } else {
+          console.warn(
+            `Provided gifTier3 URL "${gifTier3Query}" is not in the approved list. Using default: "${gifTierUrls[2]}"`,
+          );
+          showErrorOverlay = true;
+        }
+      }
+      console.log(
+        `Using GIF URLs: T1: ${gifTierUrls[0]}, T2: ${gifTierUrls[1]}, T3: ${gifTierUrls[2]} (may be overridden by error state)`,
+      );
+
+      // Parse 'audio' preset parameter
+      const audioPresetQuery = params.get('audio');
+      if (audioPresetQuery && audioPresetMapping[audioPresetQuery]) {
+        activeAudioPresetFiles = audioPresetMapping[audioPresetQuery];
+        console.log(`Audio preset activated: ${audioPresetQuery}. Files:`, activeAudioPresetFiles);
+      } else if (
+        audioPresetQuery &&
+        !audioPresetMapping[audioPresetQuery] &&
+        audioPresetQuery.toLowerCase() !== 'off'
+      ) {
+        console.warn(`Audio preset "${audioPresetQuery}" is invalid. Audio will be off.`);
+        showErrorOverlay = true; // Invalid audio preset name is an error
+        activeAudioPresetFiles = null;
+      } else {
+        activeAudioPresetFiles = null; // No audio or 'off'
+        console.log(`Audio preset: Off or not specified (query was: ${audioPresetQuery}).`);
+      }
+
+      // Parse Audio Volume
+      const audioVolumeQuery = params.get('volume');
+      if (audioVolumeQuery !== null) {
+        const parsedVolume = parseFloat(audioVolumeQuery);
+        if (!isNaN(parsedVolume) && parsedVolume >= 0 && parsedVolume <= 1) {
+          audioVolume = parsedVolume;
+        }
+      }
+      console.log(`Audio volume set to: ${audioVolume * 100}%`);
+
+      // Parse Color Preset
+      const colorPresetQuery = params.get('colorPreset');
+      const foundPreset = colorPresets.find((p) => p.id === colorPresetQuery);
+      if (foundPreset) {
+        activeColorPreset = foundPreset;
+        console.log(`Color preset activated: ${activeColorPreset.name}`);
+      } else if (colorPresetQuery && !foundPreset) {
+        console.warn(`Color preset "${colorPresetQuery}" is invalid. Using default (Light).`);
+        showErrorOverlay = true; // Invalid color preset name is an error
+        // activeColorPreset remains the default
+      } else {
+        console.log(`Color preset: Default (Light) or not specified (query was: ${colorPresetQuery})`);
+      }
+
+      // Parse Background Opacity
+      const bgOpacityQuery = params.get('bgOpacity');
+      if (bgOpacityQuery !== null && bgOpacityQuery !== 'true' && bgOpacityQuery !== 'false') {
+        console.warn(`bgOpacity parameter "${bgOpacityQuery}" is invalid. Defaulting to false.`);
+        // TODO: should this be shown as an error?
+        showErrorOverlay = true; // Invalid boolean value
+        applyBackgroundOpacity = false;
+      } else {
+        applyBackgroundOpacity = bgOpacityQuery === 'true';
+      }
+
+      // --- Check if error overlay should be shown ---
+      if (showErrorOverlay) {
+        const errorDiv = document.getElementById('widgetErrorMessage');
+        const flashOverlayElement = document.getElementById('flash-overlay');
+        const widgetBgOverlay = document.getElementById('widgetBackgroundOpacityOverlay');
+
+        if (flashOverlayElement) {
+          // Make the main widget area visible and normally scaled
+          flashOverlayElement.style.opacity = '1';
+          flashOverlayElement.style.transform = 'scale(1)';
+          flashOverlayElement.style.pointerEvents = 'auto'; // Allow clicking link in error
+        }
+
+        if (widgetBgOverlay) {
+          widgetBgOverlay.style.display = 'none'; // Hide normal widget background effect
+        }
+
+        if (errorDiv) {
+          errorDiv.style.display = 'block'; // Display the error message itself
+        }
+
+        console.error(
+          'Widget initialization halted due to parameter errors. Error message displayed within widget area.',
+        );
+        return; // Stop further execution, including WebSocket connection
+      }
+      // --- End error check ---
+
+      console.log(`Subscribing to token: ${tokenToSubscribe}`);
+      ws.send(
+        JSON.stringify({
+          action: 'subscribe',
+          channel: 'token_activity',
+          data: [{ chain: 'sol', addresses: tokenToSubscribe }],
+        }),
+      );
+
+      // Start heartbeat
+      if (heartbeatInterval) clearInterval(heartbeatInterval);
+      heartbeatInterval = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ action: 'heartbeat', client_ts: Date.now() }));
+          console.log('Heartbeat sent');
+        }
+      }, 30000);
+    }
+
+    async function onMessage(evt) {
+      try {
+        const message = JSON.parse(evt.data);
+
+        if (message.channel === 'token_activity' && message.data) {
+          for (const tx of message.data) {
+            // Filter out non-buy transactions and sandwich bot activity
+            if (tx.e !== 'buy' || (tx.ts && tx.ts.includes('sandwich_bot'))) {
+              continue;
+            }
+
+            const tradeInfoToShow = [];
+            const usdAmount = parseFloat(tx.au);
+            const solAmount = parseFloat(tx.qa);
+            const traderPublicKey = tx.m;
+
+            if (traderPublicKey) {
+              tradeInfoToShow.push(`${traderPublicKey.substring(0, 6)}`);
+            }
+
+            if (!isNaN(solAmount) && !isNaN(usdAmount)) {
+              const solAmountFormatted = solAmount < 10 ? solAmount.toFixed(2) : solAmount.toFixed(1);
+
+              let currentTierIndexForText = -1;
+              for (let i = valueTierThresholds.length - 1; i >= 0; i--) {
+                if (usdAmount >= valueTierThresholds[i]) {
+                  currentTierIndexForText = i;
+                  break;
+                }
+              }
+              const actionText =
+                currentTierIndexForText !== -1 ? tierActionTexts[currentTierIndexForText] : tierActionTexts[0];
+
+              tradeInfoToShow.push(
+                `<span>${actionText}</span> <span>${solAmountFormatted} SOL ($${usdAmount.toFixed(0)})</span>`,
+              );
+              triggerFlash(usdAmount, tradeInfoToShow);
+            }
+          }
+        }
+      } catch (err) {
+        console.error('⚠️ Failed to parse message or process trade:', err, evt.data); // Log errors to console
+      }
+    }
+
+    function onError(err) {
+      console.error('❌ WS error:', err); // Log errors to console
+      ws.close(); // Trigger reconnect logic
+    }
+
+    function onClose() {
+      console.log('🚪 WS closed'); // Log to console
+      clearInterval(heartbeatInterval);
+
+      if (reconnectAttempts < maxReconnectAttempts) {
+        reconnectAttempts++;
+        const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 60000);
+        console.log(`Connection lost. Attempting to reconnect in ${delay / 1000}s... (Attempt ${reconnectAttempts})`);
+        setTimeout(connect, delay);
+      } else {
+        console.error('Maximum reconnect attempts reached. Could not reconnect.');
+      }
+    }
+
+    // Initial connection start
+    connect();
+  </script>
+</body>
+
+</html>

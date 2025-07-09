@@ -8,6 +8,18 @@ class Settings(BaseSettings):
     ENVIRONMENT: Literal["dev", "prod"] = "dev"
     ALLOWED_ORIGINS: str = ""
     REDIS_URL: str = "redis://localhost:6379/0"
+    DATABASE_URL: str
+
+    DEV_WALLET_ADDRESS: str
+    DEV_PRIVATE_KEY: str  # Base58 encoded private key
+    DEV_TOKEN_MINT: str  # Dev token mint address for burning
+
+    # SOLANA_RPC_URL: str = "https://api.devnet.solana.com"
+    # SOLANA_RPC_URL: str = "https://api.mainnet-beta.solana.com"
+    SOLANA_RPC_URL: str = "https://mainnet.helius-rpc.com/?api-key=YOUR_HELIUS_API_KEY"
+
+    # Deepgram API configuration
+    DEEPGRAM_API_KEY: str
 
     MOCK_EXTERNAL_API: bool = False
 

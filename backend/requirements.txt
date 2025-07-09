@@ -1,6 +1,13 @@
 fastapi[standard]
+uvicorn[standard]
 aiohttp
 python-socketio
 python-dotenv
 pydantic-settings
 redis[hiredis]
+sqlmodel
+psycopg2-binary
+solana
+solders
+base58
+httpx

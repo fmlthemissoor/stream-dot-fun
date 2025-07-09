@@ -1,0 +1,20 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Style for the custom pink checkmark */
+.checkbox-custom-pink:checked {
+  --chkbg: #af1f5a;
+  --chkfg: #ffffff;
+  border-color: #af1f5a;
+}
+
+/* Ensure Font Awesome icons are vertically aligned a bit better with text if needed */
+.fab {
+  vertical-align: middle;
+}
+
+/* Custom pink range slider */
+.range-custom-pink {
+  --range-shdw: #af1f5a;
+}
