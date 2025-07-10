@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, SQLModel
 
 from .db.session import engine, get_session
+from .routes import donation_link as donation_link_routes
 from .services.chain_watcher import ChainWatcherService
 from .services.donation import DonationService
 from .services.donation_worker import DonationWorkerService
@@ -108,6 +109,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(donation_link_routes.router)
 
 MAX_CACHE_SIZE = 50
 
@@ -531,6 +534,14 @@ async def validate_beta_token(request: BetaTokenRequest):
 @app.post("/donations/{room_id}")
 async def create_donation(room_id: str, donation: DonationRequest, db: Session = Depends(get_session)):
     logger.info(f"Received donation for room {room_id}: {json.dumps(donation.model_dump(), indent=2)}")
+
+    # Validate donation amount
+    MIN_DONATION_LAMPORTS = 10_000_000  # 0.01 SOL
+    if donation.amount_lamports < MIN_DONATION_LAMPORTS:
+        raise HTTPException(
+            status_code=400,
+            detail="Donation amount must be at least 0.01 SOL.",
+        )
 
     # Beta access check for allowed tokens
     if settings.ALLOWED_BETA_TOKEN_ADDRESSES:

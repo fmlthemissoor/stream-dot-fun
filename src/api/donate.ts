@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const API_URL = "https://api.streamdotfun.com/v1";
+const API_URL = import.meta.env.VITE_API_URL || "https://api.streamdotfun.com/v1";
 
 export interface DonationData {
   amount_lamports: number;

@@ -2,30 +2,63 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { Connection, VersionedTransaction } from "@solana/web3.js";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { sendDonation, updateDonationSignature } from "../api/donate";
+import { getDonationLinkByName, type DonationLinkData } from "../api/donationLink";
 
 const MIN_SOL_AMOUNT = 0.01;
 
 export const DonateMe = () => {
   const { publicKey, signTransaction } = useWallet();
+  const { linkName } = useParams<{ linkName: string }>();
 
-  const [searchParams] = useSearchParams();
-  const token = searchParams.get("token");
-  const devWallet = searchParams.get("devWallet");
-  const tokenName = searchParams.get("tokenName");
+  // State for the fetched donation link configuration
+  const [donationLinkData, setDonationLinkData] = useState<DonationLinkData | null>(null);
+
+  // State for the page's loading and error status
+  const [isPageLoading, setIsPageLoading] = useState(true);
+  const [pageError, setPageError] = useState<string | null>(null);
 
   const [donaterAddress, setDonaterAddress] = useState("");
   const [solAmount, setSolAmount] = useState("");
   const [message, setMessage] = useState("");
   const [solAmountError, setSolAmountError] = useState("");
 
+  // State for the donation submission process
   const [isLoading, setIsLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [txSignature, setTxSignature] = useState<string | null>(null);
 
   const connection = new Connection(import.meta.env.VITE_SOLANA_RPC_HOST);
+
+  useEffect(() => {
+    if (!linkName) {
+      setIsPageLoading(false);
+      setPageError("No donation page specified in the URL.");
+      return;
+    }
+
+    const fetchLinkData = async () => {
+      setIsPageLoading(true);
+      setPageError(null);
+      try {
+        const data = await getDonationLinkByName(linkName);
+        if (data) {
+          setDonationLinkData(data);
+        } else {
+          setPageError(`The donation page for "${linkName}" could not be found.`);
+        }
+      } catch (err) {
+        console.error("Failed to fetch donation link data:", err);
+        setPageError("An error occurred while trying to load this page.");
+      } finally {
+        setIsPageLoading(false);
+      }
+    };
+
+    fetchLinkData();
+  }, [linkName]);
 
   useEffect(() => {
     setDonaterAddress(publicKey?.toBase58() ?? "");
@@ -44,7 +77,7 @@ export const DonateMe = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!publicKey || !signTransaction) return;
+    if (!publicKey || !signTransaction || !donationLinkData) return;
 
     if (!validateSolAmount()) {
       return;
@@ -53,11 +86,6 @@ export const DonateMe = () => {
     const solAmountNum = parseFloat(solAmount);
     if (solAmountNum < MIN_SOL_AMOUNT) {
       setError(`❌ Minimum donation amount is ${MIN_SOL_AMOUNT} SOL`);
-      return;
-    }
-
-    if (!token || !devWallet) {
-      setError("❌ Missing token or dev wallet parameters");
       return;
     }
 
@@ -73,8 +101,8 @@ export const DonateMe = () => {
       const response = await sendDonation({
         amount_lamports: Math.floor(solAmountNum * 1_000_000_000),
         donor_pubkey: publicKey.toString(),
-        streamer_wallet: devWallet,
-        streamer_token_mint: token,
+        streamer_wallet: donationLinkData.streamer_wallet,
+        streamer_token_mint: donationLinkData.streamer_token_mint,
         message: message !== "" ? message : undefined,
       });
 
@@ -155,17 +183,23 @@ export const DonateMe = () => {
     }
   };
 
-  if (!token || !devWallet) {
+  if (isPageLoading) {
+    return (
+      <div id="mainContent" className="container mx-auto flex max-w-2xl justify-center p-4 pt-8 md:p-8 md:pt-12">
+        <span className="loading loading-spinner loading-lg text-white"></span>
+      </div>
+    );
+  }
+
+  if (pageError || !donationLinkData) {
     return (
       <div id="mainContent" className="container mx-auto max-w-2xl p-4 pt-8 md:p-8 md:pt-12">
         <div
           className="form-section w-full space-y-6 rounded-xl border border-config-form-border bg-config-form-bg p-6
             shadow-xl md:p-8"
         >
-          <h1 className="text-center text-3xl font-bold text-red-500">Error: Missing Parameters</h1>
-          <p className="mt-4 text-center">
-            Please ensure your URL includes both <code>?token=...</code> and <code>&devWallet=...</code> parameters.
-          </p>
+          <h1 className="text-center text-3xl font-bold text-red-500">Error: Page Not Found</h1>
+          <p className="mt-4 text-center text-gray-400">{pageError || "This donation page could not be found."}</p>
         </div>
       </div>
     );
@@ -185,14 +219,16 @@ export const DonateMe = () => {
 
         <p id="donating-to" className="mb-6 text-center text-gray-400">
           You are donating to{" "}
-          {tokenName ? (
+          {donationLinkData.streamer_token_name ? (
             <>
-              <span className="font-mono text-custom-pink">{decodeURIComponent(tokenName)}</span>
+              <span className="font-mono text-custom-pink">
+                {decodeURIComponent(donationLinkData.streamer_token_name)}
+              </span>
               <br />
-              <span className="font-mono text-custom-pink">{token}</span>
+              <span className="font-mono text-custom-pink">{donationLinkData.streamer_token_mint}</span>
             </>
           ) : (
-            <span className="font-mono text-custom-pink">{token}</span>
+            <span className="font-mono text-custom-pink">{donationLinkData.streamer_token_mint}</span>
           )}
         </p>
 

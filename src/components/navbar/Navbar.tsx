@@ -40,9 +40,14 @@ export const Navbar = () => {
           <Link to="/configure/chat" className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink">
             Chat
           </Link>
+          <Link
+            to="/configure/donations"
+            className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink"
+          >
+            Donations
+          </Link>
           <span className="cursor-not-allowed rounded px-2 py-2 text-gray-500 opacity-50">Burn Goals</span>
           <span className="cursor-not-allowed rounded px-2 py-2 text-gray-500 opacity-50">Subathon</span>
-          <span className="cursor-not-allowed rounded px-2 py-2 text-gray-500 opacity-50">Donations</span>
           <a
             href="https://streamdotfun.gitbook.io/streamdotfun"
             target="_blank"
@@ -84,7 +89,7 @@ export const Navbar = () => {
       >
         <div className="mt-8 p-5">
           <Link
-            to="/configure/buy-bot"
+            to="/"
             onClick={() => setIsMobileMenuOpen(false)}
             className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
           >
@@ -97,9 +102,22 @@ export const Navbar = () => {
           >
             Market Cap
           </Link>
+          <Link
+            to="/configure/chat"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
+          >
+            Chat
+          </Link>
+          <Link
+            to="/configure/donations"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
+          >
+            Donations
+          </Link>
+          <span className="block cursor-not-allowed rounded px-4 py-2 text-gray-500 opacity-50">Burn Goals</span>
           <span className="block cursor-not-allowed rounded px-4 py-2 text-gray-500 opacity-50">Subathon</span>
-          <span className="block cursor-not-allowed rounded px-4 py-2 text-gray-500 opacity-50">Chat</span>
-          <span className="block cursor-not-allowed rounded px-4 py-2 text-gray-500 opacity-50">Donations</span>
           <a
             href="https://streamdotfun.gitbook.io/streamdotfun"
             target="_blank"
