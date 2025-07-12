@@ -5,12 +5,12 @@ import { Link } from "react-router-dom";
 
 export const Navbar = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isConfigureOpen, setIsConfigureOpen] = useState(false);
 
   return (
     <>
       <nav
-        className="relative top-0 z-20 flex items-center justify-between border-b border-config-form-border
-          bg-transparent p-4"
+        className="relative top-0 z-20 flex items-center justify-between border-b border-config-form-border bg-transparent p-4"
       >
         <Link to="/" className="ml-2 flex-shrink-0">
           <img src="/images/logo_white.png" alt="stream dot fun logo" className="h-4 w-auto" />
@@ -29,25 +29,46 @@ export const Navbar = () => {
 
         <div className="hidden xl:mr-4 xl:flex xl:items-center xl:space-x-2">
           <Link to="/" className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink">
-            Buy Bot
+            Home
           </Link>
-          <Link
-            to="/configure/market-cap"
-            className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink"
+          {/* Configure Dropdown */}
+          <div
+            className="relative"
+            onMouseEnter={() => setIsConfigureOpen(true)}
+            onMouseLeave={() => setIsConfigureOpen(false)}
           >
-            Market Cap
-          </Link>
-          <Link to="/configure/chat" className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink">
-            Chat
-          </Link>
-          <Link
-            to="/configure/donations"
-            className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink"
-          >
-            Donations
-          </Link>
-          <span className="cursor-not-allowed rounded px-2 py-2 text-gray-500 opacity-50">Burn Goals</span>
-          <span className="cursor-not-allowed rounded px-2 py-2 text-gray-500 opacity-50">Subathon</span>
+            <button
+              className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink flex items-center gap-1"
+              aria-haspopup="true"
+              aria-expanded={isConfigureOpen}
+              type="button"
+            >
+              Configure
+              <svg className="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+            </button>
+            {isConfigureOpen && (
+              <>
+                {/* Invisible bridge to prevent gap issues */}
+                <div 
+                  className="absolute left-0 top-full w-48 h-2 bg-transparent"
+                  onMouseEnter={() => setIsConfigureOpen(true)}
+                  onMouseLeave={() => setIsConfigureOpen(false)}
+                />
+                <div 
+                  className="absolute left-0 mt-2 w-48 rounded-lg border border-config-form-border bg-black shadow-lg z-50"
+                  onMouseEnter={() => setIsConfigureOpen(true)}
+                  onMouseLeave={() => setIsConfigureOpen(false)}
+                >
+                  <Link to="/configure/buy-bot" className="block px-4 py-2 text-white hover:bg-custom-pink rounded-t-lg">Buy Bot</Link>
+                  <Link to="/configure/market-cap" className="block px-4 py-2 text-white hover:bg-custom-pink">Market Cap</Link>
+                  <Link to="/configure/chat" className="block px-4 py-2 text-white hover:bg-custom-pink">Chat</Link>
+                  <Link to="/configure/donations" className="block px-4 py-2 text-white hover:bg-custom-pink">Donations</Link>
+                  <span className="block px-4 py-2 text-gray-500 cursor-not-allowed">Burn Goals</span>
+                  <span className="block px-4 py-2 text-gray-500 cursor-not-allowed rounded-b-lg">Subathon</span>
+                </div>
+              </>
+            )}
+          </div>
           <a
             href="https://streamdotfun.gitbook.io/streamdotfun"
             target="_blank"
@@ -90,6 +111,13 @@ export const Navbar = () => {
         <div className="mt-8 p-5">
           <Link
             to="/"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
+          >
+            Home
+          </Link>
+          <Link
+            to="/configure/buy-bot"
             onClick={() => setIsMobileMenuOpen(false)}
             className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
           >

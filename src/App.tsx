@@ -12,7 +12,8 @@ import { ConfigureDonateMe } from "./pages/configure/ConfigureDonateMe";
 import { MarketCap } from "./pages/configure/MarketCap";
 import { Subathon } from "./pages/configure/Subathon";
 import { DonateMe } from "./pages/DonateMe";
-import { Landing } from "./pages/Landing";
+import { Home } from "./pages/Home";
+import { BuyBot } from "./pages/configure/BuyBot";
 import { BuyBotPreview } from "./pages/widgets/BuyBotPreview";
 
 const AppContent = () => {
@@ -22,7 +23,8 @@ const AppContent = () => {
     <Routes>
       <Route element={<WithPulsatingSpheres />}>
         <Route element={<WithNavbar />}>
-          <Route path="/" element={<Landing />} />
+          <Route path="/" element={<Home />} />
+          <Route path="/configure/buy-bot" element={<BuyBot />} />
           <Route path="/configure/market-cap" element={<MarketCap />} />
           <Route path="/configure/chat" element={<Chat />} />
           <Route path="/configure/burn-goals" element={<BurnGoals />} />
