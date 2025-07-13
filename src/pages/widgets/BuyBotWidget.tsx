@@ -77,9 +77,10 @@ export const BuyBotWidget = () => {
       ws.current.onmessage = (event) => {
         try {
           const message = JSON.parse(event.data);
-          console.log("Widget: Received message", message.data[0]);
 
           if (message.channel === "token_activity" && message.data) {
+            console.log("Widget: Received message", message.data);
+
             for (const tx of message.data) {
               if (tx.e !== "buy" || (tx.ts && tx.ts.includes("sandwich_bot"))) {
                 continue;

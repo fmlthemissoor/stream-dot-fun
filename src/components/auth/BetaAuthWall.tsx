@@ -1,5 +1,5 @@
 import { ReactNode, useCallback, useEffect, useState } from "react";
-import { validateBetaToken } from "../../api/beta";
+import { validateBetaToken } from "../../api/auth";
 
 const BETA_AUTH_STATE_KEY = "beta_auth_state";
 const EXPIRATION_TIME_MS = 60 * 60 * 1000; // 1 hour

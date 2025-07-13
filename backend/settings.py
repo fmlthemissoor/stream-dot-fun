@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     ALLOWED_BETA_TOKEN_ADDRESSES: list[str] | None = [
         "EDkDcWMPCgP4CAT8JQjd2oeF4TN9akBU21xA8q29pump",
         "7L6M32mpkewGWj8bHspoX8QDe9pb3b3S1U33KpFvpump",
+        "5C4pfHMrQWLobnyv9UXpXaNfPNsmF2MNEe2CfXdYpump",
         # TESTING
         "AU1dQQhLho6M5YuyRvhvofPrQWt3sRiB9FmsXtW3pump",
         "6noPwZdaxiwvvG5gm1cGH67jGJJTWzLrZ1Yed9pUpump",

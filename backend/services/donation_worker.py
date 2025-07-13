@@ -64,7 +64,7 @@ class DonationWorkerService:
         """Process all donations that are in RECEIVED state."""
         try:
             # Get all received donations
-            received_donations = self.get_received_donations()
+            received_donations = await self.get_received_donations()
 
             if not received_donations:
                 logger.debug("No donations to process")
@@ -108,7 +108,7 @@ class DonationWorkerService:
                             donation.lamports_streamer = int(total_lamports_streamer * proportion)
                             donation.lamports_fee_est = int(total_lamports_fee_est * proportion)
                             donation.state = DonationState.SETTLED
-                            self.donation_repo.update(donation)
+                            await self.donation_repo.update(donation)
 
                             asyncio.create_task(self._notify_streamer(donation))
 
@@ -137,9 +137,9 @@ class DonationWorkerService:
         except Exception as e:
             logger.error(f"Error getting received donations: {e}")
 
-    def get_received_donations(self) -> list[Donation]:
+    async def get_received_donations(self) -> list[Donation]:
         """Get all donations that are in RECEIVED state and ready for processing."""
-        return self.donation_repo.get_by_state(DonationState.RECEIVED.value)
+        return await self.donation_repo.get_by_state(DonationState.RECEIVED.value)
 
     async def _notify_streamer(self, donation: Donation):
         """
