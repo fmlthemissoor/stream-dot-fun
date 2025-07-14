@@ -163,17 +163,20 @@ export const DonateMe = () => {
       console.error("Transaction error:", err);
 
       let errorMessage = "Transaction failed";
-      if (err.detail?.includes("not enabled for donations during the beta period")) {
-        errorMessage = "This token is not currently supported for donations. Thank you for your interest!";
-      } else if (err.message?.includes("User rejected")) {
+      // Handle known wallet adapter errors first
+      if (err.message?.includes("User rejected")) {
         errorMessage = "Transaction was cancelled by user";
       } else if (err.message?.includes("insufficient funds")) {
         errorMessage = "Insufficient SOL balance";
       } else if (err.message?.includes("Blockhash not found")) {
         errorMessage = "Transaction expired - please try again";
-      } else if (err.detail) {
-        errorMessage = err.detail;
-      } else if (err.message) {
+      }
+      // Handle our custom API errors
+      else if (err.message?.includes("not enabled for donations during the beta period")) {
+        errorMessage = "This token is not currently supported for donations. Thank you for your interest!";
+      }
+      // Fallback to the error message if it exists
+      else if (err.message) {
         errorMessage = err.message;
       }
 

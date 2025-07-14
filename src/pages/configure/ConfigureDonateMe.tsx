@@ -9,7 +9,7 @@ import {
   updateDonationLink,
   type DonationLinkData,
 } from "../../api/donationLink";
-import { getAssetsByCreator, type HeliusAsset } from "../../api/helius";
+import { Asset, getAssetsByCreator, getOldAssetsByCreator } from "../../api/tokenInfo";
 import { PreviewCard } from "../../components/configure/PreviewCard";
 import { WidgetUrlSection } from "../../components/configure/WidgetUrlSection";
 import { DonationCardPreview } from "../../components/widget-cards/DonationCardPreview";
@@ -55,7 +55,7 @@ export const ConfigureDonateMe = () => {
   );
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const [createdTokens, setCreatedTokens] = useState<HeliusAsset[]>([]);
+  const [createdTokens, setCreatedTokens] = useState<Asset[]>([]);
   const [isFetchingTokens, setIsFetchingTokens] = useState(false);
 
   const [selectedColorPresetId, setSelectedColorPresetId] = useState<ColorPresetName>("light");
@@ -95,7 +95,11 @@ export const ConfigureDonateMe = () => {
     const fetchTokens = async () => {
       setIsFetchingTokens(true);
       try {
-        const assets = await getAssetsByCreator(devWallet);
+        let assets = await getAssetsByCreator(devWallet);
+        if (assets.length === 0) {
+          console.log("No tokens found, trying old token info approach");
+          assets = await getOldAssetsByCreator(devWallet);
+        }
         setCreatedTokens(assets);
 
         if (assets.length > 0) {
@@ -162,7 +166,7 @@ export const ConfigureDonateMe = () => {
         console.error("Failed to check link name availability:", error);
         setAvailabilityStatus("error");
       }
-    }, 1000); // 1-second debounce
+    }, 500); // 0.5 second debounce
 
     return () => {
       clearTimeout(handler);
@@ -191,7 +195,7 @@ export const ConfigureDonateMe = () => {
     return () => clearInterval(interval);
   }, []);
 
-  const handleTokenSelect = (token: HeliusAsset) => {
+  const handleTokenSelect = (token: Asset) => {
     setTokenAddress(token.id);
     setTokenName(token.name);
     if (detailsRef.current) {
@@ -212,10 +216,10 @@ export const ConfigureDonateMe = () => {
     }
   };
 
-  const handleSave = async () => {
+  const handleSave = async (): Promise<boolean> => {
     if (!devWallet || !tokenAddress || !tokenName || !linkName || linkNameError || availabilityStatus !== "available") {
       setSaveError("Cannot save. Please ensure the link name is valid and available.");
-      return;
+      return false;
     }
 
     setSaveError(null);
@@ -242,17 +246,19 @@ export const ConfigureDonateMe = () => {
       setInitialLinkName(result.link_name);
       setAvailabilityStatus("idle");
       console.log("Successfully saved donation link:", result);
+      return true;
     } catch (error: any) {
       console.error("Failed to save donation link:", error);
       let errorMessage = "An unexpected error occurred during save.";
-      if (error?.detail && Array.isArray(error.detail)) {
-        // Handle FastAPI validation errors
-        errorMessage = error.detail.map((d: any) => d.msg).join(", ");
-      } else if (error?.detail) {
-        // Handle other string-based detail errors
-        errorMessage = error.detail;
+      if (error?.message) {
+        if (error.message.includes("not enabled for this token during the beta period")) {
+          errorMessage = "This token is not whitelisted for the beta. Please contact support.";
+        } else {
+          errorMessage = error.message;
+        }
       }
       setSaveError(errorMessage);
+      return false;
     }
   };
 
@@ -276,14 +282,18 @@ export const ConfigureDonateMe = () => {
       widgetUrlParams.set("bgOpacity", String(addBackgroundOpacity));
       setGeneratedWidgetUrl(`https://www.streamdotfun.com/widget/donation?${widgetUrlParams.toString()}`);
 
-      const tokenNamePath = linkName.trim() ? `/${encodeURIComponent(linkName.trim())}` : "";
-      setGeneratedDonateMeUrl(`https://www.streamdotfun.com/donate-me${tokenNamePath}`);
+      if (linkName && !linkNameError) {
+        const tokenNamePath = `/${encodeURIComponent(linkName.trim())}`;
+        setGeneratedDonateMeUrl(`https://www.streamdotfun.com/donate-me${tokenNamePath}`);
+      } else {
+        setGeneratedDonateMeUrl("Enter a valid custom link name to generate the URL.");
+      }
     } else {
       const message = errorMessages[0] || "Complete the configuration to generate the links.";
       setGeneratedWidgetUrl(message);
       setGeneratedDonateMeUrl(message);
     }
-  }, [devWallet, tokenAddress, linkName, selectedColorPresetId, addBackgroundOpacity, validateInputs]);
+  }, [devWallet, tokenAddress, linkName, linkNameError, selectedColorPresetId, addBackgroundOpacity, validateInputs]);
 
   const handleCopyToClipboard = async (url: string, setButtonText: React.Dispatch<React.SetStateAction<string>>) => {
     try {
@@ -294,6 +304,21 @@ export const ConfigureDonateMe = () => {
       console.error("Failed to copy: ", err);
       setButtonText("Error");
     }
+  };
+
+  const handleSaveAndCopy = async () => {
+    let urlToCopy = generatedDonateMeUrl;
+
+    if (availabilityStatus === "available") {
+      const saveSuccess = await handleSave();
+      if (saveSuccess) {
+        urlToCopy = `https://www.streamdotfun.com/donate-me/${encodeURIComponent(linkName)}`;
+      } else {
+        // If save failed, don't attempt to copy. The error is shown by handleSave.
+        return;
+      }
+    }
+    handleCopyToClipboard(urlToCopy, setCopyDonateMeUrlButtonText);
   };
 
   const selectedPreset = buyBotColorPresets[selectedColorPresetId];
@@ -515,7 +540,7 @@ export const ConfigureDonateMe = () => {
             title="2. Donate Me Page URL (for sharing)"
             generatedUrl={generatedDonateMeUrl}
             copyButtonText={copyDonateMeUrlButtonText}
-            onCopy={() => handleCopyToClipboard(generatedDonateMeUrl, setCopyDonateMeUrlButtonText)}
+            onCopy={handleSaveAndCopy}
           />
         </div>
       </div>

@@ -1,7 +1,7 @@
 import logging
 from datetime import datetime
 
-from sqlmodel import Session
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from ..models.donation import Donation, DonationState
 from ..repositories.donation import DonationRepository
@@ -13,12 +13,12 @@ logger = logging.getLogger(__name__)
 
 
 class DonationService:
-    def __init__(self, db: Session):
+    def __init__(self, db: AsyncSession) -> None:
         self.db = db
         self.repo = DonationRepository(db)
         self.solana_service = SolanaService()
 
-    def create_donation(
+    async def create_donation(
         self,
         donor_pubkey: str,
         streamer_wallet: str,
@@ -43,18 +43,18 @@ class DonationService:
         )
 
         # Save to database
-        created_donation = self.repo.create(donation)
+        created_donation = await self.repo.create(donation)
         logger.info(f"Created donation with ID: {created_donation.id}")
 
         return created_donation
 
-    def get_donation(self, donation_id: str) -> Donation | None:
+    async def get_donation(self, donation_id: str) -> Donation | None:
         """Get a donation by its ID."""
-        return self.repo.get_by_id(donation_id)
+        return await self.repo.get_by_id(donation_id)
 
-    def get_donations_by_state(self, state: DonationState) -> list[Donation]:
+    async def get_donations_by_state(self, state: DonationState) -> list[Donation]:
         """Get all donations with a specific state."""
-        return self.repo.get_by_state(state.value)
+        return await self.repo.get_by_state(state.value)
 
     def create_donation_transaction(self, donation: Donation) -> dict:
         """Create a Solana transaction for the donation."""
@@ -80,11 +80,11 @@ class DonationService:
             logger.error(f"Error creating transaction for donation {donation.id}: {e}")
             raise
 
-    def update_donation_signature(self, donation_id: str, signature: str) -> Donation | None:
+    async def update_donation_signature(self, donation_id: str, signature: str) -> Donation | None:
         """Update a donation with the transaction signature after user signs it."""
         try:
             # Get the donation
-            donation = self.repo.get_by_id(donation_id)
+            donation = await self.repo.get_by_id(donation_id)
             if not donation:
                 logger.error(f"Donation {donation_id} not found")
                 return None
@@ -95,7 +95,7 @@ class DonationService:
             donation.updated_at = datetime.utcnow()
 
             # Save to database
-            updated_donation = self.repo.update(donation)
+            updated_donation = await self.repo.update(donation)
             logger.info(f"Updated donation {donation_id} with signature and state SIGNED")
 
             return updated_donation

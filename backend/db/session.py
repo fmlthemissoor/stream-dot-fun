@@ -1,10 +1,14 @@
 import os
 from pathlib import Path
-from typing import Generator
 
-from sqlmodel import Session, create_engine
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.orm import sessionmaker
+from sqlmodel.ext.asyncio.session import AsyncSession
 
-from ..settings import get_settings
+try:
+    from ..settings import get_settings
+except ImportError:
+    from settings import get_settings
 
 settings = get_settings()
 
@@ -18,17 +22,25 @@ def get_password() -> str:
     return ""
 
 
-# Create engine based on environment
-engine = create_engine(
-    settings.DATABASE_URL.replace("<password>", get_password()),
+# The database URL must be updated to use an async driver.
+# For example, for PostgreSQL:
+# postgresql+asyncpg://user:password@host/db
+db_url = settings.DATABASE_URL.replace("<password>", get_password())
+if db_url.startswith("postgresql://"):
+    db_url = db_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+
+engine = create_async_engine(
+    db_url,
     # echo=settings.ENVIRONMENT == "development",
     echo=False,
+    future=True,
     pool_pre_ping=True,
     pool_size=20,
     max_overflow=10,
 )
 
 
-def get_session() -> Generator[Session, None, None]:
-    with Session(engine) as session:
+async def get_async_session() -> AsyncSession:
+    async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    async with async_session() as session:
         yield session

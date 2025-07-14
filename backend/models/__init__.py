@@ -1,4 +1,8 @@
-from .donation import Donation
-from .donation_link import DonationLink
+from sqlmodel import SQLModel
 
-__all__ = ["Donation", "DonationLink"]
+from .donation import Donation
+from .token_info import TokenInfo
+
+metadata = SQLModel.metadata
+
+__all__ = ["Donation", "TokenInfo"]

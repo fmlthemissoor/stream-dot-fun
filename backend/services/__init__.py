@@ -1,4 +1,4 @@
 from .donation import DonationService
-from .donation_link import DonationLinkService
+from .token_info import TokenInfoService
 
-__all__ = ["DonationService", "DonationLinkService"]
+__all__ = ["DonationService", "TokenInfoService"]
