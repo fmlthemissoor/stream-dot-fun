@@ -37,13 +37,13 @@ async def get_cf_cookies() -> dict[str, str]:
                 }
                 if wanted_cookies:
                     logging.info("Successfully fetched Cloudflare cookies.")
-                    await browser.close()
                     return wanted_cookies
                 await asyncio.sleep(0.5)
 
-            raise RuntimeError("Failed to get Cloudflare cookies within the time limit.")
         finally:
             await browser.close()
+
+    raise RuntimeError("Failed to get Cloudflare cookies within the time limit.")
 
 
 async def main():

@@ -10,6 +10,7 @@ from async_lru import alru_cache
 from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
 
+# TODO: clean up these routes
 router = APIRouter(prefix="/token-info", tags=["Token Info"])
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
@@ -39,7 +40,7 @@ HEADERS = {
     "Sec-Fetch-Mode": "cors",
     "Sec-Fetch-Dest": "empty",
     "Sec-CH-UA": '"Not)A;Brand";v="8", "Chromium";v="138", "Google Chrome";v="138"',
-    "Sec-CH-UA-Platform": '"Windows"',
+    "Sec-CH-UA-Platform": "Linux",
 }
 
 

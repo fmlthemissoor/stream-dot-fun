@@ -11,12 +11,12 @@ from ..services.donation import DonationService
 from ..services.donation_widget_connection_manager import DonationWidgetConnectionManager
 from ..settings import get_settings
 
+# TODO: clean up these routes
 router = APIRouter(prefix="/donations", tags=["Donations"])
+
 settings = get_settings()
 
-
 logger = logging.getLogger(__name__)
-
 
 donation_manager = DonationWidgetConnectionManager()
 
