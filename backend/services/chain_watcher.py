@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import re
+from datetime import datetime, timezone
 
 from solana.rpc.websocket_api import connect
 from solders.pubkey import Pubkey
@@ -47,7 +48,7 @@ class ChainWatcherService:
                                     logger.info(f"Transaction detected: {log_info.signature}")
 
                                     # Look for memo in the logs
-                                    self._process_transaction_logs(log_info.logs, str(log_info.signature))
+                                    await self._process_transaction_logs(log_info.logs, str(log_info.signature))
 
                             except AttributeError:
                                 logger.debug("Received a non-log message, skipping.")
@@ -62,7 +63,7 @@ class ChainWatcherService:
             await asyncio.sleep(5)
             await self.watch_transactions()  # Reconnect
 
-    def _process_transaction_logs(self, logs: list[str], signature: str):
+    async def _process_transaction_logs(self, logs: list[str], signature: str):
         """Process transaction logs to extract memo data"""
         try:
             for log in logs:
@@ -86,16 +87,16 @@ class ChainWatcherService:
                             logger.info(f"Found donation ID: {donation_id}")
 
                             # Update donation status in database
-                            self._update_donation_status(donation_id, signature)
+                            await self._update_donation_status(donation_id, signature)
 
         except Exception as e:
             logger.error(f"Error processing transaction logs: {e}")
 
-    def _update_donation_status(self, donation_id: str, signature: str):
+    async def _update_donation_status(self, donation_id: str, signature: str):
         """Update donation status from SIGNED to RECEIVED and verify signature"""
         try:
             # Get the donation from database
-            donation = self.donation_repo.get_by_id(donation_id)
+            donation = await self.donation_repo.get_by_id(donation_id)
             if not donation:
                 logger.warning(f"Donation not found for ID: {donation_id}")
                 return
@@ -108,7 +109,8 @@ class ChainWatcherService:
 
                     # Update donation state to RECEIVED
                     donation.state = DonationState.RECEIVED
-                    self.donation_repo.update(donation)
+                    donation.updated_at = datetime.now(timezone.utc)
+                    await self.donation_repo.update(donation)
 
                     print(f"✅ Updated donation {donation_id} status to RECEIVED with verified signature {signature}")
                     logger.info(
@@ -124,7 +126,8 @@ class ChainWatcherService:
                 logger.info(f"Donation {donation_id} is still pending, updating with signature and setting to RECEIVED")
                 donation.state = DonationState.RECEIVED
                 donation.sig_in = signature
-                self.donation_repo.update(donation)
+                donation.updated_at = datetime.now(timezone.utc)
+                await self.donation_repo.update(donation)
 
                 print(f"✅ Updated donation {donation_id} status to RECEIVED with signature {signature}")
                 logger.info(f"Updated donation {donation_id} status to RECEIVED with signature {signature}")
