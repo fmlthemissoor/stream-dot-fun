@@ -130,8 +130,20 @@ services:
     restart: always
     depends_on:
       - redis
-    labels:
-      - "com.centurylinklabs.watchtower.enable=true"
+
+  chain-watcher:
+    image: ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-chain-watcher:prod
+    container_name: chain-watcher
+    volumes:
+      - ./workers/chain_watcher:/app
+    env_file:
+      - .env
+    environment:
+      - PYTHONDONTWRITEBYTECODE=1
+      - PYTHONUNBUFFERED=1
+    restart: always
+    depends_on:
+      - db
 
 volumes:
   postgres_data:

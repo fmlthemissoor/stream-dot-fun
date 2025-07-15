@@ -1,9 +1,10 @@
 import logging
 from datetime import datetime, timezone
 
-from fastapi import HTTPException
+from fastapi import Depends, HTTPException
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from ..db.session import get_async_session
 from ..models.token_info import TokenInfo
 from ..repositories.token_info import TokenInfoRepository
 from ..routes.token_info import get_pump_token_info
@@ -87,12 +88,26 @@ class TokenInfoService:
 
     async def get_by_link_name(self, link_name: str) -> TokenInfo | None:
         """Get token info by its link name."""
-        return await self.repo.get_by_link_name(link_name)
+        link = await self.repo.get_by_link_name(link_name)
+        if not link:
+            raise HTTPException(status_code=404, detail="Donation link not found.")
+        return link
 
     async def get_by_token_mint(self, token_mint: str) -> TokenInfo | None:
         """Get token info by its token mint."""
-        return await self.repo.get_by_token_mint(token_mint)
+        link = await self.repo.get_by_token_mint(token_mint)
+        if not link:
+            raise HTTPException(status_code=404, detail="Donation link not found for this token mint.")
+        return link
 
     async def get_by_streamer_wallet(self, streamer_wallet: str) -> list[TokenInfo]:
         """Get all token infos for a given streamer wallet."""
         return await self.repo.get_by_streamer_wallet(streamer_wallet)
+
+    async def link_name_exists(self, link_name: str) -> bool:
+        """Check if a token info entry with the given link name already exists."""
+        return await self.repo.link_name_exists(link_name)
+
+
+def get_token_info_service(db: AsyncSession = Depends(get_async_session)) -> TokenInfoService:
+    return TokenInfoService(db)

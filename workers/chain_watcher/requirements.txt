@@ -1,0 +1,6 @@
+pydantic-settings
+sqlmodel
+psycopg2-binary
+solana
+solders
+asyncpg==0.30.0

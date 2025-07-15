@@ -11,10 +11,9 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from .db.session import engine
+from .db.session import engine, get_async_session
 from .routes import auth, chat, donation, donation_link, token_info
-from .services.chain_watcher import ChainWatcherService
-from .services.donation_worker import DonationWorkerService
+from .services.donation_worker import DonationDistributor
 from .settings import get_settings
 
 load_dotenv()
@@ -36,22 +35,15 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Handle application startup and shutdown."""
-    watcher_task = None
     worker_task = None
     donation_worker = None
 
     # Startup
     logger.info("🚀 Starting up application...")
 
-    # Start chain watcher
-    db_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)()
-    chain_watcher = ChainWatcherService(db_session)
-    watcher_task = asyncio.create_task(chain_watcher.watch_transactions())
-    logger.info("🔗 Chain watcher started successfully!")
-
     # Start donation worker
-    donation_worker = DonationWorkerService(db_session)
-    worker_task = asyncio.create_task(donation_worker.start_worker())
+    donation_worker = DonationDistributor(sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)())
+    worker_task = asyncio.create_task(donation_worker.start())
     logger.info("💰 Donation worker started successfully!")
 
     yield
@@ -61,7 +53,7 @@ async def lifespan(app: FastAPI):
 
     # Stop donation worker
     if donation_worker:
-        await donation_worker.stop_worker()
+        await donation_worker.stop()
 
     if worker_task:
         worker_task.cancel()
@@ -69,14 +61,6 @@ async def lifespan(app: FastAPI):
             await worker_task
         except asyncio.CancelledError:
             logger.info("💰 Donation worker stopped")
-
-    # Stop chain watcher
-    if watcher_task:
-        watcher_task.cancel()
-        try:
-            await watcher_task
-        except asyncio.CancelledError:
-            logger.info("🔗 Chain watcher stopped")
 
     logger.info("✅ Application shutdown complete!")
 

@@ -162,6 +162,7 @@ export const DonateMe = () => {
     } catch (err: any) {
       console.error("Transaction error:", err);
 
+      // TODO: send a cancel event to the backend
       let errorMessage = "Transaction failed";
       // Handle known wallet adapter errors first
       if (err.message?.includes("User rejected")) {
