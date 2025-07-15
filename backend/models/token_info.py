@@ -19,6 +19,9 @@ class TokenInfo(SQLModel, table=True):
     streamer_token_mint: str = Field(max_length=44, index=True, unique=True)
     streamer_token_name: str = Field(max_length=50)
 
+    # The minimum donation amount in SOL, defaults to 0.01
+    min_donation_amount: float = Field(default=0.01)
+
     # Timestamps
     created_at: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
     updated_at: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))

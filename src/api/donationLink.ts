@@ -8,11 +8,13 @@ export interface DonationLinkData {
   streamer_wallet: string;
   streamer_token_mint: string;
   streamer_token_name: string;
+  min_donation_amount?: number;
 }
 
 export interface DonationLinkUpdateData {
-  new_link_name: string;
+  new_link_name?: string;
   streamer_wallet: string;
+  min_donation_amount?: number;
 }
 
 /**

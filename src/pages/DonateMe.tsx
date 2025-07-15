@@ -5,8 +5,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { sendDonation, updateDonationSignature } from "../api/donate";
 import { getDonationLinkByName, type DonationLinkData } from "../api/donationLink";
-
-const MIN_SOL_AMOUNT = 0.01;
+import { MIN_SOL_AMOUNT } from "../constants/numeric";
 
 export const DonateMe = () => {
   const { publicKey, signTransaction } = useWallet();
@@ -67,8 +66,13 @@ export const DonateMe = () => {
   const validateSolAmount = () => {
     setSolAmountError("");
     const amount = parseFloat(solAmount);
-    if (isNaN(amount) || amount < MIN_SOL_AMOUNT) {
-      setSolAmountError(`Amount must be a number and at least ${MIN_SOL_AMOUNT} SOL.`);
+    const minAmount = donationLinkData?.min_donation_amount ?? MIN_SOL_AMOUNT;
+    if (isNaN(amount)) {
+      setSolAmountError("Donation amount must be a number.");
+      return false;
+    }
+    if (amount < minAmount) {
+      setSolAmountError(`The streamer has set the minimum donation amount to ${minAmount} SOL.`);
       return false;
     }
 
@@ -83,12 +87,6 @@ export const DonateMe = () => {
       return;
     }
 
-    const solAmountNum = parseFloat(solAmount);
-    if (solAmountNum < MIN_SOL_AMOUNT) {
-      setError(`❌ Minimum donation amount is ${MIN_SOL_AMOUNT} SOL`);
-      return;
-    }
-
     setIsLoading(true);
     setSuccess(false);
     setError(null);
@@ -99,7 +97,7 @@ export const DonateMe = () => {
 
       // Step 1: Create donation and get transaction
       const response = await sendDonation({
-        amount_lamports: Math.floor(solAmountNum * 1_000_000_000),
+        amount_lamports: Math.floor(parseFloat(solAmount) * 1_000_000_000),
         donor_pubkey: publicKey.toString(),
         streamer_wallet: donationLinkData.streamer_wallet,
         streamer_token_mint: donationLinkData.streamer_token_mint,
@@ -278,7 +276,7 @@ export const DonateMe = () => {
               value={solAmount}
               onChange={(e) => setSolAmount(e.target.value)}
               onBlur={validateSolAmount}
-              placeholder={`Minimum ${MIN_SOL_AMOUNT} SOL`}
+              placeholder={`Minimum ${donationLinkData?.min_donation_amount ?? MIN_SOL_AMOUNT} SOL`}
             />
             {solAmountError && <div className="ml-1 mt-1 text-xs text-red-400">{solAmountError}</div>}
           </div>

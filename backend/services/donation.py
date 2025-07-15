@@ -1,8 +1,10 @@
 import logging
 from datetime import datetime
 
+from fastapi import Depends, HTTPException
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from ..db.session import get_async_session
 from ..models.donation import Donation, DonationState
 from ..repositories.donation import DonationRepository
 from ..settings import get_settings
@@ -30,7 +32,6 @@ class DonationService:
         logger.info(f"Creating donation: {amount_lamports} lamports from {donor_pubkey}")
 
         # Create donation with initial state
-        current_time = datetime.utcnow()
         donation = Donation(
             donor_pubkey=donor_pubkey,
             streamer_wallet=streamer_wallet,
@@ -38,8 +39,6 @@ class DonationService:
             lamports_in=amount_lamports,
             message=message,
             state=DonationState.PENDING,
-            created_at=current_time,
-            updated_at=current_time,
         )
 
         # Save to database
@@ -87,7 +86,7 @@ class DonationService:
             donation = await self.repo.get_by_id(donation_id)
             if not donation:
                 logger.error(f"Donation {donation_id} not found")
-                return None
+                raise HTTPException(status_code=404, detail="Donation not found")
 
             # Update the donation with signature and change state to SIGNED
             donation.sig_in = signature
@@ -103,3 +102,7 @@ class DonationService:
         except Exception as e:
             logger.error(f"Error updating donation signature for {donation_id}: {e}")
             raise
+
+
+def get_donation_service(db: AsyncSession = Depends(get_async_session)) -> DonationService:
+    return DonationService(db)

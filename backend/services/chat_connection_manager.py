@@ -68,7 +68,6 @@ class ChatConnectionManager:
         dead_connections = set()
         for connection in self.active_connections[room_id]:
             try:
-                logger.info(f"Sending message to client: {message}")
                 await connection.send_json(message)
             except Exception as e:
                 logger.error(f"Error sending message to client: {e}")
@@ -236,9 +235,7 @@ class ChatConnectionManager:
 
         self.message_cache[room_id] = deque(history_messages, maxlen=MAX_CACHE_SIZE)
 
-        logger.info(f"Message history ({len(self.message_cache[room_id])} messages):")
-        for m in self.message_cache[room_id]:
-            logger.info(f"({m.get('timestamp')}) {m.get('username')}: {m.get('message')}")
+        logger.info(f"Message history received for room {room_id} ({len(self.message_cache[room_id])} messages)")
 
         self.initial_messages_received[room_id].set()
 

@@ -2,12 +2,11 @@ import json
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, status
-from sqlmodel.ext.asyncio.session import AsyncSession
 
-from ..db.session import get_async_session
+from ..constants.numeric import MIN_DONATION_LAMPORTS, MIN_SOL_AMOUNT
 from ..dependencies import _check_whitelisted_token, check_whitelisted_donation_token
 from ..schemas.donation import DonationRequest, DonationSignatureRequest
-from ..services.donation import DonationService
+from ..services.donation import DonationService, get_donation_service
 from ..services.donation_widget_connection_manager import DonationWidgetConnectionManager
 from ..settings import get_settings
 
@@ -41,22 +40,20 @@ async def donation_websocket_endpoint(websocket: WebSocket, room_id: str):
 
 
 @router.post("/{room_id}", dependencies=[Depends(check_whitelisted_donation_token)])
-async def create_donation(room_id: str, donation: DonationRequest, db: AsyncSession = Depends(get_async_session)):
+async def create_donation(
+    room_id: str, donation: DonationRequest, service: DonationService = Depends(get_donation_service)
+):
     logger.info(f"Received donation for room {room_id}: {json.dumps(donation.model_dump(), indent=2)}")
 
     # Validate donation amount
-    MIN_DONATION_LAMPORTS = 10_000_000  # 0.01 SOL
     if donation.amount_lamports < MIN_DONATION_LAMPORTS:
         raise HTTPException(
             status_code=400,
-            detail="Donation amount must be at least 0.01 SOL.",
+            detail=f"Donation amount must be at least {MIN_SOL_AMOUNT} SOL.",
         )
 
-    # Create donation service
-    donation_service = DonationService(db)
-
     # Create donation in database
-    created_donation = await donation_service.create_donation(
+    created_donation = await service.create_donation(
         donor_pubkey=donation.donor_pubkey,
         streamer_wallet=donation.streamer_wallet,
         streamer_token_mint=donation.streamer_token_mint,
@@ -66,7 +63,7 @@ async def create_donation(room_id: str, donation: DonationRequest, db: AsyncSess
 
     # Create transaction for the user to sign
     try:
-        transaction_data = donation_service.create_donation_transaction(created_donation)
+        transaction_data = service.create_donation_transaction(created_donation)
     except Exception as e:
         logger.error(f"Failed to create transaction: {e}")
         # Still return success for donation creation, but without transaction
@@ -78,25 +75,14 @@ async def create_donation(room_id: str, donation: DonationRequest, db: AsyncSess
 
 @router.patch("/{donation_id}/signature")
 async def update_donation_signature(
-    donation_id: str, signature_request: DonationSignatureRequest, db: AsyncSession = Depends(get_async_session)
+    donation_id: str,
+    signature_request: DonationSignatureRequest,
+    service: DonationService = Depends(get_donation_service),
 ):
     """Update a donation with the transaction signature after user signs it."""
     logger.info(f"Updating donation {donation_id} with signature: {signature_request.signature}")
 
-    # Create donation service
-    donation_service = DonationService(db)
+    await service.update_donation_signature(donation_id, signature_request.signature)
 
-    try:
-        # Update donation with signature
-        updated_donation = await donation_service.update_donation_signature(donation_id, signature_request.signature)
-
-        if not updated_donation:
-            logger.error(f"Donation {donation_id} not found")
-            raise HTTPException(status_code=404, detail="Donation not found")
-
-        logger.info(f"Successfully updated donation {donation_id} with signature")
-        return {"status": "success", "donation_id": donation_id}
-
-    except Exception as e:
-        logger.error(f"Failed to update donation signature: {e}")
-        raise HTTPException(status_code=500, detail="Failed to update donation signature")
+    logger.info(f"Successfully updated donation {donation_id} with signature")
+    return {"status": "success", "donation_id": donation_id}

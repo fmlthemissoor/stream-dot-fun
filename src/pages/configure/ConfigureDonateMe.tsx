@@ -14,6 +14,7 @@ import { PreviewCard } from "../../components/configure/PreviewCard";
 import { WidgetUrlSection } from "../../components/configure/WidgetUrlSection";
 import { DonationCardPreview } from "../../components/widget-cards/DonationCardPreview";
 import { buyBotColorPresets, type ColorPresetName } from "../../constants/color";
+import { MIN_SOL_AMOUNT } from "../../constants/numeric";
 
 const useClickOutside = <T extends HTMLElement>(ref: React.RefObject<T | null>, callback: () => void) => {
   useEffect(() => {
@@ -43,13 +44,18 @@ const DUMMY_DONATIONS = [
 ];
 
 export const ConfigureDonateMe = () => {
+  const MIN_SOL_AMOUNT_STRING = MIN_SOL_AMOUNT.toString();
+
   const { publicKey } = useWallet();
   const [devWallet, setDevWallet] = useState("");
   const [tokenAddress, setTokenAddress] = useState("");
   const [tokenName, setTokenName] = useState("");
   const [linkName, setLinkName] = useState("");
   const [linkNameError, setLinkNameError] = useState<string | null>(null);
+  const [minDonationAmount, setMinDonationAmount] = useState(MIN_SOL_AMOUNT_STRING);
+  const [minDonationAmountError, setMinDonationAmountError] = useState<string | null>(null);
   const [initialLinkName, setInitialLinkName] = useState<string | null>(null);
+  const [initialMinDonationAmount, setInitialMinDonationAmount] = useState(MIN_SOL_AMOUNT_STRING);
   const [availabilityStatus, setAvailabilityStatus] = useState<"idle" | "checking" | "available" | "taken" | "error">(
     "idle",
   );
@@ -125,6 +131,7 @@ export const ConfigureDonateMe = () => {
   useEffect(() => {
     if (!tokenAddress) {
       setLinkName("");
+      setMinDonationAmount(MIN_SOL_AMOUNT_STRING);
       return;
     }
 
@@ -134,22 +141,28 @@ export const ConfigureDonateMe = () => {
         if (linkData) {
           setLinkName(linkData.link_name);
           setInitialLinkName(linkData.link_name);
+          setMinDonationAmount(String(linkData.min_donation_amount ?? MIN_SOL_AMOUNT_STRING));
+          setInitialMinDonationAmount(String(linkData.min_donation_amount ?? MIN_SOL_AMOUNT_STRING));
           setAvailabilityStatus("idle");
         } else {
           setLinkName("");
           setInitialLinkName(null);
+          setMinDonationAmount(MIN_SOL_AMOUNT_STRING);
+          setInitialMinDonationAmount(MIN_SOL_AMOUNT_STRING);
           setAvailabilityStatus("idle");
         }
       } catch (error) {
         console.error("Failed to fetch donation link:", error);
         setLinkName("");
         setInitialLinkName(null);
+        setMinDonationAmount(MIN_SOL_AMOUNT_STRING);
+        setInitialMinDonationAmount(MIN_SOL_AMOUNT_STRING);
         setAvailabilityStatus("error");
       }
     };
 
     fetchDonationLink();
-  }, [tokenAddress]);
+  }, [tokenAddress, MIN_SOL_AMOUNT_STRING]);
 
   useEffect(() => {
     const handler = setTimeout(async () => {
@@ -209,28 +222,54 @@ export const ConfigureDonateMe = () => {
     setSaveError(null); // Clear save error on new input
 
     const regex = /^[a-zA-Z0-9-]*$/;
-    if (newName && !regex.test(newName)) {
+    if (newName.length > 50) {
+      setLinkNameError("Link name cannot exceed 50 characters.");
+    } else if (newName && !regex.test(newName)) {
       setLinkNameError("Only letters, numbers, and dashes are allowed.");
     } else {
       setLinkNameError(null);
     }
   };
 
+  const handleMinDonationAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { value } = e.target;
+    setMinDonationAmount(value);
+    setSaveError(null);
+
+    const numValue = parseFloat(value);
+    if (!value.trim() || Number.isNaN(numValue) || numValue < MIN_SOL_AMOUNT) {
+      setMinDonationAmountError(`Amount must be a number and at least ${MIN_SOL_AMOUNT}.`);
+    } else {
+      setMinDonationAmountError(null);
+    }
+  };
+
   const handleSave = async (): Promise<boolean> => {
-    if (!devWallet || !tokenAddress || !tokenName || !linkName || linkNameError || availabilityStatus !== "available") {
-      setSaveError("Cannot save. Please ensure the link name is valid and available.");
+    const isLinkNameChanged = linkName !== initialLinkName;
+    if (
+      !devWallet ||
+      !tokenAddress ||
+      !tokenName ||
+      !linkName ||
+      linkNameError ||
+      minDonationAmountError ||
+      (isLinkNameChanged && availabilityStatus !== "available")
+    ) {
+      setSaveError("Cannot save. Please ensure all fields are valid and the link name is available.");
       return false;
     }
 
     setSaveError(null);
+    const amount = parseFloat(minDonationAmount);
 
     try {
       let result: DonationLinkData;
       if (initialLinkName !== null) {
         // This is an update
         result = await updateDonationLink(tokenAddress, {
-          new_link_name: linkName,
+          new_link_name: isLinkNameChanged ? linkName : undefined,
           streamer_wallet: devWallet,
+          min_donation_amount: amount,
         });
       } else {
         // This is a new creation
@@ -239,11 +278,14 @@ export const ConfigureDonateMe = () => {
           streamer_wallet: devWallet,
           streamer_token_mint: tokenAddress,
           streamer_token_name: tokenName,
+          min_donation_amount: amount,
         });
       }
 
       // On success, update the state to reflect the saved name
       setInitialLinkName(result.link_name);
+      setInitialMinDonationAmount(String(result.min_donation_amount ?? MIN_SOL_AMOUNT_STRING));
+      setMinDonationAmount(String(result.min_donation_amount ?? MIN_SOL_AMOUNT_STRING));
       setAvailabilityStatus("idle");
       console.log("Successfully saved donation link:", result);
       return true;
@@ -322,6 +364,15 @@ export const ConfigureDonateMe = () => {
   };
 
   const selectedPreset = buyBotColorPresets[selectedColorPresetId];
+  const isLinkNameChanged = linkName !== initialLinkName;
+  const isAmountChanged = minDonationAmount !== initialMinDonationAmount;
+  const hasChanges = isLinkNameChanged || isAmountChanged;
+
+  const canSave =
+    hasChanges &&
+    !linkNameError &&
+    !minDonationAmountError &&
+    (!isLinkNameChanged || availabilityStatus === "available");
 
   return (
     <div
@@ -357,109 +408,148 @@ export const ConfigureDonateMe = () => {
           </div>
 
           <div className="space-y-4">
-            <input
-              type="text"
-              placeholder="Connect your wallet to set the wallet address"
-              className="input w-full rounded-lg border border-config-input-border bg-config-input-bg text-white
-                placeholder-config-placeholder-text disabled:cursor-default disabled:border-config-input-border
-                disabled:bg-gray-700/50 disabled:text-gray-400 disabled:placeholder-gray-500"
-              value={devWallet}
-              disabled
-            />
+            <div>
+              <label htmlFor="dev_wallet" className="mb-2 block text-sm font-semibold text-white">
+                Your Wallet Address
+              </label>
+              <input
+                id="dev_wallet"
+                type="text"
+                placeholder="Connect your wallet to set the wallet address"
+                className="input w-full rounded-lg border border-config-input-border bg-config-input-bg text-white
+                  placeholder-config-placeholder-text disabled:cursor-default disabled:border-config-input-border
+                  disabled:bg-gray-700/50 disabled:text-gray-400 disabled:placeholder-gray-500"
+                value={devWallet}
+                disabled
+              />
+            </div>
 
-            <details className="dropdown w-full" ref={detailsRef}>
-              <summary
-                className={`btn w-full justify-between rounded-lg border border-config-input-border bg-config-input-bg
-                  font-normal text-white hover:border-custom-pink hover:bg-config-input-bg ${ (isFetchingTokens ||
-                  !devWallet) && "btn-disabled" }`}
-              >
-                <span className="truncate">
-                  {tokenAddress
-                    ? `${tokenName} (${tokenAddress.slice(0, 4)}...${tokenAddress.slice(-4)})`
-                    : isFetchingTokens
-                      ? "Loading your tokens..."
-                      : devWallet && createdTokens.length > 0
-                        ? "Select your token"
-                        : devWallet
-                          ? "No tokens found for this wallet."
-                          : "Connect wallet to see your tokens"}
-                </span>
-                <FaChevronDown className="text-gray-400" />
-              </summary>
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-white">Select Your Token</label>
+              <details className="dropdown w-full" ref={detailsRef}>
+                <summary
+                  className={`btn w-full justify-between rounded-lg border border-config-input-border bg-config-input-bg
+                    font-normal text-white hover:border-custom-pink hover:bg-config-input-bg ${ (isFetchingTokens ||
+                    !devWallet) && "btn-disabled" }`}
+                >
+                  <span className="truncate">
+                    {tokenAddress
+                      ? `${tokenName} (${tokenAddress.slice(0, 4)}...${tokenAddress.slice(-4)})`
+                      : isFetchingTokens
+                        ? "Loading your tokens..."
+                        : devWallet && createdTokens.length > 0
+                          ? "Select your token"
+                          : devWallet
+                            ? "No tokens found for this wallet."
+                            : "Connect wallet to see your tokens"}
+                  </span>
+                  <FaChevronDown className="text-gray-400" />
+                </summary>
 
-              <ul
-                className="w-fill dropdown-content z-[1] mt-2 flex max-h-60 w-full flex-col space-y-2 overflow-y-auto
-                  rounded-lg border border-custom-pink bg-black p-2 text-sm shadow"
-              >
-                {createdTokens.length > 0 ? (
-                  createdTokens.map((token) => (
-                    <li key={token.id}>
-                      <a
-                        onClick={() => handleTokenSelect(token)}
-                        className={`block rounded-lg border bg-config-input-bg p-3 transition-colors
-                          hover:border-custom-pink/70 ${
-                          token.id === tokenAddress && createdTokens.length > 1
-                              ? "border-custom-pink bg-custom-pink/20 hover:bg-custom-pink/20"
-                              : "border-black hover:bg-custom-pink/10"
-                          }`}
-                      >
-                        <span className="truncate">
-                          {token.name} ({token.id.slice(0, 4)}...{token.id.slice(-4)})
-                        </span>
-                      </a>
+                <ul
+                  className="w-fill dropdown-content z-[1] mt-2 flex max-h-60 w-full flex-col space-y-2 overflow-y-auto
+                    rounded-lg border border-custom-pink bg-black p-2 text-sm shadow"
+                >
+                  {createdTokens.length > 0 ? (
+                    createdTokens.map((token) => (
+                      <li key={token.id}>
+                        <a
+                          onClick={() => handleTokenSelect(token)}
+                          className={`block rounded-lg border bg-config-input-bg p-3 transition-colors
+                            hover:border-custom-pink/70 ${
+                            token.id === tokenAddress && createdTokens.length > 1
+                                ? "border-custom-pink bg-custom-pink/20 hover:bg-custom-pink/20"
+                                : "border-black hover:bg-custom-pink/10"
+                            }`}
+                        >
+                          <span className="truncate">
+                            {token.name} ({token.id.slice(0, 4)}...{token.id.slice(-4)})
+                          </span>
+                        </a>
+                      </li>
+                    ))
+                  ) : (
+                    <li className="menu-title">
+                      <span>
+                        {isFetchingTokens ? "Loading..." : devWallet ? "No tokens found" : "Connect wallet first"}
+                      </span>
                     </li>
-                  ))
-                ) : (
-                  <li className="menu-title">
-                    <span>
-                      {isFetchingTokens ? "Loading..." : devWallet ? "No tokens found" : "Connect wallet first"}
-                    </span>
-                  </li>
-                )}
-              </ul>
-            </details>
+                  )}
+                </ul>
+              </details>
+            </div>
 
-            <div className="flex items-start gap-2">
-              <div className="flex-grow">
-                <input
-                  type="text"
-                  placeholder={
-                    devWallet
-                      ? "Custom donation URL name (e.g., /donate-me/myCoolToken)"
-                      : "Connect your wallet to set the donation token name"
-                  }
-                  className="input w-full rounded-lg border border-config-input-border bg-config-input-bg text-white
-                    placeholder-config-placeholder-text focus:border-custom-pink focus:outline-none
-                    disabled:cursor-default disabled:border-config-input-border disabled:bg-gray-700/50
-                    disabled:text-gray-400 disabled:placeholder-gray-500"
-                  value={linkName}
-                  disabled={!devWallet}
-                  onChange={handleLinkNameChange}
-                />
+            <div className="mt-4">
+              <label htmlFor="min_donation_amount" className="mb-2 block text-sm font-semibold text-white">
+                Minimum Donation Amount (SOL)
+              </label>
+              <input
+                id="min_donation_amount"
+                type="text"
+                placeholder={`E.g., ${MIN_SOL_AMOUNT_STRING} SOL`}
+                className={`input w-full rounded-lg border bg-config-input-bg text-white
+                  placeholder-config-placeholder-text focus:border-custom-pink focus:outline-none
+                  disabled:cursor-default disabled:border-config-input-border disabled:bg-gray-700/50
+                  disabled:text-gray-400 disabled:placeholder-gray-500 ${
+                  minDonationAmountError ? "border-red-500" : "border-config-input-border" }`}
+                value={minDonationAmount}
+                disabled={!devWallet}
+                onChange={handleMinDonationAmountChange}
+              />
+              {minDonationAmountError && (
                 <div className="ml-2 mt-2 flex h-4 items-center text-xs">
-                  {linkNameError && <p className="text-red-400">{linkNameError}</p>}
-                  {saveError && <p className="text-red-400">{saveError}</p>}
-                  {!linkNameError && !saveError && availabilityStatus === "checking" && (
-                    <p className="text-gray-400">Checking...</p>
-                  )}
-                  {!linkNameError && !saveError && availabilityStatus === "available" && (
-                    <p className="text-green-400">Available!</p>
-                  )}
-                  {!linkNameError && !saveError && availabilityStatus === "taken" && (
-                    <p className="text-yellow-400">Already taken.</p>
-                  )}
-                  {!linkNameError && !saveError && availabilityStatus === "error" && (
-                    <p className="text-red-400">Error checking availability.</p>
-                  )}
+                  <p className="text-red-400">{minDonationAmountError}</p>
                 </div>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="link_name" className="mb-2 block text-sm font-semibold text-white">
+                Custom Donation URL Name
+              </label>
+              <input
+                id="link_name"
+                type="text"
+                maxLength={50}
+                placeholder={
+                  devWallet
+                    ? "Custom donation URL name (e.g., /donate-me/myCoolToken)"
+                    : "Connect your wallet to set the donation token name"
+                }
+                className="input w-full rounded-lg border border-config-input-border bg-config-input-bg text-white
+                  placeholder-config-placeholder-text focus:border-custom-pink focus:outline-none
+                  disabled:cursor-default disabled:border-config-input-border disabled:bg-gray-700/50
+                  disabled:text-gray-400 disabled:placeholder-gray-500"
+                value={linkName}
+                disabled={!devWallet}
+                onChange={handleLinkNameChange}
+              />
+              <div className="ml-2 mt-2 flex h-4 items-center text-xs">
+                {linkNameError && <p className="text-red-400">{linkNameError}</p>}
+                {saveError && <p className="text-red-400">{saveError}</p>}
+                {!linkNameError && !saveError && availabilityStatus === "checking" && (
+                  <p className="text-gray-400">Checking...</p>
+                )}
+                {!linkNameError && !saveError && availabilityStatus === "available" && (
+                  <p className="text-green-400">Available!</p>
+                )}
+                {!linkNameError && !saveError && availabilityStatus === "taken" && (
+                  <p className="text-yellow-400">Already taken.</p>
+                )}
+                {!linkNameError && !saveError && availabilityStatus === "error" && (
+                  <p className="text-red-400">Error checking availability.</p>
+                )}
               </div>
+            </div>
+
+            <div className="mt-6 flex">
               <button
-                className="btn btn-primary h-12 w-24 border-none bg-custom-pink bg-opacity-75 text-white
+                className="btn btn-primary h-12 w-32 border-none bg-custom-pink bg-opacity-75 text-white
                   transition-colors hover:bg-custom-pink/80 disabled:bg-custom-pink/25 disabled:text-white"
                 onClick={handleSave}
-                disabled={availabilityStatus !== "available"}
+                disabled={!canSave}
               >
-                Save
+                Save Settings
               </button>
             </div>
           </div>
