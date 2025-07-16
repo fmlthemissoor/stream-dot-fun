@@ -46,8 +46,13 @@ export const Navbar = () => {
           >
             Donations
           </Link>
+          <Link
+            to="/configure/subathon"
+            className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink"
+          >
+            Subathon
+          </Link>
           <span className="cursor-not-allowed rounded px-2 py-2 text-gray-500 opacity-50">Burn Goals</span>
-          <span className="cursor-not-allowed rounded px-2 py-2 text-gray-500 opacity-50">Subathon</span>
           <a
             href="https://streamdotfun.gitbook.io/streamdotfun"
             target="_blank"
@@ -116,8 +121,14 @@ export const Navbar = () => {
           >
             Donations
           </Link>
+          <Link
+            to="/configure/subathon"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
+          >
+            Subathon
+          </Link>
           <span className="block cursor-not-allowed rounded px-4 py-2 text-gray-500 opacity-50">Burn Goals</span>
-          <span className="block cursor-not-allowed rounded px-4 py-2 text-gray-500 opacity-50">Subathon</span>
           <a
             href="https://streamdotfun.gitbook.io/streamdotfun"
             target="_blank"
@@ -131,7 +142,7 @@ export const Navbar = () => {
             href="https://t.me/streamdotfun_entry"
             target="_blank"
             rel="noreferrer"
-            className="block flex items-center rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
+            className="flex items-center rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
           >
             <FaTelegramPlane className="mr-2" />
             Telegram
@@ -140,7 +151,7 @@ export const Navbar = () => {
             href="https://x.com/streamdotfun"
             target="_blank"
             rel="noreferrer"
-            className="block flex items-center rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
+            className="flex items-center rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
           >
             <FaXTwitter className="mr-2" />
             (Twitter)

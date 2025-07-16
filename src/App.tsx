@@ -10,7 +10,7 @@ import { BurnGoals } from "./pages/configure/BurnGoals";
 import { Chat } from "./pages/configure/Chat";
 import { ConfigureDonateMe } from "./pages/configure/ConfigureDonateMe";
 import { MarketCap } from "./pages/configure/MarketCap";
-import { Subathon } from "./pages/configure/Subathon";
+// import { Subathon } from "./pages/configure/Subathon";
 import { DonateMe } from "./pages/DonateMe";
 import { Landing } from "./pages/Landing";
 import { BuyBotPreview } from "./pages/widgets/BuyBotPreview";
@@ -29,7 +29,7 @@ const AppContent = () => {
           <Route path="/configure/market-cap" element={<MarketCap />} />
           <Route path="/configure/chat" element={<Chat />} />
           <Route path="/configure/burn-goals" element={<BurnGoals />} />
-          <Route path="/configure/subathon" element={<Subathon />} />
+          {/* <Route path="/configure/subathon" element={<Subathon />} /> */}
           <Route
             path="/configure/donations"
             element={
@@ -48,7 +48,7 @@ const AppContent = () => {
       <Route path="/widget/market-cap" element={<MarketCapWidget />} />
       <Route path="/widget/chat" element={<ChatWidget />} />
       <Route path="/widget/burn-goals" element={<div className="bg-orange-200 p-4">Widget Burn Goals</div>} />
-      <Route path="/widget/subathon" element={<div className="bg-blue-200 p-4">Widget Subathon</div>} />
+      {/* <Route path="/widget/subathon" element={<div className="bg-blue-200 p-4">Widget Subathon</div>} /> */}
       {/* <Route path="/widget/donation" element={<DonationWidget />} /> */}
     </Routes>
   );
