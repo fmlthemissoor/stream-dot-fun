@@ -52,7 +52,9 @@ export const Navbar = () => {
           >
             Subathon
           </Link>
-          <span className="cursor-not-allowed rounded px-2 py-2 text-gray-500 opacity-50">Burn Goals</span>
+          <Link to="/configure/burn" className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink">
+            Burn Goals
+          </Link>
           <a
             href="https://streamdotfun.gitbook.io/streamdotfun"
             target="_blank"
@@ -128,7 +130,13 @@ export const Navbar = () => {
           >
             Subathon
           </Link>
-          <span className="block cursor-not-allowed rounded px-4 py-2 text-gray-500 opacity-50">Burn Goals</span>
+          <Link
+            to="/configure/burn"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
+          >
+            Burn Goals
+          </Link>
           <a
             href="https://streamdotfun.gitbook.io/streamdotfun"
             target="_blank"

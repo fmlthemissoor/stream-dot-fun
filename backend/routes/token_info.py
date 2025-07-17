@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 from typing import Any
 from urllib.parse import urlencode
@@ -9,6 +10,8 @@ import tls_client
 from async_lru import alru_cache
 from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
+
+logger = logging.getLogger(__name__)
 
 # TODO: clean up these routes
 router = APIRouter(prefix="/token-info", tags=["Token Info"])
@@ -106,3 +109,30 @@ async def get_pump_token_info(mint_address: str) -> Any:
 
         except httpx.RequestError as e:
             raise HTTPException(status_code=500, detail=f"An error occurred while requesting {e.request.url!r}.")
+
+
+@router.get("/token-supply/{token_address}", response_model=Any)
+async def get_token_supply(token_address: str):
+    solana_api_url = "https://api.mainnet-beta.solana.com"
+    headers = {"Content-Type": "application/json"}
+    payload = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "getTokenSupply",
+        "params": [token_address],
+    }
+
+    # TODO: too many logs here
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.post(solana_api_url, json=payload, headers=headers)
+            response.raise_for_status()  # Raise an exception for bad status codes
+            return response.json()
+
+        except httpx.HTTPStatusError as e:
+            logger.error(f"Error fetching token supply: {e}")
+            return {"error": "Failed to fetch token supply from Solana API"}, e.response.status_code
+
+        except httpx.RequestError as e:
+            logger.error(f"Request to Solana API failed: {e}")
+            return {"error": "Failed to connect to Solana API"}, 503
