@@ -1,8 +1,12 @@
 import logging
 from typing import Annotated
 
-from fastapi import Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, status
+from sqlmodel.ext.asyncio.session import AsyncSession
 
+from .db.session import get_async_session
+from .repositories.donation import DonationRepository
+from .repositories.token_info import TokenInfoRepository
 from .schemas.donation import DonationRequest
 from .schemas.donation_link import DonationLinkCreate
 from .settings import get_settings
@@ -58,3 +62,11 @@ async def check_whitelisted_donation_link_token(link_in: DonationLinkCreate):
     Dependency to check if the token from a donation link request is whitelisted.
     """
     _check_whitelisted_token(link_in.streamer_token_mint)
+
+
+def get_donation_repository(session: AsyncSession = Depends(get_async_session)) -> DonationRepository:
+    return DonationRepository(session=session)
+
+
+def get_token_info_repository(session: AsyncSession = Depends(get_async_session)) -> TokenInfoRepository:
+    return TokenInfoRepository(session=session)
