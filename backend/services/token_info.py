@@ -1,9 +1,11 @@
 import logging
 from datetime import datetime, timezone
+from typing import Any
 
 from fastapi import Depends, HTTPException
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from ..constants.numeric import MIN_SOL_AMOUNT
 from ..db.session import get_async_session
 from ..models.token_info import TokenInfo
 from ..repositories.token_info import TokenInfoRepository
@@ -18,10 +20,20 @@ class TokenInfoService:
         self.repo = TokenInfoRepository(db)
 
     async def create_token_info(
-        self, link_name: str, streamer_wallet: str, streamer_token_mint: str, streamer_token_name: str
+        self,
+        link_name: str,
+        streamer_wallet: str,
+        streamer_token_mint: str,
+        streamer_token_name: str,
+        min_donation_amount: float | None = None,
     ) -> TokenInfo:
         """Create a new token info entry if the link_name is not taken."""
         logger.info(f"Attempting to create token info entry with link_name: {link_name}")
+
+        if min_donation_amount is not None and min_donation_amount < MIN_SOL_AMOUNT:
+            raise HTTPException(
+                status_code=400, detail=f"Minimum donation amount must be at least {MIN_SOL_AMOUNT} SOL."
+            )
 
         # Verify the streamer_wallet is the actual creator of the token
         try:
@@ -42,20 +54,30 @@ class TokenInfoService:
             logger.warning(f"Failed to create token info entry. Link name '{link_name}' already exists.")
             raise HTTPException(status_code=409, detail="A donation link with this link name already exists.")
 
-        token_info = TokenInfo(
-            link_name=link_name,
-            streamer_wallet=streamer_wallet,
-            streamer_token_mint=streamer_token_mint,
-            streamer_token_name=streamer_token_name,
-        )
+        token_info_data: dict[str, Any] = {
+            "link_name": link_name,
+            "streamer_wallet": streamer_wallet,
+            "streamer_token_mint": streamer_token_mint,
+            "streamer_token_name": streamer_token_name,
+        }
+        if min_donation_amount is not None:
+            token_info_data["min_donation_amount"] = min_donation_amount
+
+        token_info = TokenInfo(**token_info_data)
 
         created_token_info = await self.repo.create(token_info)
         logger.info(f"Successfully created token info entry with ID: {created_token_info.id}")
         return created_token_info
 
-    async def update_link_name(self, token_mint: str, new_link_name: str, current_streamer_wallet: str) -> TokenInfo:
-        """Update the link_name for a token info, with ownership and availability checks."""
-        logger.info(f"Attempting to update link_name for token {token_mint} to '{new_link_name}'")
+    async def update_donation_link_settings(
+        self,
+        token_mint: str,
+        current_streamer_wallet: str,
+        new_link_name: str | None = None,
+        min_donation_amount: float | None = None,
+    ) -> TokenInfo:
+        """Update settings for a donation link, with ownership and availability checks."""
+        logger.info(f"Attempting to update settings for token {token_mint}")
 
         # 1. Find the existing link
         token_info_to_update = await self.repo.get_by_token_mint(token_mint)
@@ -69,24 +91,31 @@ class TokenInfoService:
             )
             raise HTTPException(status_code=403, detail="Not authorized to update this link.")
 
-        # 3. If name is unchanged, do nothing
-        if token_info_to_update.link_name == new_link_name:
-            return token_info_to_update
+        has_updates = False
+        if new_link_name is not None and token_info_to_update.link_name != new_link_name:
+            if await self.repo.link_name_exists(new_link_name):
+                logger.warning(f"Failed to update link name. New name '{new_link_name}' is already taken.")
+                raise HTTPException(status_code=409, detail="The new link name is already taken.")
+            token_info_to_update.link_name = new_link_name
+            has_updates = True
 
-        # 4. Check if the new link name is already taken
-        if await self.repo.link_name_exists(new_link_name):
-            logger.warning(f"Failed to update link name. New name '{new_link_name}' is already taken.")
-            raise HTTPException(status_code=409, detail="The new link name is already taken.")
+        if min_donation_amount is not None and token_info_to_update.min_donation_amount != min_donation_amount:
+            if min_donation_amount < MIN_SOL_AMOUNT:
+                raise HTTPException(
+                    status_code=400, detail=f"Minimum donation amount must be at least {MIN_SOL_AMOUNT} SOL."
+                )
+            token_info_to_update.min_donation_amount = min_donation_amount
+            has_updates = True
 
-        # 5. Perform the update
-        token_info_to_update.link_name = new_link_name
-        token_info_to_update.updated_at = datetime.now(timezone.utc)
-        updated_token_info = await self.repo.update(token_info_to_update)
+        updated_token_info = token_info_to_update
+        if has_updates:
+            token_info_to_update.updated_at = datetime.now(timezone.utc)
+            updated_token_info = await self.repo.update(token_info_to_update)
+            logger.info(f"Successfully updated token info for token {token_mint}.")
 
-        logger.info(f"Successfully updated token info for token {token_mint}. New link_name: '{new_link_name}'")
         return updated_token_info
 
-    async def get_by_link_name(self, link_name: str) -> TokenInfo | None:
+    async def get_by_link_name(self, link_name: str) -> TokenInfo:
         """Get token info by its link name."""
         link = await self.repo.get_by_link_name(link_name)
         if not link:
@@ -105,7 +134,7 @@ class TokenInfoService:
         return await self.repo.get_by_streamer_wallet(streamer_wallet)
 
     async def link_name_exists(self, link_name: str) -> bool:
-        """Check if a token info entry with the given link name already exists."""
+        """Check if a donation link link name is already taken."""
         return await self.repo.link_name_exists(link_name)
 
 

@@ -2,9 +2,8 @@ import json
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, status
-from sqlmodel.ext.asyncio.session import AsyncSession
 
-from ..db.session import get_async_session
+from ..constants.numeric import MIN_DONATION_LAMPORTS, MIN_SOL_AMOUNT
 from ..dependencies import _check_whitelisted_token, check_whitelisted_donation_token
 from ..schemas.donation import DonationRequest, DonationSignatureRequest
 from ..services.donation import DonationService, get_donation_service
@@ -46,11 +45,10 @@ async def create_donation(
     logger.info(f"Received donation for room {room_id}: {json.dumps(donation.model_dump(), indent=2)}")
 
     # Validate donation amount
-    MIN_DONATION_LAMPORTS = 10_000_000  # 0.01 SOL
     if donation.amount_lamports < MIN_DONATION_LAMPORTS:
         raise HTTPException(
             status_code=400,
-            detail="Donation amount must be at least 0.01 SOL.",
+            detail=f"Donation amount must be at least {MIN_SOL_AMOUNT} SOL.",
         )
 
     # Create donation in database

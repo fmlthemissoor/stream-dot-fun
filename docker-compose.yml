@@ -88,12 +88,16 @@ services:
     image: ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-chain-watcher:prod
     container_name: chain-watcher
     volumes:
-      - ./workers/chain_watcher:/app
+      - ./backend:/app/backend
+      - ./workers:/app/workers
     env_file:
       - .env
     environment:
       - PYTHONDONTWRITEBYTECODE=1
       - PYTHONUNBUFFERED=1
+      - POSTGRES_PASSWORD_FILE=/run/secrets/db-password
+      # <user>:<password>@<host>:<port>/<database>
+      - DATABASE_URL=postgresql://postgres:<password>@db:5432/streamdotfun-postgres
     depends_on:
       - db
 

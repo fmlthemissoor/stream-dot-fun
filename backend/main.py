@@ -13,7 +13,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from .db.session import engine, get_async_session
 from .routes import auth, chat, donation, donation_link, token_info
-from .services.donation_worker import DonationDistributor
+from .services.donation_worker import DonationWorkerService
 from .settings import get_settings
 
 load_dotenv()
@@ -42,8 +42,8 @@ async def lifespan(app: FastAPI):
     logger.info("🚀 Starting up application...")
 
     # Start donation worker
-    donation_worker = DonationDistributor(sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)())
-    worker_task = asyncio.create_task(donation_worker.start())
+    donation_worker = DonationWorkerService(sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)())
+    worker_task = asyncio.create_task(donation_worker.start_worker())
     logger.info("💰 Donation worker started successfully!")
 
     yield
@@ -53,7 +53,7 @@ async def lifespan(app: FastAPI):
 
     # Stop donation worker
     if donation_worker:
-        await donation_worker.stop()
+        await donation_worker.stop_worker()
 
     if worker_task:
         worker_task.cancel()

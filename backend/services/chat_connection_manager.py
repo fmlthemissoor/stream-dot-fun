@@ -12,6 +12,20 @@ logger = logging.getLogger(__name__)
 MAX_CACHE_SIZE = 50
 
 
+def parse_timestamp_to_ms(timestamp_str: str | None) -> int:
+    """Converts an ISO format timestamp string to milliseconds since epoch."""
+    if not timestamp_str:
+        return 0
+
+    dt = datetime.fromisoformat(timestamp_str.replace("Z", "+00:00"))
+    return int(dt.timestamp() * 1000)
+
+
+def sort_messages_by_timestamp(messages: list[dict]) -> list[dict]:
+    """Sorts a list of messages by their timestamp in ascending order."""
+    return sorted(messages, key=lambda m: parse_timestamp_to_ms(m.get("timestamp")))
+
+
 # Store active connections
 class ChatConnectionManager:
     def __init__(self) -> None:
@@ -117,10 +131,7 @@ class ChatConnectionManager:
                     [
                         m
                         for m in self.message_cache[room_id]
-                        if int(
-                            datetime.fromisoformat(str(m.get("timestamp")).replace("Z", "+00:00")).timestamp() * 1000
-                        )
-                        != message_id_to_delete
+                        if parse_timestamp_to_ms(m.get("timestamp")) != message_id_to_delete
                     ],
                     maxlen=self.message_cache[room_id].maxlen,
                 )
@@ -191,25 +202,15 @@ class ChatConnectionManager:
         initial_messages.reverse()
 
         # Check sorting order:
-        initial_messages = sorted(
-            initial_messages,
-            key=lambda m: int(
-                datetime.fromisoformat(str(m.get("timestamp")).replace("Z", "+00:00")).timestamp() * 1000
-            ),
-        )
+        initial_messages = sort_messages_by_timestamp(initial_messages)
 
         self.message_cache[room_id] = deque(initial_messages, maxlen=MAX_CACHE_SIZE)
 
         logger.info(f"Cached {len(self.message_cache[room_id])} initial messages from join for room {room_id}")
 
         sio = self.pump_connections.get(room_id)
-        if sio and sio.connected and len(self.message_cache[room_id]) < MAX_CACHE_SIZE:
-            logger.info(
-                (
-                    f"Cache has {len(self.message_cache[room_id])} messages, "
-                    f"fetching history to fill up to {MAX_CACHE_SIZE} for room {room_id}."
-                )
-            )
+        if sio and sio.connected:
+            logger.info(f"Fetching message history to fill up to {MAX_CACHE_SIZE} for room {room_id}.")
             await sio.emit(
                 "getMessageHistory",
                 {"roomId": room_id, "before": None, "limit": MAX_CACHE_SIZE},
@@ -217,46 +218,24 @@ class ChatConnectionManager:
             )
 
         else:
-            # If no connection or cache is full, we still unblock clients with what we have
-            if not (sio and sio.connected):
-                logger.warning(f"No connection to pump.fun for room {room_id}, unblocking clients with what we have")
-            else:
-                logger.info(
-                    (
-                        f"Cache for room {room_id} has {len(self.message_cache[room_id])} messages, "
-                        f"which is not less than {MAX_CACHE_SIZE}. Skipping history fetch."
-                    )
-                )
-
+            # If no connection, we still unblock clients with what we have
+            logger.warning(f"No connection to pump.fun for room {room_id}, unblocking clients with what we have")
             self.initial_messages_received[room_id].set()
 
     async def handle_message_history(self, room_id: str, data: list):
         """Callback for getMessageHistory, merges latest messages into the cache."""
-        logger.info(f"Message history: {[m.get('message') for m in data[::-1]]}")
+        # logger.info(f"Message history: {[m.get('message') for m in data[::-1]]}")
         history_messages = data
         history_messages.reverse()
 
-        history_messages = sorted(
-            history_messages,
-            key=lambda m: int(
-                datetime.fromisoformat(str(m.get("timestamp")).replace("Z", "+00:00")).timestamp() * 1000
-            ),
-        )
-
-        logger.info(f"Received {len(history_messages)} messages from history for room {room_id}")
+        history_messages = sort_messages_by_timestamp(history_messages)
 
         if not history_messages:
             logger.warning(f"No history messages received for room {room_id}")
-            return
 
         self.message_cache[room_id] = deque(history_messages, maxlen=MAX_CACHE_SIZE)
 
-        logger.info(
-            (
-                f"Message history ({len(self.message_cache[room_id])} messages): "
-                f"{[m.get('message') for m in self.message_cache[room_id]]}"
-            )
-        )
+        logger.info(f"Message history received for room {room_id} ({len(self.message_cache[room_id])} messages)")
 
         self.initial_messages_received[room_id].set()
 
@@ -273,12 +252,7 @@ class ChatConnectionManager:
 
         history_messages.reverse()  # newest to oldest -> oldest to newest
 
-        history_messages = sorted(
-            history_messages,
-            key=lambda m: int(
-                datetime.fromisoformat(str(m.get("timestamp")).replace("Z", "+00:00")).timestamp() * 1000
-            ),
-        )
+        history_messages = sort_messages_by_timestamp(history_messages)
 
         self.message_cache[room_id] = deque(history_messages, maxlen=MAX_CACHE_SIZE)
 

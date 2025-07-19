@@ -6,13 +6,19 @@ from datetime import datetime, timezone
 from solana.rpc.websocket_api import connect
 from solders.pubkey import Pubkey
 from solders.rpc.config import RpcTransactionLogsFilterMentions
+from sqlalchemy.orm import sessionmaker
+from sqlmodel.ext.asyncio.session import AsyncSession
 
-from ..models.donation import DonationState
-from ..repositories.donation import DonationRepository
-from ..settings import get_settings
+from backend.db.session import engine
+from backend.models.donation import DonationState
+from backend.repositories.donation import DonationRepository
+from backend.settings import get_settings
+
+# Configure logging
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
+logger = logging.getLogger(__name__)
 
 settings = get_settings()
-logger = logging.getLogger(__name__)
 
 
 class ChainWatcherService:
@@ -25,43 +31,35 @@ class ChainWatcherService:
         self.donation_repo = DonationRepository(db_session)
 
     async def watch_transactions(self):
-        """Watch for incoming transactions to the dev wallet via WebSocket"""
+        """Watch for incoming transactions to the dev wallet via WebSocket."""
         logger.info(f"Starting chain watcher for wallet: {settings.DEV_WALLET_ADDRESS}")
         logger.info(f"Connecting to Solana WebSocket at {self.ws_url}")
 
-        try:
-            async with connect(self.ws_url) as websocket:
-                # Subscribe to transaction logs that mention our dev wallet
-                await websocket.logs_subscribe(
-                    RpcTransactionLogsFilterMentions(self.dev_wallet),
-                    "confirmed",
-                )
-                logger.info(f"Subscribed to transaction logs mentioning {settings.DEV_WALLET_ADDRESS}")
+        async with connect(self.ws_url) as websocket:
+            # Subscribe to transaction logs that mention our dev wallet
+            await websocket.logs_subscribe(
+                RpcTransactionLogsFilterMentions(self.dev_wallet),
+                "confirmed",
+            )
+            logger.info(f"Subscribed to transaction logs mentioning {settings.DEV_WALLET_ADDRESS}")
 
-                async for msg_list in websocket:
-                    try:
-                        for msg in msg_list:
-                            try:
-                                # Check if this is a log notification
-                                if hasattr(msg, "result") and hasattr(msg.result, "value"):
-                                    log_info = msg.result.value
-                                    logger.info(f"Transaction detected: {log_info.signature}")
+            async for msg_list in websocket:
+                try:
+                    for msg in msg_list:
+                        try:
+                            # Check if this is a log notification
+                            if hasattr(msg, "result") and hasattr(msg.result, "value"):
+                                log_info = msg.result.value
+                                logger.info(f"Transaction detected: {log_info.signature}")
 
-                                    # Look for memo in the logs
-                                    await self._process_transaction_logs(log_info.logs, str(log_info.signature))
+                                # Look for memo in the logs
+                                await self._process_transaction_logs(log_info.logs, str(log_info.signature))
 
-                            except AttributeError:
-                                logger.debug("Received a non-log message, skipping.")
-                                continue
-
-                    except Exception as e:
-                        logger.error(f"Error processing websocket message: {e}")
-
-        except Exception as e:
-            logger.error(f"Solana websocket connection error: {e}")
-            # Implement reconnection logic
-            await asyncio.sleep(5)
-            await self.watch_transactions()  # Reconnect
+                        except AttributeError:
+                            logger.debug("Received a non-log message, skipping.")
+                            continue
+                except Exception as e:
+                    logger.error(f"Error processing websocket message: {e}")
 
     async def _process_transaction_logs(self, logs: list[str], signature: str):
         """Process transaction logs to extract memo data"""
@@ -152,3 +150,28 @@ class ChainWatcherService:
         except Exception as e:
             logger.error(f"Error extracting donation ID from memo: {e}")
             return None
+
+
+async def main():
+    """Main worker loop to run the ChainWatcherService."""
+    logger.info("Initializing chain watcher worker...")
+    while True:
+        try:
+            # Use an async generator for the session, which handles creation and teardown
+            db_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)()
+
+            watcher = ChainWatcherService(db_session)
+            # This will run until the websocket connection is lost, at which point
+            # the `async with` block in watch_transactions will exit.
+            await watcher.watch_transactions()
+
+        except Exception as e:
+            logger.error(f"Unrecoverable error in watcher service: {e}. Restarting in 10 seconds...")
+            await asyncio.sleep(10)
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        logger.info("Chain watcher worker stopped manually.")

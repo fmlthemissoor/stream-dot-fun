@@ -16,9 +16,7 @@ logger = logging.getLogger(__name__)
 
 @router.post("/", response_model=DonationLinkCreate, dependencies=[Depends(check_whitelisted_donation_link_token)])
 async def create_donation_link(
-    *,
-    link_in: DonationLinkCreate,
-    service: TokenInfoService = Depends(get_token_info_service),
+    *, link_in: DonationLinkCreate, service: TokenInfoService = Depends(get_token_info_service)
 ):
     """Create a new donation link."""
 
@@ -27,18 +25,20 @@ async def create_donation_link(
         streamer_wallet=link_in.streamer_wallet,
         streamer_token_mint=link_in.streamer_token_mint,
         streamer_token_name=link_in.streamer_token_name,
+        min_donation_amount=link_in.min_donation_amount,
     )
 
 
 @router.patch("/{token_mint}", response_model=DonationLinkCreate)
-async def update_donation_link_name(
+async def update_donation_link(
     *, token_mint: str, update_data: DonationLinkUpdate, service: TokenInfoService = Depends(get_token_info_service)
 ):
-    """Update the link_name for a specific donation link."""
+    """Update settings for a specific donation link."""
 
-    return await service.update_link_name(
+    return await service.update_donation_link_settings(
         token_mint=token_mint,
         new_link_name=update_data.new_link_name,
+        min_donation_amount=update_data.min_donation_amount,
         current_streamer_wallet=update_data.streamer_wallet,
     )
 

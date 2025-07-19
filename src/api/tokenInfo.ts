@@ -109,3 +109,20 @@ export const getOldAssetsByCreator = async (walletAddress: string): Promise<Asse
     throw new Error("Failed to fetch assets from backend proxy API.");
   }
 };
+
+export const getPumpTokenInfo = async (mintAddress: string): Promise<any> => {
+  const url = `${API_URL}/token-info/by-mint/${mintAddress}`;
+  console.log(`Fetching pump.fun token info from the backend for mint address ${mintAddress}`);
+
+  try {
+    const response = await axios.get(url);
+    return response.data;
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response) {
+      console.error("Backend proxy API Error fetching pump.fun data:", error.response.data);
+      throw error.response.data;
+    }
+    console.error("An unexpected error occurred while fetching pump.fun data from backend proxy API.", error);
+    throw new Error("Failed to fetch pump.fun data from backend proxy API.");
+  }
+};

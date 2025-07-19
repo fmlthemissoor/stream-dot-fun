@@ -63,6 +63,7 @@ export const ChatWidget = () => {
     const connect = () => {
       if (ws.current && ws.current.readyState < WebSocket.CLOSING) return;
 
+      console.log("🔗 Chat Widget: Connecting to relay server", config.relayUrl, config.token);
       ws.current = new WebSocket(`${config.relayUrl}/chat/${config.token}`);
       setHasReceivedInitialMessages(false);
 
@@ -83,11 +84,11 @@ export const ChatWidget = () => {
 
           if (data.type === "initialMessages") {
             const newMessages = processMessages(data.data);
-            setMessages(newMessages.reverse());
+            setMessages(newMessages);
           } else if (data.type === "newMessage") {
             const newMessages = processMessages([data.data]);
             if (newMessages.length > 0) {
-              setMessages((prev) => [...newMessages, ...prev]);
+              setMessages((prev) => [...prev, ...newMessages]);
             }
           } else if (data.type === "messageDeleted") {
             setMessages((prev) => prev.filter((m) => m.timestamp !== data.data.messageId));
@@ -95,7 +96,7 @@ export const ChatWidget = () => {
             userColorMap.current = {};
             nextColorIndex.current = 0;
             const newMessages = processMessages(data.data);
-            setMessages(newMessages.reverse());
+            setMessages(newMessages);
           }
         } catch (err) {
           console.error("Chat Widget: Failed to parse message:", err);
