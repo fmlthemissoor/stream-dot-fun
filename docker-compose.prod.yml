@@ -119,8 +119,6 @@ services:
   cookie-refresher:
     image: ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-cookie-refresher:prod
     container_name: cookie-refresher
-    volumes:
-      - ./workers/cookie_refresher:/app
     env_file:
       - .env
     environment:
@@ -136,8 +134,6 @@ services:
   chain-watcher:
     image: ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-chain-watcher:prod
     container_name: chain-watcher
-    volumes:
-      - ./workers/chain_watcher:/app
     secrets:
       - db-password
     env_file:
