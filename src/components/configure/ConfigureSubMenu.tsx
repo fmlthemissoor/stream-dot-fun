@@ -9,7 +9,7 @@ import {
   FaClock,
   FaArrowLeft,
   FaBook,
-  FaTelegram,
+  FaTelegramPlane,
   FaTimes,
 } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
@@ -40,7 +40,7 @@ const configurePages = [
     description: "Crypto donations",
   },
   {
-    path: "/configure/burn-goals",
+    path: "/configure/burn",
     name: "Burn Goals",
     icon: FaFire,
     description: "Token burn tracking",
@@ -151,7 +151,7 @@ export const ConfigureSubMenu: React.FC<ConfigureSubMenuProps> = ({ open = true,
                 className="flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium text-gray-300 transition-all
                   duration-200 hover:bg-white/10 hover:text-white"
               >
-                <FaTelegram className="text-base" />
+                <FaTelegramPlane className="text-base" size="1rem" />
                 <span>Telegram</span>
               </a>
               <a
@@ -243,7 +243,7 @@ export const ConfigureSubMenu: React.FC<ConfigureSubMenuProps> = ({ open = true,
                 className="flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium text-gray-300 transition-all
                   duration-200 hover:bg-white/10 hover:text-white"
               >
-                <FaTelegram className="text-base" />
+                <FaTelegramPlane className="text-base" size="1rem" />
                 <span>Telegram</span>
               </a>
               <a

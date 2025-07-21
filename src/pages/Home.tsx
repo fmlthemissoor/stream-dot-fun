@@ -1,7 +1,17 @@
 import { Link } from "react-router-dom";
-import { FaRocket, FaChartLine, FaComments, FaHeart, FaFire, FaClock, FaArrowRight } from "react-icons/fa";
+import {
+  FaRocket,
+  FaChartLine,
+  FaComments,
+  FaHeart,
+  FaFire,
+  FaClock,
+  FaArrowRight,
+  FaTelegramPlane,
+} from "react-icons/fa";
 import { FiLink } from "react-icons/fi";
 import { TbPill } from "react-icons/tb";
+import { FaXTwitter } from "react-icons/fa6";
 
 export const Home = () => {
   return (
@@ -26,9 +36,9 @@ export const Home = () => {
           <div className="flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row sm:gap-4">
             <Link
               to="/configure/buy-bot"
-              className="btn btn-primary flex w-full items-center justify-center border-custom-pink bg-custom-pink px-6
-                py-3 text-sm text-white outline-none hover:bg-pink-600 focus:outline-none sm:w-auto sm:px-8
-                sm:text-base"
+              className="flex w-full items-center justify-center rounded-lg border-custom-pink bg-custom-pink px-6 py-3
+                text-sm text-white outline-none hover:border-none hover:bg-pink-600 focus:outline-none sm:w-auto
+                sm:px-8"
             >
               Get Started
             </Link>
@@ -36,9 +46,9 @@ export const Home = () => {
               href="https://streamdotfun.gitbook.io/streamdotfun"
               target="_blank"
               rel="noopener noreferrer"
-              className="btn btn-outline flex w-full items-center justify-center border-gray-500 px-6 py-3 text-sm
-                text-gray-300 outline-none hover:bg-gray-700 hover:text-white focus:outline-none sm:w-auto sm:px-8
-                sm:text-base"
+              className="btn btn-outline flex w-full items-center justify-center rounded-lg border-gray-500 px-6 py-3
+                text-sm text-gray-300 outline-none hover:bg-gray-700 hover:text-white focus:outline-none sm:w-auto
+                sm:px-8"
             >
               View Documentation
             </a>
@@ -74,8 +84,8 @@ export const Home = () => {
               </p>
               <Link
                 to="/configure/buy-bot"
-                className="btn flex w-full items-center justify-center gap-2 rounded-lg bg-custom-pink text-sm
-                  font-semibold text-white sm:text-base"
+                className="btn flex w-full items-center justify-center gap-2 rounded-lg border-none bg-custom-pink
+                  text-sm font-semibold text-white hover:bg-custom-pink/75 sm:text-base"
               >
                 Configure Widget <FaArrowRight className="ml-1" />
               </Link>
@@ -98,8 +108,8 @@ export const Home = () => {
               </p>
               <Link
                 to="/configure/market-cap"
-                className="btn flex w-full items-center justify-center gap-2 rounded-lg bg-custom-pink text-sm
-                  font-semibold text-white sm:text-base"
+                className="btn flex w-full items-center justify-center gap-2 rounded-lg border-none bg-custom-pink
+                  text-sm font-semibold text-white hover:bg-custom-pink/75 sm:text-base"
               >
                 Configure Widget <FaArrowRight className="ml-1" />
               </Link>
@@ -122,8 +132,8 @@ export const Home = () => {
               </p>
               <Link
                 to="/configure/chat"
-                className="btn flex w-full items-center justify-center gap-2 rounded-lg bg-custom-pink text-sm
-                  font-semibold text-white sm:text-base"
+                className="btn flex w-full items-center justify-center gap-2 rounded-lg border-none bg-custom-pink
+                  text-sm font-semibold text-white hover:bg-custom-pink/75 sm:text-base"
               >
                 Configure Widget <FaArrowRight className="ml-1" />
               </Link>
@@ -146,8 +156,8 @@ export const Home = () => {
               </p>
               <Link
                 to="/configure/donations"
-                className="btn flex w-full items-center justify-center gap-2 rounded-lg bg-custom-pink text-sm
-                  font-semibold text-white sm:text-base"
+                className="btn flex w-full items-center justify-center gap-2 rounded-lg border-none bg-custom-pink
+                  text-sm font-semibold text-white hover:bg-custom-pink/75 sm:text-base"
               >
                 Configure Widget <FaArrowRight className="ml-1" />
               </Link>
@@ -167,9 +177,9 @@ export const Home = () => {
               </div>
               <p className="mb-4 text-sm text-gray-300 sm:mb-6 sm:text-base">Token burn tracking with custom goals</p>
               <Link
-                to="/configure/burn-goals"
-                className="btn flex w-full items-center justify-center gap-2 rounded-lg bg-custom-pink text-sm
-                  font-semibold text-white sm:text-base"
+                to="/configure/burn"
+                className="btn flex w-full items-center justify-center gap-2 rounded-lg border-none bg-custom-pink
+                  text-sm font-semibold text-white hover:bg-custom-pink/75 sm:text-base"
               >
                 Configure Widget <FaArrowRight className="ml-1" />
               </Link>
@@ -192,8 +202,8 @@ export const Home = () => {
               </p>
               <Link
                 to="/configure/subathon"
-                className="btn flex w-full items-center justify-center gap-2 rounded-lg bg-custom-pink text-sm
-                  font-semibold text-white sm:text-base"
+                className="btn flex w-full items-center justify-center gap-2 rounded-lg border-none bg-custom-pink
+                  text-sm font-semibold text-white hover:bg-custom-pink/75 sm:text-base"
               >
                 Configure Widget <FaArrowRight className="ml-1" />
               </Link>
@@ -330,38 +340,32 @@ export const Home = () => {
               alt="streamdotfun small logo"
               className="mr-2 h-3 w-auto opacity-65 sm:h-4"
             />
-            <span className="text-sm text-config-help-text sm:text-base">© 2024 streamdotfun</span>
+            <span className="text-sm text-config-help-text sm:text-base">© 2025 streamdotfun</span>
           </div>
           <div className="flex items-center gap-3 sm:gap-4">
             <a
               href="https://streamdotfun.gitbook.io/streamdotfun"
               target="_blank"
-              rel="noopener noreferrer"
-              className="text-config-help-text transition-colors hover:text-custom-pink"
+              rel="noreferrer"
+              className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink"
             >
               Documentation
             </a>
             <a
               href="https://t.me/streamdotfun_entry"
               target="_blank"
-              rel="noopener noreferrer"
-              className="text-config-help-text transition-colors hover:text-custom-pink"
+              rel="noreferrer"
+              className="flex items-center px-2 text-white transition-colors hover:text-custom-pink"
             >
-              {" "}
-              <svg className="inline h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M9.036 15.956l-.398 4.02c.57 0 .818-.244 1.117-.537l2.68-2.557 5.557 4.07c1.018.561 1.744.266 2.004-.942l3.632-17.013c.331-1.527-.553-2.123-1.548-1.752l-21.1 8.13c-1.44.561-1.422 1.366-.246 1.729l5.397 1.687 12.53-7.9c.59-.401 1.127-.178.685.223z" />
-              </svg>
+              <FaTelegramPlane size="1.25em" />
             </a>
             <a
               href="https://x.com/streamdotfun"
               target="_blank"
-              rel="noopener noreferrer"
-              className="text-config-help-text transition-colors hover:text-custom-pink"
+              rel="noreferrer"
+              className="flex items-center pl-2 text-white transition-colors hover:text-custom-pink"
             >
-              {" "}
-              <svg className="inline h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-              </svg>
+              <FaXTwitter size="1.25em" />
             </a>
           </div>
         </div>

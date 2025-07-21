@@ -34,24 +34,6 @@ export const Navbar = () => {
           <Link to="/configure/buy-bot" className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink">
             Configure
           </Link>
-          <Link to="/configure/chat" className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink">
-            Chat
-          </Link>
-          <Link
-            to="/configure/donations"
-            className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink"
-          >
-            Donations
-          </Link>
-          <Link
-            to="/configure/subathon"
-            className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink"
-          >
-            Subathon
-          </Link>
-          <Link to="/configure/burn" className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink">
-            Burn Goals
-          </Link>
           <a
             href="https://streamdotfun.gitbook.io/streamdotfun"
             target="_blank"
@@ -105,34 +87,6 @@ export const Navbar = () => {
             className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
           >
             Configure
-          </Link>
-          <Link
-            to="/configure/chat"
-            onClick={() => setIsMobileMenuOpen(false)}
-            className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
-          >
-            Chat
-          </Link>
-          <Link
-            to="/configure/donations"
-            onClick={() => setIsMobileMenuOpen(false)}
-            className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
-          >
-            Donations
-          </Link>
-          <Link
-            to="/configure/subathon"
-            onClick={() => setIsMobileMenuOpen(false)}
-            className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
-          >
-            Subathon
-          </Link>
-          <Link
-            to="/configure/burn"
-            onClick={() => setIsMobileMenuOpen(false)}
-            className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
-          >
-            Burn Goals
           </Link>
           <a
             href="https://streamdotfun.gitbook.io/streamdotfun"
