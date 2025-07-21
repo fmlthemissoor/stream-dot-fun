@@ -1,474 +1,475 @@
 <!doctype html>
 <html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        /* Default pink */
+        --market-cap-text-color: #a3be8c;
+        --goal-text-color: #b48ead;
+        --progress-bar-fill-color: #af1f5a;
+        --progress-percent-text-color: #2e3440;
+        /* Default darker shade */
+        --goal-reached-text-color: #a1c6ad;
+      }
 
-<head>
-  <meta charset="utf-8" />
-  <style>
-    :root {
-      /* Default pink */
-      --market-cap-text-color: #a3be8c;
-      --goal-text-color: #b48ead;
-      --progress-bar-fill-color: #af1f5a;
-      --progress-percent-text-color: #2e3440;
-      /* Default darker shade */
-      --goal-reached-text-color: #a1c6ad;
-    }
+      html,
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: transparent;
+        font-family: "Arial", sans-serif;
+        width: 600px;
+        height: 600px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        /* Base font size for rem calculation */
+        position: relative;
+        /* For overlay positioning */
+      }
 
-    html,
-    body {
-      margin: 0;
-      overflow: hidden;
-      background: transparent;
-      font-family: 'Arial', sans-serif;
-      width: 600px;
-      height: 600px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      font-size: 24px;
-      /* Base font size for rem calculation */
-      position: relative;
-      /* For overlay positioning */
-    }
+      #background-opacity-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-image: url("/images/opaque-background.png");
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat;
+        display: none;
+        z-index: -1;
+        /* Behind content */
+      }
 
-    #background-opacity-overlay {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background-image: url('/images/opaque-background.png');
-      background-size: cover;
-      background-position: center;
-      background-repeat: no-repeat;
-      display: none;
-      z-index: -1;
-      /* Behind content */
-    }
+      #widget-container {
+        width: 100%;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        /* Replaces space-y-3 */
+        gap: 0.75rem;
+        position: relative;
+        /* Ensure content is above overlay */
+        z-index: 1;
+      }
 
-    #widget-container {
-      width: 100%;
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      /* Replaces space-y-3 */
-      gap: 0.75rem;
-      position: relative;
-      /* Ensure content is above overlay */
-      z-index: 1;
-    }
+      #market-cap-display {
+        /* text-3xl */
+        font-size: 1.875rem;
+        line-height: 2.25rem;
+        /* font-bold */
+        font-weight: 700;
+        color: var(--market-cap-text-color);
+      }
 
-    #market-cap-display {
-      /* text-3xl */
-      font-size: 1.875rem;
-      line-height: 2.25rem;
-      /* font-bold */
-      font-weight: 700;
-      color: var(--market-cap-text-color);
-    }
+      #goal-display {
+        /* text-xl */
+        font-size: 1.25rem;
+        line-height: 1.75rem;
+        color: var(--goal-text-color);
+        font-weight: 600;
+      }
 
-    #goal-display {
-      /* text-xl */
-      font-size: 1.25rem;
-      line-height: 1.75rem;
-      color: var(--goal-text-color);
-      font-weight: 600;
-    }
+      #progress-section {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
 
-    #progress-section {
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-    }
+      /* Custom Progress Bar Styles */
+      #marketCapProgress {
+        display: block;
+        appearance: none;
+        -webkit-appearance: none;
+        width: 70%;
+        height: 0.7rem;
+        margin-top: 0.5rem;
+        border-radius: 0.5rem;
+        overflow: hidden;
+        background-color: #e5e7eb;
+      }
 
-    /* Custom Progress Bar Styles */
-    #marketCapProgress {
-      display: block;
-      appearance: none;
-      -webkit-appearance: none;
-      width: 70%;
-      height: 0.7rem;
-      margin-top: 0.5rem;
-      border-radius: 0.5rem;
-      overflow: hidden;
-      background-color: #e5e7eb;
-    }
+      #marketCapProgress::-webkit-progress-bar {
+        background-color: #e5e7eb;
+        border-radius: 0.5rem;
+      }
 
-    #marketCapProgress::-webkit-progress-bar {
-      background-color: #e5e7eb;
-      border-radius: 0.5rem;
-    }
+      #marketCapProgress::-webkit-progress-value {
+        background-color: var(--progress-bar-fill-color);
+        border-radius: 0.5rem;
+      }
 
-    #marketCapProgress::-webkit-progress-value {
-      background-color: var(--progress-bar-fill-color);
-      border-radius: 0.5rem;
-    }
+      #marketCapProgress::-moz-progress-bar {
+        /* Styles the filled part in Firefox */
+        background-color: var(--progress-bar-fill-color);
+        border-radius: 0.5rem;
+      }
 
-    #marketCapProgress::-moz-progress-bar {
-      /* Styles the filled part in Firefox */
-      background-color: var(--progress-bar-fill-color);
-      border-radius: 0.5rem;
-    }
+      #progress-text {
+        /* text-lg */
+        font-size: 1.125rem;
+        line-height: 1.75rem;
+        /* font-semibold */
+        font-weight: 600;
+        /* mt-2 */
+        margin-top: 0.5rem;
+        color: var(--progress-percent-text-color);
+      }
 
-    #progress-text {
-      /* text-lg */
-      font-size: 1.125rem;
-      line-height: 1.75rem;
-      /* font-semibold */
-      font-weight: 600;
-      /* mt-2 */
-      margin-top: 0.5rem;
-      color: var(--progress-percent-text-color);
-    }
+      #error-message {
+        /* Existing color */
+        color: #bf616a;
+        /* text-base */
+        font-size: 1rem;
+        line-height: 1.5rem;
+        /* mt-1 */
+        margin-top: 0.25rem;
+      }
 
-    #error-message {
-      /* Existing color */
-      color: #bf616a;
-      /* text-base */
-      font-size: 1rem;
-      line-height: 1.5rem;
-      /* mt-1 */
-      margin-top: 0.25rem;
-    }
+      .goal-item {
+        font-size: 1.125rem;
+        line-height: 1.75rem;
+        font-weight: 600;
+      }
 
-    .goal-item {
-      font-size: 1.125rem;
-      line-height: 1.75rem;
-      font-weight: 600;
-    }
+      .goal-reached {
+        color: var(--goal-reached-text-color);
+        text-decoration: line-through;
+      }
+    </style>
+  </head>
 
-    .goal-reached {
-      color: var(--goal-reached-text-color);
-      text-decoration: line-through;
-    }
-  </style>
-</head>
-
-<body>
-  <div id="background-opacity-overlay"></div>
-  <div id="widget-container">
-    <div id="market-cap-display">Market Cap: Loading...</div>
-    <div id="goals-list" class="goals-list"
-      style="display: none; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem">
-      <!-- Goals will be populated here by JS -->
+  <body>
+    <div id="background-opacity-overlay"></div>
+    <div id="widget-container">
+      <div id="market-cap-display">Market Cap: Loading...</div>
+      <div
+        id="goals-list"
+        class="goals-list"
+        style="display: none; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem"
+      >
+        <!-- Goals will be populated here by JS -->
+      </div>
+      <div id="progress-section" style="display: none">
+        <progress id="marketCapProgress" value="0" max="100"></progress>
+        <span id="progress-text">0%</span>
+      </div>
+      <div id="error-message" style="display: none">Error</div>
     </div>
-    <div id="progress-section" style="display: none">
-      <progress id="marketCapProgress" value="0" max="100"></progress>
-      <span id="progress-text">0%</span>
-    </div>
-    <div id="error-message" style="display: none">Error</div>
-  </div>
 
-  <script>
-    const marketCapDisplay = document.getElementById('market-cap-display');
-    const marketCapProgressElement = document.getElementById('marketCapProgress');
-    const progressTextElement = document.getElementById('progress-text');
-    const goalsListElement = document.getElementById('goals-list');
-    const progressSectionElement = document.getElementById('progress-section');
-    const errorMessageDiv = document.getElementById('error-message');
-    const backgroundOpacityOverlayElement = document.getElementById('background-opacity-overlay');
+    <script>
+      const marketCapDisplay = document.getElementById("market-cap-display");
+      const marketCapProgressElement = document.getElementById("marketCapProgress");
+      const progressTextElement = document.getElementById("progress-text");
+      const goalsListElement = document.getElementById("goals-list");
+      const progressSectionElement = document.getElementById("progress-section");
+      const errorMessageDiv = document.getElementById("error-message");
+      const backgroundOpacityOverlayElement = document.getElementById("background-opacity-overlay");
 
-    let currentMarketCap = 0;
-    const goals = [];
-    let tokenToSubscribe = '';
+      let currentMarketCap = 0;
+      const goals = [];
+      let tokenToSubscribe = "";
 
-    const marketCapColorPresets = {
-      light: {
-        marketCapText: '#FFFFFF',
-        goalText: '#cbf8d8',
-        progressBarFill: '#cbf8d8',
-        progressPercentText: '#FFFFFF',
-        goalReachedText: '#a1c6ad', // Darker shade of #cbf8d8
-      },
-      dark: {
-        marketCapText: '#000000',
-        goalText: '#8dff9d',
-        progressBarFill: '#8dff9d',
-        progressPercentText: '#000000',
-        goalReachedText: '#6abf7a', // Darker shade of #8dff9d
-      },
-      bright: {
-        marketCapText: '#8dff9d',
-        goalText: '#ffe166',
-        progressBarFill: '#ffe166',
-        progressPercentText: '#FFFFFF',
-        goalReachedText: '#d9bd56', // Darker shade of #ffe166
-      },
-    };
+      const marketCapColorPresets = {
+        light: {
+          marketCapText: "#FFFFFF",
+          goalText: "#cbf8d8",
+          progressBarFill: "#cbf8d8",
+          progressPercentText: "#FFFFFF",
+          goalReachedText: "#a1c6ad", // Darker shade of #cbf8d8
+        },
+        dark: {
+          marketCapText: "#000000",
+          goalText: "#8dff9d",
+          progressBarFill: "#8dff9d",
+          progressPercentText: "#000000",
+          goalReachedText: "#6abf7a", // Darker shade of #8dff9d
+        },
+        bright: {
+          marketCapText: "#8dff9d",
+          goalText: "#ffe166",
+          progressBarFill: "#ffe166",
+          progressPercentText: "#FFFFFF",
+          goalReachedText: "#d9bd56", // Darker shade of #ffe166
+        },
+      };
 
-    function applyWidgetStyles(presetId = 'light', hasBgOpacity = false) {
-      const preset = marketCapColorPresets[presetId] || marketCapColorPresets.light;
+      function applyWidgetStyles(presetId = "light", hasBgOpacity = false) {
+        const preset = marketCapColorPresets[presetId] || marketCapColorPresets.light;
 
-      if (backgroundOpacityOverlayElement) {
-        backgroundOpacityOverlayElement.style.display = hasBgOpacity ? 'block' : 'none';
-      }
-
-      document.documentElement.style.setProperty('--market-cap-text-color', preset.marketCapText);
-      document.documentElement.style.setProperty('--goal-text-color', preset.goalText);
-      document.documentElement.style.setProperty('--progress-percent-text-color', preset.progressPercentText);
-      document.documentElement.style.setProperty('--progress-bar-fill-color', preset.progressBarFill);
-      document.documentElement.style.setProperty('--goal-reached-text-color', preset.goalReachedText);
-
-      // Re-apply to body directly for immediate effect if needed, though CSS vars should work.
-      if (marketCapDisplay) marketCapDisplay.style.color = preset.marketCapText;
-      if (progressTextElement) progressTextElement.style.color = preset.progressPercentText;
-    }
-
-    function displayError(message) {
-      marketCapDisplay.textContent = 'Error';
-      if (errorMessageDiv) {
-        errorMessageDiv.textContent = message;
-        errorMessageDiv.style.display = 'block';
-      }
-      console.error(message);
-    }
-
-    function updateDisplay() {
-      // Update Market Cap display
-      let formattedMarketCap;
-      if (currentMarketCap > 0) {
-        if (currentMarketCap >= 1000000) {
-          formattedMarketCap = `${(currentMarketCap / 1000000).toFixed(2)}m`;
-        } else if (currentMarketCap >= 10000) {
-          formattedMarketCap = `${(currentMarketCap / 1000).toFixed(0)}k`;
-        } else {
-          formattedMarketCap = currentMarketCap.toLocaleString(undefined, {
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 0,
-          });
+        if (backgroundOpacityOverlayElement) {
+          backgroundOpacityOverlayElement.style.display = hasBgOpacity ? "block" : "none";
         }
-        marketCapDisplay.textContent = `Market Cap: $${formattedMarketCap}`;
-      } else {
-        marketCapDisplay.textContent = 'Market Cap: Loading...';
+
+        document.documentElement.style.setProperty("--market-cap-text-color", preset.marketCapText);
+        document.documentElement.style.setProperty("--goal-text-color", preset.goalText);
+        document.documentElement.style.setProperty("--progress-percent-text-color", preset.progressPercentText);
+        document.documentElement.style.setProperty("--progress-bar-fill-color", preset.progressBarFill);
+        document.documentElement.style.setProperty("--goal-reached-text-color", preset.goalReachedText);
+
+        // Re-apply to body directly for immediate effect if needed, though CSS vars should work.
+        if (marketCapDisplay) marketCapDisplay.style.color = preset.marketCapText;
+        if (progressTextElement) progressTextElement.style.color = preset.progressPercentText;
       }
 
-      if (goals.length > 0) {
-        // First, update the reached status permanently
-        goals.forEach((goal) => {
-          if (!goal.reached && currentMarketCap >= goal.value) {
-            goal.reached = true;
-          }
-        });
-
-        goalsListElement.style.display = 'flex';
-        goalsListElement.innerHTML = ''; // Clear previous entries
-
-        let nextGoal = null;
-
-        goals.forEach((goal) => {
-          const isReached = goal.reached;
-          const goalDiv = document.createElement('div');
-          goalDiv.className = 'goal-item';
-
-          let formattedGoalValue;
-          if (goal.value >= 1000000) {
-            formattedGoalValue = `${(goal.value / 1000000).toFixed(2)}m`;
-          } else if (goal.value >= 10000) {
-            formattedGoalValue = `${(goal.value / 1000).toFixed(0)}k`;
-          } else {
-            formattedGoalValue = goal.value.toLocaleString();
-          }
-          goalDiv.textContent = `$${formattedGoalValue} - ${goal.text}`;
-
-          if (isReached) {
-            goalDiv.classList.add('goal-reached');
-          } else {
-            goalDiv.style.color = 'var(--goal-text-color)';
-            if (!nextGoal) {
-              nextGoal = goal;
-            }
-          }
-          goalsListElement.appendChild(goalDiv);
-        });
-
-        if (nextGoal) {
-          progressSectionElement.style.display = 'flex';
-          const rawPercentage = (currentMarketCap / nextGoal.value) * 100;
-          const progressPercentage = Math.max(0, Math.min(rawPercentage, 100));
-          marketCapProgressElement.value = progressPercentage;
-          progressTextElement.textContent = `${progressPercentage.toFixed(0)}%`;
-        } else if (goals.length > 0) {
-          // All goals are reached
-          progressSectionElement.style.display = 'flex';
-          marketCapProgressElement.value = 100;
-          progressTextElement.textContent = 'All Goals Reached!';
-        } else {
-          progressSectionElement.style.display = 'none';
+      function displayError(message) {
+        marketCapDisplay.textContent = "Error";
+        if (errorMessageDiv) {
+          errorMessageDiv.textContent = message;
+          errorMessageDiv.style.display = "block";
         }
-      } else {
-        goalsListElement.style.display = 'none';
-        progressSectionElement.style.display = 'none';
-      }
-    }
-
-    let ws;
-    let reconnectAttempts = 0;
-    const maxReconnectAttempts = 10;
-    let heartbeatInterval;
-
-    function connect() {
-      // Ensure any previous connection is closed before creating a new one
-      if (ws) {
-        // Remove old listeners to prevent duplicates
-        ws.removeEventListener('open', onOpen);
-        ws.removeEventListener('message', onMessage);
-        ws.removeEventListener('error', onError);
-        ws.removeEventListener('close', onClose);
-        ws.close();
+        console.error(message);
       }
 
-      ws = new WebSocket('wss://ws.gmgn.ai/quotation');
-      ws.addEventListener('open', onOpen);
-      ws.addEventListener('message', onMessage);
-      ws.addEventListener('error', onError);
-      ws.addEventListener('close', onClose);
-    }
-
-    function onOpen() {
-      console.log('✅ WS open - attempting to subscribe to token events');
-      errorMessageDiv.style.display = 'none';
-      reconnectAttempts = 0; // Reset on successful connection
-
-      const params = new URLSearchParams(window.location.search);
-      const tokenFromQuery = params.get('token');
-      if (tokenFromQuery) {
-        tokenToSubscribe = tokenFromQuery;
-      } else {
-        console.warn('Token address not provided in URL, using default.');
-        displayError('Token address missing in URL.');
-        return;
-      }
-
-      // Populate goals from URL params
-      goals.length = 0; // Clear existing goals
-      const goalParams = [];
-      for (let i = 1; i <= 3; i++) {
-        const capGoalFromQuery = params.get(`capGoal${i}`);
-        if (capGoalFromQuery) {
-          const parsedCapGoal = parseFloat(capGoalFromQuery);
-          if (!isNaN(parsedCapGoal) && parsedCapGoal > 0) {
-            goalParams.push({
-              value: parsedCapGoal,
-              text: params.get(`customText${i}`),
-              index: i,
-              reached: false,
+      function updateDisplay() {
+        // Update Market Cap display
+        let formattedMarketCap;
+        if (currentMarketCap > 0) {
+          if (currentMarketCap >= 1000000) {
+            formattedMarketCap = `${(currentMarketCap / 1000000).toFixed(2)}m`;
+          } else if (currentMarketCap >= 10000) {
+            formattedMarketCap = `${(currentMarketCap / 1000).toFixed(0)}k`;
+          } else {
+            formattedMarketCap = currentMarketCap.toLocaleString(undefined, {
+              minimumFractionDigits: 0,
+              maximumFractionDigits: 0,
             });
           }
-        }
-      }
-
-      goalParams.forEach((goalParam) => {
-        let defaultText;
-        if (goalParams.length > 1) {
-          defaultText = `Market cap goal ${goalParam.index}`;
+          marketCapDisplay.textContent = `Market Cap: $${formattedMarketCap}`;
         } else {
-          defaultText = 'Market cap goal';
+          marketCapDisplay.textContent = "Market Cap: Loading...";
         }
-        goals.push({
-          value: goalParam.value,
-          text: goalParam.text || defaultText,
-          reached: goalParam.reached,
-        });
-      });
 
-      if (goals.length === 0) {
-        console.warn('No cap goals provided in URL. Progress bar will be hidden.');
-      }
-
-      // Apply styles based on URL parameters
-      let colorPresetParam = params.get('colorPreset');
-      if (!colorPresetParam || !['light', 'dark', 'bright'].includes(colorPresetParam)) {
-        colorPresetParam = 'light'; // Default to 'light' if invalid or not provided
-      }
-      const bgOpacityParam = params.get('bgOpacity') === 'true';
-      applyWidgetStyles(colorPresetParam, bgOpacityParam);
-
-      updateDisplay(); // Initial display update with params
-
-      if (tokenToSubscribe) {
-        console.log(`Subscribing to token: ${tokenToSubscribe}`);
-        ws.send(
-          JSON.stringify({
-            action: 'subscribe',
-            channel: 'token_activity',
-            data: [{ chain: 'sol', addresses: tokenToSubscribe }],
-          }),
-        );
-      }
-
-      // Start heartbeat
-      if (heartbeatInterval) clearInterval(heartbeatInterval);
-      heartbeatInterval = setInterval(() => {
-        if (ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ action: 'heartbeat', client_ts: Date.now() }));
-          console.log('Heartbeat sent');
-        }
-      }, 30000); // Send ping every 30 seconds
-    }
-
-    async function onMessage(evt) {
-      try {
-        const message = JSON.parse(evt.data);
-
-        if (message.channel === 'token_activity' && message.data) {
-          for (const tx of message.data) {
-            if (tx.ts && tx.ts.includes('sandwich_bot')) {
-              continue;
+        if (goals.length > 0) {
+          // First, update the reached status permanently
+          goals.forEach((goal) => {
+            if (!goal.reached && currentMarketCap >= goal.value) {
+              goal.reached = true;
             }
+          });
 
-            let newMarketCapUSD;
+          goalsListElement.style.display = "flex";
+          goalsListElement.innerHTML = ""; // Clear previous entries
 
-            if (tx.pu !== undefined && tx.pu !== null) {
-              const unitPriceUsd = parseFloat(tx.pu);
-              if (!isNaN(unitPriceUsd)) {
-                // Assuming 1B total supply for market cap calculation, based on python script
-                newMarketCapUSD = unitPriceUsd * 1_000_000_000;
+          let nextGoal = null;
+
+          goals.forEach((goal) => {
+            const isReached = goal.reached;
+            const goalDiv = document.createElement("div");
+            goalDiv.className = "goal-item";
+
+            let formattedGoalValue;
+            if (goal.value >= 1000000) {
+              formattedGoalValue = `${(goal.value / 1000000).toFixed(2)}m`;
+            } else if (goal.value >= 10000) {
+              formattedGoalValue = `${(goal.value / 1000).toFixed(0)}k`;
+            } else {
+              formattedGoalValue = goal.value.toLocaleString();
+            }
+            goalDiv.textContent = `$${formattedGoalValue} - ${goal.text}`;
+
+            if (isReached) {
+              goalDiv.classList.add("goal-reached");
+            } else {
+              goalDiv.style.color = "var(--goal-text-color)";
+              if (!nextGoal) {
+                nextGoal = goal;
               }
             }
+            goalsListElement.appendChild(goalDiv);
+          });
 
-            if (newMarketCapUSD !== undefined && !isNaN(newMarketCapUSD)) {
-              currentMarketCap = newMarketCapUSD;
-              updateDisplay();
+          if (nextGoal) {
+            progressSectionElement.style.display = "flex";
+            const rawPercentage = (currentMarketCap / nextGoal.value) * 100;
+            const progressPercentage = Math.max(0, Math.min(rawPercentage, 100));
+            marketCapProgressElement.value = progressPercentage;
+            progressTextElement.textContent = `${progressPercentage.toFixed(0)}%`;
+          } else if (goals.length > 0) {
+            // All goals are reached
+            progressSectionElement.style.display = "flex";
+            marketCapProgressElement.value = 100;
+            progressTextElement.textContent = "All Goals Reached!";
+          } else {
+            progressSectionElement.style.display = "none";
+          }
+        } else {
+          goalsListElement.style.display = "none";
+          progressSectionElement.style.display = "none";
+        }
+      }
+
+      let ws;
+      let reconnectAttempts = 0;
+      const maxReconnectAttempts = 10;
+      let heartbeatInterval;
+
+      function connect() {
+        // Ensure any previous connection is closed before creating a new one
+        if (ws) {
+          // Remove old listeners to prevent duplicates
+          ws.removeEventListener("open", onOpen);
+          ws.removeEventListener("message", onMessage);
+          ws.removeEventListener("error", onError);
+          ws.removeEventListener("close", onClose);
+          ws.close();
+        }
+
+        ws = new WebSocket("wss://ws.gmgn.ai/quotation");
+        ws.addEventListener("open", onOpen);
+        ws.addEventListener("message", onMessage);
+        ws.addEventListener("error", onError);
+        ws.addEventListener("close", onClose);
+      }
+
+      function onOpen() {
+        console.log("✅ WS open - attempting to subscribe to token events");
+        errorMessageDiv.style.display = "none";
+        reconnectAttempts = 0; // Reset on successful connection
+
+        const params = new URLSearchParams(window.location.search);
+        const tokenFromQuery = params.get("token");
+        if (tokenFromQuery) {
+          tokenToSubscribe = tokenFromQuery;
+        } else {
+          console.warn("Token address not provided in URL, using default.");
+          displayError("Token address missing in URL.");
+          return;
+        }
+
+        // Populate goals from URL params
+        goals.length = 0; // Clear existing goals
+        const goalParams = [];
+        for (let i = 1; i <= 3; i++) {
+          const capGoalFromQuery = params.get(`capGoal${i}`);
+          if (capGoalFromQuery) {
+            const parsedCapGoal = parseFloat(capGoalFromQuery);
+            if (!isNaN(parsedCapGoal) && parsedCapGoal > 0) {
+              goalParams.push({
+                value: parsedCapGoal,
+                text: params.get(`customText${i}`),
+                index: i,
+                reached: false,
+              });
             }
           }
         }
-      } catch (err) {
-        console.error('⚠️ Failed to parse message or process update:', err, evt.data);
+
+        goalParams.forEach((goalParam) => {
+          let defaultText;
+          if (goalParams.length > 1) {
+            defaultText = `Market cap goal ${goalParam.index}`;
+          } else {
+            defaultText = "Market cap goal";
+          }
+          goals.push({
+            value: goalParam.value,
+            text: goalParam.text || defaultText,
+            reached: goalParam.reached,
+          });
+        });
+
+        if (goals.length === 0) {
+          console.warn("No cap goals provided in URL. Progress bar will be hidden.");
+        }
+
+        // Apply styles based on URL parameters
+        let colorPresetParam = params.get("colorPreset");
+        if (!colorPresetParam || !["light", "dark", "bright"].includes(colorPresetParam)) {
+          colorPresetParam = "light"; // Default to 'light' if invalid or not provided
+        }
+        const bgOpacityParam = params.get("bgOpacity") === "true";
+        applyWidgetStyles(colorPresetParam, bgOpacityParam);
+
+        updateDisplay(); // Initial display update with params
+
+        if (tokenToSubscribe) {
+          console.log(`Subscribing to token: ${tokenToSubscribe}`);
+          ws.send(
+            JSON.stringify({
+              action: "subscribe",
+              channel: "token_activity",
+              data: [{ chain: "sol", addresses: tokenToSubscribe }],
+            }),
+          );
+        }
+
+        // Start heartbeat
+        if (heartbeatInterval) clearInterval(heartbeatInterval);
+        heartbeatInterval = setInterval(() => {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ action: "heartbeat", client_ts: Date.now() }));
+            console.log("Heartbeat sent");
+          }
+        }, 30000); // Send ping every 30 seconds
       }
-    }
 
-    function onError(err) {
-      console.error('❌ WS error:', err);
-      // The 'close' event will usually follow an error, where reconnection is handled.
-      ws.close(); // Ensure the connection is closed to trigger the reconnect logic
-    }
+      async function onMessage(evt) {
+        try {
+          const message = JSON.parse(evt.data);
 
-    function onClose() {
-      console.log('🚪 WS closed');
-      clearInterval(heartbeatInterval); // Stop heartbeat on close
+          if (message.channel === "token_activity" && message.data) {
+            for (const tx of message.data) {
+              if (tx.ts && tx.ts.includes("sandwich_bot")) {
+                continue;
+              }
 
-      if (reconnectAttempts < maxReconnectAttempts) {
-        reconnectAttempts++;
-        // Exponential backoff: 2s, 4s, 8s, ..., capped at 60s
-        const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 60000);
-        console.log(`Connection lost. Retrying in ${delay / 1000}s...`);
-        console.log(`Attempting to reconnect in ${delay / 1000}s... (Attempt ${reconnectAttempts})`);
-        setTimeout(connect, delay);
-      } else {
-        console.error('Maximum reconnect attempts reached.');
-        console.log('WebSocket connection closed. Could not reconnect.');
+              let newMarketCapUSD;
+
+              if (tx.pu !== undefined && tx.pu !== null) {
+                const unitPriceUsd = parseFloat(tx.pu);
+                if (!isNaN(unitPriceUsd)) {
+                  // Assuming 1B total supply for market cap calculation, based on python script
+                  newMarketCapUSD = unitPriceUsd * 1_000_000_000;
+                }
+              }
+
+              if (newMarketCapUSD !== undefined && !isNaN(newMarketCapUSD)) {
+                currentMarketCap = newMarketCapUSD;
+                updateDisplay();
+              }
+            }
+          }
+        } catch (err) {
+          console.error("⚠️ Failed to parse message or process update:", err, evt.data);
+        }
       }
-    }
 
-    // Initial display update and start connection
-    updateDisplay();
-    connect();
-  </script>
-</body>
+      function onError(err) {
+        console.error("❌ WS error:", err);
+        // The 'close' event will usually follow an error, where reconnection is handled.
+        ws.close(); // Ensure the connection is closed to trigger the reconnect logic
+      }
 
+      function onClose() {
+        console.log("🚪 WS closed");
+        clearInterval(heartbeatInterval); // Stop heartbeat on close
+
+        if (reconnectAttempts < maxReconnectAttempts) {
+          reconnectAttempts++;
+          // Exponential backoff: 2s, 4s, 8s, ..., capped at 60s
+          const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 60000);
+          console.log(`Connection lost. Retrying in ${delay / 1000}s...`);
+          console.log(`Attempting to reconnect in ${delay / 1000}s... (Attempt ${reconnectAttempts})`);
+          setTimeout(connect, delay);
+        } else {
+          console.error("Maximum reconnect attempts reached.");
+          console.log("WebSocket connection closed. Could not reconnect.");
+        }
+      }
+
+      // Initial display update and start connection
+      updateDisplay();
+      connect();
+    </script>
+  </body>
 </html>

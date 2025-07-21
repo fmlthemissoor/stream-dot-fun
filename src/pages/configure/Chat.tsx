@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
-import { FaCheck } from "react-icons/fa";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { FaCheck, FaBars } from "react-icons/fa";
 import { ChatPreview } from "../../components/configure/ChatPreview";
 import { PreviewCard } from "../../components/configure/PreviewCard";
 import { WidgetUrlSection } from "../../components/configure/WidgetUrlSection";
+import { ConfigureSubMenu } from "../../components/configure/ConfigureSubMenu";
 
 type StylePresetId = "pump-fun" | "classic";
 
@@ -24,6 +25,7 @@ export const Chat = () => {
   const [dimensions, setDimensions] = useState({ width: "", height: "" });
   const [blacklist, setBlacklist] = useState<string[]>([]);
   const [blacklistInput, setBlacklistInput] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [generatedUrl, setGeneratedUrl] = useState("Complete the configuration to generate the widget link.");
   const [copyButtonText, setCopyButtonText] = useState("📋 Copy");
@@ -99,162 +101,168 @@ export const Chat = () => {
   };
 
   return (
-    <div
-      className="container mx-auto flex max-w-7xl flex-col items-center p-4 pt-8 md:p-8 md:pt-12 xl:grid xl:grid-cols-5
-        xl:items-start xl:gap-x-10"
-    >
-      <div className="order-1 mt-6 flex w-full max-w-2xl flex-col gap-8 xl:col-span-2 xl:mt-0 xl:max-w-none">
-        <div
-          className="form-section w-full space-y-8 rounded-xl border border-config-form-border bg-config-form-bg p-6
-            shadow-xl md:p-8"
-        >
-          <h1 className="text-center text-3xl font-bold text-white">Chat Widget Configuration</h1>
+    <>
+      {/* Main content, with left padding for sidebar on md+ */}
+      <div
+        className="container mx-auto flex max-w-7xl flex-col items-center p-4 pt-8 md:p-8 md:pt-12 xl:grid
+          xl:grid-cols-5 xl:items-start xl:gap-x-10"
+      >
+        <div className="order-1 mt-6 flex w-full max-w-2xl flex-col gap-8 xl:col-span-2 xl:mt-0 xl:max-w-none">
+          <div
+            className="form-section w-full space-y-8 rounded-xl border border-config-form-border bg-config-form-bg p-6
+              shadow-xl md:p-8"
+          >
+            <h1 className="text-center text-3xl font-bold text-white">Chat Widget Configuration</h1>
 
-          <div>
-            <h2 className="mb-4 text-xl font-semibold text-white">1. Enter Token's CA</h2>
-            <div className="form-control w-full">
-              <input
-                type="text"
-                placeholder="e.g., 9hAv86Yo..."
-                className="input w-full rounded-lg border border-config-input-border bg-config-input-bg text-white
-                  placeholder-config-placeholder-text focus:border-custom-pink focus:outline-none"
-                value={tokenAddress}
-                onChange={(e) => setTokenAddress(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div>
-            <h2 className="mb-4 text-xl font-semibold text-white">2. Select Style</h2>
-            <div className="mb-4 grid grid-cols-2 gap-4">
-              {stylePresets.map((preset) => (
-                <button
-                  key={preset.id}
-                  className={`group btn relative h-16 flex-1 rounded-lg border bg-config-input-bg text-sm font-semibold
-                  normal-case text-white hover:border-custom-pink/70 ${getButtonStyle(preset.id, selectedStyle)}`}
-                  onClick={() => setSelectedStyle(preset.id)}
-                >
-                  {preset.name}
-                  {preset.id === selectedStyle && (
-                    <div
-                      className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full
-                        bg-custom-pink p-0.5 text-xs text-white"
-                    >
-                      <FaCheck />
-                    </div>
-                  )}
-                </button>
-              ))}
-            </div>
-            <div className="form-control">
-              <label className="flex cursor-pointer items-center space-x-2">
+            <div>
+              <h2 className="mb-4 text-xl font-semibold text-white">1. Enter Token's CA</h2>
+              <div className="form-control w-full">
                 <input
-                  type="checkbox"
-                  className="checkbox-custom-pink checkbox checkbox-sm border border-config-input-border"
-                  checked={removeAvatars}
-                  onChange={(e) => setRemoveAvatars(e.target.checked)}
+                  type="text"
+                  placeholder="e.g., 9hAv86Yo..."
+                  className="input w-full rounded-lg border border-config-input-border bg-config-input-bg text-white
+                    placeholder-config-placeholder-text focus:border-custom-pink focus:outline-none"
+                  value={tokenAddress}
+                  onChange={(e) => setTokenAddress(e.target.value)}
                 />
-                <span className="text-sm text-white">Remove Avatars</span>
+              </div>
+            </div>
+
+            <div>
+              <h2 className="mb-4 text-xl font-semibold text-white">2. Select Style</h2>
+              <div className="mb-4 grid grid-cols-2 gap-4">
+                {stylePresets.map((preset) => (
+                  <button
+                    key={preset.id}
+                    className={`group btn relative h-16 flex-1 rounded-lg border bg-config-input-bg text-sm
+                    font-semibold normal-case text-white hover:border-custom-pink/70 ${getButtonStyle( preset.id,
+                    selectedStyle, )}`}
+                    onClick={() => setSelectedStyle(preset.id)}
+                  >
+                    {preset.name}
+                    {preset.id === selectedStyle && (
+                      <div
+                        className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full
+                          bg-custom-pink p-0.5 text-xs text-white"
+                      >
+                        <FaCheck />
+                      </div>
+                    )}
+                  </button>
+                ))}
+              </div>
+              <div className="form-control">
+                <label className="flex cursor-pointer items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    className="checkbox-custom-pink checkbox checkbox-sm border border-config-input-border"
+                    checked={removeAvatars}
+                    onChange={(e) => setRemoveAvatars(e.target.checked)}
+                  />
+                  <span className="text-sm text-white">Remove Avatars</span>
+                </label>
+              </div>
+            </div>
+
+            <div>
+              <h2 className="mb-4 text-xl font-semibold text-white">
+                3. Widget Dimensions <span className="text-base font-normal text-gray-400">(optional)</span>
+              </h2>
+              <div className="flex gap-4">
+                <div className="form-control w-1/2">
+                  <label className="label">
+                    <span className="label-text text-white">Width (px)</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="600"
+                    className={[
+                      "input w-full rounded-lg border bg-config-input-bg text-white",
+                      "placeholder-config-placeholder-text",
+                      "focus:border-custom-pink focus:outline-none",
+                      validationErrors.width ? "border-rose-500" : "border-config-input-border",
+                    ].join(" ")}
+                    value={dimensions.width}
+                    onChange={(e) => setDimensions({ ...dimensions, width: e.target.value.replace(/[^0-9]/g, "") })}
+                  />
+                  {validationErrors.width && (
+                    <label className="label">
+                      <span className="label-text-alt ml-1 text-base text-rose-500">{validationErrors.width}</span>
+                    </label>
+                  )}
+                </div>
+                <div className="form-control w-1/2">
+                  <label className="label">
+                    <span className="label-text text-white">Height (px)</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="600"
+                    className={[
+                      "input w-full rounded-lg border bg-config-input-bg text-white",
+                      "placeholder-config-placeholder-text",
+                      "focus:border-custom-pink focus:outline-none",
+                      validationErrors.height ? "border-rose-500" : "border-config-input-border",
+                    ].join(" ")}
+                    value={dimensions.height}
+                    onChange={(e) => setDimensions({ ...dimensions, height: e.target.value.replace(/[^0-9]/g, "") })}
+                  />
+                  {validationErrors.height && (
+                    <label className="label">
+                      <span className="label-text-alt ml-1 text-base text-rose-500">{validationErrors.height}</span>
+                    </label>
+                  )}
+                </div>
+              </div>
+              <label className="label">
+                <span className="label-text-alt text-config-help-text">
+                  Min: 200x100. Defaults to 600x600 if empty.
+                </span>
               </label>
             </div>
-          </div>
 
-          <div>
-            <h2 className="mb-4 text-xl font-semibold text-white">
-              3. Widget Dimensions <span className="text-base font-normal text-gray-400">(optional)</span>
-            </h2>
-            <div className="flex gap-4">
-              <div className="form-control w-1/2">
-                <label className="label">
-                  <span className="label-text text-white">Width (px)</span>
-                </label>
+            <div>
+              <h2 className="mb-4 text-xl font-semibold text-white">
+                4. Blacklisted Words <span className="text-base font-normal text-gray-400">(optional)</span>
+              </h2>
+              <div className="form-control w-full">
                 <input
                   type="text"
-                  placeholder="600"
-                  className={[
-                    "input w-full rounded-lg border bg-config-input-bg text-white",
-                    "placeholder-config-placeholder-text",
-                    "focus:border-custom-pink focus:outline-none",
-                    validationErrors.width ? "border-rose-500" : "border-config-input-border",
-                  ].join(" ")}
-                  value={dimensions.width}
-                  onChange={(e) => setDimensions({ ...dimensions, width: e.target.value.replace(/[^0-9]/g, "") })}
+                  placeholder="e.g., badword, anotherbadword..."
+                  className="input w-full rounded-lg border border-config-input-border bg-config-input-bg text-white
+                    placeholder-config-placeholder-text focus:border-custom-pink focus:outline-none"
+                  value={blacklistInput}
+                  onChange={(e) => setBlacklistInput(e.target.value)}
+                  onKeyDown={handleBlacklistKeyDown}
+                  onBlur={() => addWordsToBlacklist(blacklistInput)}
                 />
-                {validationErrors.width && (
-                  <label className="label">
-                    <span className="label-text-alt ml-1 text-base text-rose-500">{validationErrors.width}</span>
-                  </label>
-                )}
               </div>
-              <div className="form-control w-1/2">
-                <label className="label">
-                  <span className="label-text text-white">Height (px)</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="600"
-                  className={[
-                    "input w-full rounded-lg border bg-config-input-bg text-white",
-                    "placeholder-config-placeholder-text",
-                    "focus:border-custom-pink focus:outline-none",
-                    validationErrors.height ? "border-rose-500" : "border-config-input-border",
-                  ].join(" ")}
-                  value={dimensions.height}
-                  onChange={(e) => setDimensions({ ...dimensions, height: e.target.value.replace(/[^0-9]/g, "") })}
-                />
-                {validationErrors.height && (
-                  <label className="label">
-                    <span className="label-text-alt ml-1 text-base text-rose-500">{validationErrors.height}</span>
-                  </label>
-                )}
+              <label className="label">
+                <span className="label-text-alt text-config-help-text">
+                  Words are filtered if they appear in a message. Case-insensitive.
+                </span>
+              </label>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {blacklist.map((word) => (
+                  <div key={word} className="flex items-center gap-2 rounded-full bg-gray-600 px-3 py-1 text-sm">
+                    <span>{word}</span>
+                    <button onClick={() => removeBlacklistWord(word)} className="font-bold text-white">
+                      &times;
+                    </button>
+                  </div>
+                ))}
               </div>
             </div>
-            <label className="label">
-              <span className="label-text-alt text-config-help-text">Min: 200x100. Defaults to 600x600 if empty.</span>
-            </label>
           </div>
-
-          <div>
-            <h2 className="mb-4 text-xl font-semibold text-white">
-              4. Blacklisted Words <span className="text-base font-normal text-gray-400">(optional)</span>
-            </h2>
-            <div className="form-control w-full">
-              <input
-                type="text"
-                placeholder="e.g., badword, anotherbadword..."
-                className="input w-full rounded-lg border border-config-input-border bg-config-input-bg text-white
-                  placeholder-config-placeholder-text focus:border-custom-pink focus:outline-none"
-                value={blacklistInput}
-                onChange={(e) => setBlacklistInput(e.target.value)}
-                onKeyDown={handleBlacklistKeyDown}
-                onBlur={() => addWordsToBlacklist(blacklistInput)}
-              />
-            </div>
-            <label className="label">
-              <span className="label-text-alt text-config-help-text">
-                Words are filtered if they appear in a message. Case-insensitive.
-              </span>
-            </label>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {blacklist.map((word) => (
-                <div key={word} className="flex items-center gap-2 rounded-full bg-gray-600 px-3 py-1 text-sm">
-                  <span>{word}</span>
-                  <button onClick={() => removeBlacklistWord(word)} className="font-bold text-white">
-                    &times;
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
+          <WidgetUrlSection generatedUrl={generatedUrl} copyButtonText={copyButtonText} onCopy={copyToClipboard} />
         </div>
-        <WidgetUrlSection generatedUrl={generatedUrl} copyButtonText={copyButtonText} onCopy={copyToClipboard} />
-      </div>
 
-      <div className="order-2 mt-6 w-full max-w-2xl xl:sticky xl:top-8 xl:col-span-3 xl:mt-0 xl:max-w-none">
-        <PreviewCard title="Preview">
-          <ChatPreview style={selectedStyle} removeAvatars={removeAvatars} dimensions={dimensions} />
-        </PreviewCard>
+        <div className="order-2 mt-6 w-full max-w-2xl xl:sticky xl:top-8 xl:col-span-3 xl:mt-0 xl:max-w-none">
+          <PreviewCard title="Preview">
+            <ChatPreview style={selectedStyle} removeAvatars={removeAvatars} dimensions={dimensions} />
+          </PreviewCard>
+        </div>
       </div>
-    </div>
+    </>
   );
 };

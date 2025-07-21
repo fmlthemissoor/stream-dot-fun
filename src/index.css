@@ -20,7 +20,8 @@
 }
 
 /* Prevent overscroll bounce */
-html, body {
+html,
+body {
   overscroll-behavior: none;
   overflow-x: hidden;
 }
@@ -30,4 +31,28 @@ body {
   width: 100%;
   height: 100%;
   overflow-y: auto;
+}
+
+/* ABSOLUTELY remove blue outline and border on focus for all buttons, including DaisyUI/Tailwind and native button elements */
+button:focus,
+button:focus-visible,
+.btn:focus,
+.btn:focus-visible,
+.btn-primary:focus,
+.btn-primary:focus-visible,
+.btn:active:focus {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+
+/* Remove blue outline and border for the Get Started button specifically */
+a[href*="/configure/buy-bot"].btn.btn-primary,
+a[href*="/configure/buy-bot"].btn.btn-primary:focus,
+a[href*="/configure/buy-bot"].btn.btn-primary:focus-visible,
+a[href*="/configure/buy-bot"].btn.btn-primary:active,
+a[href*="/configure/buy-bot"].btn.btn-primary:active:focus {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
 }

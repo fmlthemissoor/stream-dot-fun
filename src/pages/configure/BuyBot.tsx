@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FaCheck, FaPause, FaPlay } from "react-icons/fa";
 import { PreviewCard } from "../../components/configure/PreviewCard";
 import { WidgetUrlSection } from "../../components/configure/WidgetUrlSection";
+import { ConfigureSubMenu } from "../../components/configure/ConfigureSubMenu";
 import { audioPresets } from "../../constants/audio";
 import { buyBotColorPresets } from "../../constants/color";
 import { DEFAULT_PREVIEW_GIF_URL, GIF_URL_MAP } from "../../constants/gifs";
@@ -655,4 +656,4 @@ export const BuyBot = () => {
       </div>
     </>
   );
-}; 
+};

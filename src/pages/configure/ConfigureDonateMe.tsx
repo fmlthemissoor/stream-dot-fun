@@ -1,6 +1,7 @@
 import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ReactDOM from "react-dom";
 import { FaCheck, FaChevronDown, FaInfoCircle } from "react-icons/fa";
 import {
   checkLinkNameAvailability,
@@ -12,8 +13,11 @@ import {
 import { getAssetsByCreator, type HeliusAsset } from "../../api/helius";
 import { PreviewCard } from "../../components/configure/PreviewCard";
 import { WidgetUrlSection } from "../../components/configure/WidgetUrlSection";
+import { ConfigureSubMenu } from "../../components/configure/ConfigureSubMenu";
+import { BetaAuthWall } from "../../components/auth/BetaAuthWall";
 import { DonationCardPreview } from "../../components/widget-cards/DonationCardPreview";
 import { buyBotColorPresets, type ColorPresetName } from "../../constants/color";
+import { validateBetaToken } from "../../api/beta";
 
 const useClickOutside = <T extends HTMLElement>(ref: React.RefObject<T | null>, callback: () => void) => {
   useEffect(() => {
@@ -41,6 +45,12 @@ const DUMMY_DONATIONS = [
   { donaterAddress: "G9c3aF", solAmount: 1.2, message: "LFG!" },
   { donaterAddress: "Hq7b2u", solAmount: 0.25, message: "Here's some SOL for the grind" },
 ];
+
+// PortalOverlay component
+const PortalOverlay = ({ children }: { children: React.ReactNode }) => {
+  if (typeof window === "undefined") return null;
+  return ReactDOM.createPortal(children, document.body);
+};
 
 export const ConfigureDonateMe = () => {
   const { publicKey } = useWallet();
@@ -73,6 +83,41 @@ export const ConfigureDonateMe = () => {
 
   const [currentDonation, setCurrentDonation] = useState(DUMMY_DONATIONS[0]);
   const [isDonationVisible, setIsDonationVisible] = useState(false);
+
+  // Beta auth state
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [tokenInput, setTokenInput] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [isChecking, setIsChecking] = useState(true);
+
+  // Beta auth functions
+  const BETA_AUTH_STATE_KEY = "beta_auth_state";
+  const EXPIRATION_TIME_MS = 60 * 60 * 1000; // 1 hour
+
+  const checkToken = useCallback(async (token: string) => {
+    setIsChecking(true);
+    setError(null);
+    const isValid = await validateBetaToken(token);
+    if (isValid) {
+      const authState = {
+        token: token,
+        timestamp: Date.now(),
+      };
+      localStorage.setItem(BETA_AUTH_STATE_KEY, JSON.stringify(authState));
+      setIsAuthenticated(true);
+    } else {
+      localStorage.removeItem(BETA_AUTH_STATE_KEY);
+      setError("Invalid access token. Please try again.");
+    }
+    setIsChecking(false);
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (tokenInput.trim()) {
+      await checkToken(tokenInput.trim());
+    }
+  };
 
   useClickOutside(detailsRef, () => {
     if (detailsRef.current?.open) {
@@ -117,6 +162,41 @@ export const ConfigureDonateMe = () => {
 
     fetchTokens();
   }, [devWallet]);
+
+  // Beta auth useEffect
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const tokenFromUrl = urlParams.get("beta_access_token");
+
+    if (tokenFromUrl) {
+      // Clean URL
+      urlParams.delete("beta_access_token");
+      const newUrl = `${window.location.pathname}?${urlParams.toString()}`;
+      window.history.replaceState({}, document.title, newUrl.endsWith("?") ? newUrl.slice(0, -1) : newUrl);
+      checkToken(tokenFromUrl);
+    } else {
+      const storedStateJSON = localStorage.getItem(BETA_AUTH_STATE_KEY);
+      if (storedStateJSON) {
+        try {
+          const storedState = JSON.parse(storedStateJSON);
+          const { token, timestamp } = storedState;
+
+          if (token && timestamp && Date.now() - timestamp < EXPIRATION_TIME_MS) {
+            checkToken(token);
+          } else {
+            // Expired or invalid format
+            localStorage.removeItem(BETA_AUTH_STATE_KEY);
+            setIsChecking(false);
+          }
+        } catch (e) {
+          localStorage.removeItem(BETA_AUTH_STATE_KEY);
+          setIsChecking(false);
+        }
+      } else {
+        setIsChecking(false);
+      }
+    }
+  }, [checkToken]);
 
   useEffect(() => {
     if (!tokenAddress) {
@@ -299,225 +379,227 @@ export const ConfigureDonateMe = () => {
   const selectedPreset = buyBotColorPresets[selectedColorPresetId];
 
   return (
-    <div
-      className="container mx-auto flex max-w-7xl flex-col items-start p-4 pt-8 md:p-8 md:pt-12 xl:grid xl:grid-cols-3
-        xl:gap-x-10"
-    >
+    <div className="flex">
       <div
-        className="form-section order-2 mt-6 w-full space-y-8 rounded-xl border border-config-form-border
-          bg-config-form-bg p-6 shadow-xl md:mt-10 md:p-8 xl:order-1 xl:col-span-2 xl:mt-0"
+        className="container mx-auto flex max-w-7xl flex-col items-start p-4 pt-8 md:p-8 md:pt-12 xl:grid xl:grid-cols-3
+          xl:gap-x-10"
       >
-        <h1 className="text-center text-3xl font-bold text-white">Donation Widget Configuration</h1>
-
-        <div>
-          <h2 className="mb-4 text-xl font-semibold text-white">1. Configure Your Details</h2>
-          <div className="mb-4 flex">
-            <WalletMultiButton />
+        {isChecking ? (
+          <div className="col-span-full flex items-center justify-center">
+            <span className="loading loading-spinner loading-lg text-custom-pink"></span>
           </div>
-
-          <div className="mb-4 rounded-lg bg-blue-900/20 p-4">
-            <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-blue-300">
-              <FaInfoCircle /> Important Information
-            </h3>
-
-            <p className="text-xs text-blue-200">
-              To generate a donation widget, we ask you to connect your wallet so we can verify you're the creator of
-              the token. We only check your public wallet address to prevent impersonation.
-            </p>
-
-            <p className="mt-2 text-xs text-blue-200">
-              The connection request is handled securely through Phantom's verified wallet adapter, and we'll never ask
-              for your private keys.
-            </p>
-          </div>
-
-          <div className="space-y-4">
-            <input
-              type="text"
-              placeholder="Connect your wallet to set the wallet address"
-              className="input w-full rounded-lg border border-config-input-border bg-config-input-bg text-white
-                placeholder-config-placeholder-text disabled:cursor-default disabled:border-config-input-border
-                disabled:bg-gray-700/50 disabled:text-gray-400 disabled:placeholder-gray-500"
-              value={devWallet}
-              disabled
-            />
-
-            <details className="dropdown w-full" ref={detailsRef}>
-              <summary
-                className={`btn w-full justify-between rounded-lg border border-config-input-border bg-config-input-bg
-                  font-normal text-white hover:border-custom-pink hover:bg-config-input-bg ${ (isFetchingTokens ||
-                  !devWallet) && "btn-disabled" }`}
+        ) : !isAuthenticated ? (
+          <PortalOverlay>
+            <div
+              className="fixed inset-0 z-30 flex h-screen w-screen items-center justify-center md:inset-y-0 md:left-64
+                md:right-0 md:h-screen md:w-[calc(100vw-16rem)]"
+            >
+              <div
+                className="mx-aut w-full max-w-md rounded-lg border border-config-form-border bg-config-form-bg p-8
+                  shadow-xl md:absolute md:left-1/2 md:top-1/2 md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2"
               >
-                <span className="truncate">
-                  {tokenAddress
-                    ? `${tokenName} (${tokenAddress.slice(0, 4)}...${tokenAddress.slice(-4)})`
-                    : isFetchingTokens
-                      ? "Loading your tokens..."
-                      : devWallet && createdTokens.length > 0
-                        ? "Select your token"
-                        : devWallet
-                          ? "No tokens found for this wallet."
-                          : "Connect wallet to see your tokens"}
-                </span>
-                <FaChevronDown className="text-gray-400" />
-              </summary>
+                <h1 className="mb-6 text-center text-3xl font-bold text-white">Beta Access Required</h1>
+                <p className="mb-6 text-center text-config-help-text">
+                  This feature is currently in private beta. Please enter your access token to continue.
+                </p>
+                <form onSubmit={handleSubmit} className="space-y-6">
+                  <input
+                    type="text"
+                    placeholder="Enter your Beta Access Token"
+                    className="input w-full rounded-lg border border-config-input-border bg-config-input-bg text-white
+                      placeholder-config-placeholder-text focus:border-custom-pink focus:outline-none"
+                    value={tokenInput}
+                    onChange={(e) => setTokenInput(e.target.value)}
+                  />
+                  {error && <p className="text-center text-sm text-red-400">{error}</p>}
+                  <button
+                    type="submit"
+                    className="btn w-full border-none bg-custom-pink bg-opacity-75 text-white transition-colors
+                      hover:bg-custom-pink/50 disabled:bg-custom-pink/25 disabled:text-white"
+                    disabled={!tokenInput.trim() || isChecking}
+                  >
+                    {isChecking ? "Verifying..." : "Enter"}
+                  </button>
+                </form>
+              </div>
+            </div>
+          </PortalOverlay>
+        ) : (
+          <>
+            <div
+              className="form-section order-2 mt-6 w-full space-y-8 rounded-xl border border-config-form-border
+                bg-config-form-bg p-6 shadow-xl md:mt-10 md:p-8 xl:order-1 xl:col-span-2 xl:mt-0"
+            >
+              <h1 className="text-center text-3xl font-bold text-white">Donation Widget Configuration</h1>
 
-              <ul
-                className="w-fill dropdown-content z-[1] mt-2 flex max-h-60 w-full flex-col space-y-2 overflow-y-auto
-                  rounded-lg border border-custom-pink bg-black p-2 text-sm shadow"
-              >
-                {createdTokens.length > 0 ? (
-                  createdTokens.map((token) => (
-                    <li key={token.id}>
-                      <a
-                        onClick={() => handleTokenSelect(token)}
-                        className={`block rounded-lg border bg-config-input-bg p-3 transition-colors
-                          hover:border-custom-pink/70 ${
-                          token.id === tokenAddress && createdTokens.length > 1
-                              ? "border-custom-pink bg-custom-pink/20 hover:bg-custom-pink/20"
-                              : "border-black hover:bg-custom-pink/10"
-                          }`}
-                      >
-                        <span className="truncate">
-                          {token.name} ({token.id.slice(0, 4)}...{token.id.slice(-4)})
-                        </span>
-                      </a>
-                    </li>
-                  ))
-                ) : (
-                  <li className="menu-title">
-                    <span>
-                      {isFetchingTokens ? "Loading..." : devWallet ? "No tokens found" : "Connect wallet first"}
-                    </span>
-                  </li>
-                )}
-              </ul>
-            </details>
+              <div>
+                <h2 className="mb-4 text-xl font-semibold text-white">1. Configure Your Details</h2>
+                <div className="mb-4 flex">
+                  <WalletMultiButton />
+                </div>
 
-            <div className="flex items-start gap-2">
-              <div className="flex-grow">
-                <input
-                  type="text"
-                  placeholder={
-                    devWallet
-                      ? "Custom donation URL name (e.g., /donate-me/myCoolToken)"
-                      : "Connect your wallet to set the donation token name"
-                  }
-                  className="input w-full rounded-lg border border-config-input-border bg-config-input-bg text-white
-                    placeholder-config-placeholder-text focus:border-custom-pink focus:outline-none
-                    disabled:cursor-default disabled:border-config-input-border disabled:bg-gray-700/50
-                    disabled:text-gray-400 disabled:placeholder-gray-500"
-                  value={linkName}
-                  disabled={!devWallet}
-                  onChange={handleLinkNameChange}
-                />
-                <div className="ml-2 mt-2 flex h-4 items-center text-xs">
-                  {linkNameError && <p className="text-red-400">{linkNameError}</p>}
-                  {saveError && <p className="text-red-400">{saveError}</p>}
-                  {!linkNameError && !saveError && availabilityStatus === "checking" && (
-                    <p className="text-gray-400">Checking...</p>
-                  )}
-                  {!linkNameError && !saveError && availabilityStatus === "available" && (
-                    <p className="text-green-400">Available!</p>
-                  )}
-                  {!linkNameError && !saveError && availabilityStatus === "taken" && (
-                    <p className="text-yellow-400">Already taken.</p>
-                  )}
-                  {!linkNameError && !saveError && availabilityStatus === "error" && (
-                    <p className="text-red-400">Error checking availability.</p>
-                  )}
+                <div className="mb-4 rounded-lg bg-blue-900/20 p-4">
+                  <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-blue-300">
+                    <FaInfoCircle /> Important Information
+                  </h3>
+
+                  <p className="text-xs text-blue-200">
+                    To generate a donation widget, we ask you to connect your wallet so we can verify you're the creator
+                    of the token. We only check your public wallet address to prevent impersonation.
+                  </p>
+
+                  <p className="mt-2 text-xs text-blue-200">
+                    The connection request is handled securely through Phantom's verified wallet adapter, and we'll
+                    never ask for your private keys.
+                  </p>
+                </div>
+
+                <div className="space-y-4">
+                  <input
+                    type="text"
+                    placeholder="Connect your wallet to set the wallet address"
+                    className="input w-full rounded-lg border border-config-input-border bg-config-input-bg text-white
+                      placeholder-config-placeholder-text disabled:cursor-default disabled:border-config-input-border
+                      disabled:bg-gray-700/50 disabled:text-gray-400 disabled:placeholder-gray-500"
+                    value={devWallet}
+                    disabled
+                  />
+
+                  <details className="dropdown w-full" ref={detailsRef}>
+                    <summary
+                      className={`btn w-full justify-between rounded-lg border border-config-input-border
+                        bg-config-input-bg font-normal text-white hover:border-custom-pink hover:bg-config-input-bg ${
+                        (isFetchingTokens || !devWallet) && "btn-disabled" }`}
+                    >
+                      <span className="truncate">
+                        {tokenAddress
+                          ? `${tokenName} (${tokenAddress.slice(0, 4)}...${tokenAddress.slice(-4)})`
+                          : isFetchingTokens
+                            ? "Loading your tokens..."
+                            : devWallet && createdTokens.length > 0
+                              ? "Select your token"
+                              : devWallet
+                                ? "No tokens found for this wallet."
+                                : "Connect wallet to see your tokens"}
+                      </span>
+                      <FaChevronDown className="text-gray-400" />
+                    </summary>
+
+                    <ul
+                      className="w-fill dropdown-content z-[1] mt-2 flex max-h-60 w-full flex-col space-y-2
+                        overflow-y-auto rounded-lg border border-custom-pink bg-black p-2 text-sm shadow"
+                    >
+                      {createdTokens.length > 0 ? (
+                        createdTokens.map((token) => (
+                          <li key={token.id}>
+                            <a
+                              onClick={() => handleTokenSelect(token)}
+                              className={`block rounded-lg border bg-config-input-bg p-3 transition-colors
+                                hover:border-custom-pink/70 ${
+                                token.id === tokenAddress && createdTokens.length > 1
+                                    ? "border-custom-pink bg-custom-pink/20"
+                                    : "border-config-input-border"
+                                }`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="font-medium text-white">{token.name}</span>
+                                {token.id === tokenAddress && createdTokens.length > 1 && (
+                                  <FaCheck className="text-custom-pink" />
+                                )}
+                              </div>
+                              <p className="mt-1 text-xs text-gray-400">{token.id}</p>
+                            </a>
+                          </li>
+                        ))
+                      ) : (
+                        <li className="p-3 text-center text-gray-400">No tokens found</li>
+                      )}
+                    </ul>
+                  </details>
                 </div>
               </div>
-              <button
-                className="btn btn-primary h-12 w-24 border-none bg-custom-pink bg-opacity-75 text-white
-                  transition-colors hover:bg-custom-pink/80 disabled:bg-custom-pink/25 disabled:text-white"
-                onClick={handleSave}
-                disabled={availabilityStatus !== "available"}
-              >
-                Save
-              </button>
-            </div>
-          </div>
-        </div>
 
-        <div>
-          <h2 className="mb-4 text-xl font-semibold text-white">2. Choose Color & Style</h2>
-          <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {colorPresetOptions.map((preset) => (
-              <button
-                key={preset.id}
-                className={`text-md group btn relative h-16 flex-1 rounded-lg border bg-config-input-bg font-semibold
-                normal-case text-white hover:border-custom-pink/70 ${
-                preset.id === selectedColorPresetId
-                    ? "border-custom-pink bg-custom-pink/20 hover:bg-custom-pink/20"
-                    : "border-config-input-border hover:bg-custom-pink/10"
-                }`}
-                onClick={() => setSelectedColorPresetId(preset.id)}
-              >
-                {preset.name}
-                {preset.id === selectedColorPresetId && (
-                  <div
-                    className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full
-                      bg-custom-pink p-0.5 text-xs text-white"
-                  >
-                    <FaCheck />
+              <div>
+                <h2 className="mb-4 text-xl font-semibold text-white">2. Choose Color & Style</h2>
+                <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  {colorPresetOptions.map((preset) => (
+                    <button
+                      key={preset.id}
+                      className={`text-md group btn relative h-16 flex-1 rounded-lg border bg-config-input-bg
+                        font-semibold normal-case text-white hover:border-custom-pink/70 ${
+                        preset.id === selectedColorPresetId
+                            ? "border-custom-pink bg-custom-pink/20 hover:bg-custom-pink/20"
+                            : "border-config-input-border hover:bg-custom-pink/10"
+                        }`}
+                      onClick={() => setSelectedColorPresetId(preset.id)}
+                    >
+                      {preset.name}
+                      {preset.id === selectedColorPresetId && (
+                        <div
+                          className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full
+                            bg-custom-pink p-0.5 text-xs text-white"
+                        >
+                          <FaCheck />
+                        </div>
+                      )}
+                    </button>
+                  ))}
+                </div>
+                <div className="form-control">
+                  <label className="flex cursor-pointer items-center space-x-2">
+                    <input
+                      type="checkbox"
+                      className="checkbox-custom-pink checkbox checkbox-sm border border-config-input-border"
+                      checked={addBackgroundOpacity}
+                      onChange={(e) => setAddBackgroundOpacity(e.target.checked)}
+                    />
+                    <span className="text-sm text-white">Add background opacity</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div
+              className="order-1 mt-6 grid w-full grid-cols-1 gap-6 md:grid-cols-2 md:gap-10 xl:sticky xl:top-8
+                xl:order-2 xl:col-span-1 xl:mt-0 xl:flex xl:flex-col xl:gap-4"
+            >
+              <PreviewCard title="Preview">
+                <div
+                  className="relative mx-auto flex aspect-square w-full max-w-xs items-center justify-center
+                    overflow-hidden rounded-lg border-2 border-custom-pink p-4"
+                  style={{
+                    minHeight: "200px",
+                    backgroundColor: addBackgroundOpacity ? "rgba(255, 255, 255, 1)" : selectedPreset?.previewBoxBG,
+                  }}
+                >
+                  {addBackgroundOpacity && isDonationVisible && <div id="widgetBackgroundOpacityOverlay" />}
+                  <div className="relative z-10 flex w-full flex-col items-center justify-center text-center">
+                    <DonationCardPreview
+                      {...currentDonation}
+                      colorPreset={selectedColorPresetId}
+                      isVisible={isDonationVisible}
+                    />
                   </div>
-                )}
-              </button>
-            ))}
-          </div>
-          <div className="form-control">
-            <label className="flex cursor-pointer items-center space-x-2">
-              <input
-                type="checkbox"
-                className="checkbox-custom-pink checkbox checkbox-sm border border-config-input-border"
-                checked={addBackgroundOpacity}
-                onChange={(e) => setAddBackgroundOpacity(e.target.checked)}
-              />
-              <span className="text-sm text-white">Add background opacity</span>
-            </label>
-          </div>
-        </div>
-      </div>
+                </div>
+              </PreviewCard>
 
-      <div
-        className="order-1 mt-6 grid w-full grid-cols-1 gap-6 md:grid-cols-2 md:gap-10 xl:sticky xl:top-8 xl:order-2
-          xl:col-span-1 xl:mt-0 xl:flex xl:flex-col xl:gap-4"
-      >
-        <PreviewCard title="Preview">
-          <div
-            className="relative mx-auto flex aspect-square w-full max-w-xs items-center justify-center overflow-hidden
-              rounded-lg border-2 border-custom-pink p-4"
-            style={{
-              minHeight: "200px",
-              backgroundColor: addBackgroundOpacity ? "rgba(255, 255, 255, 1)" : selectedPreset?.previewBoxBG,
-            }}
-          >
-            {addBackgroundOpacity && isDonationVisible && <div id="widgetBackgroundOpacityOverlay" />}
-            <div className="relative z-10 flex w-full flex-col items-center justify-center text-center">
-              <DonationCardPreview
-                {...currentDonation}
-                colorPreset={selectedColorPresetId}
-                isVisible={isDonationVisible}
-              />
+              <div className="flex flex-col gap-6 xl:gap-4">
+                <WidgetUrlSection
+                  title="1. Donation Widget URL (for streaming)"
+                  generatedUrl={generatedWidgetUrl}
+                  copyButtonText={copyWidgetUrlButtonText}
+                  onCopy={() => handleCopyToClipboard(generatedWidgetUrl, setCopyWidgetUrlButtonText)}
+                />
+                <WidgetUrlSection
+                  title="2. Donate Me Page URL (for sharing)"
+                  generatedUrl={generatedDonateMeUrl}
+                  copyButtonText={copyDonateMeUrlButtonText}
+                  onCopy={() => handleCopyToClipboard(generatedDonateMeUrl, setCopyDonateMeUrlButtonText)}
+                />
+              </div>
             </div>
-          </div>
-        </PreviewCard>
-
-        <div className="flex flex-col gap-6 xl:gap-4">
-          <WidgetUrlSection
-            title="1. Donation Widget URL (for streaming)"
-            generatedUrl={generatedWidgetUrl}
-            copyButtonText={copyWidgetUrlButtonText}
-            onCopy={() => handleCopyToClipboard(generatedWidgetUrl, setCopyWidgetUrlButtonText)}
-          />
-          <WidgetUrlSection
-            title="2. Donate Me Page URL (for sharing)"
-            generatedUrl={generatedDonateMeUrl}
-            copyButtonText={copyDonateMeUrlButtonText}
-            onCopy={() => handleCopyToClipboard(generatedDonateMeUrl, setCopyDonateMeUrlButtonText)}
-          />
-        </div>
+          </>
+        )}
       </div>
     </div>
   );

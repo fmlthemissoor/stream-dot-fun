@@ -4,6 +4,7 @@ import "./App.css";
 import { BetaAuthWall } from "./components/auth/BetaAuthWall";
 import { SolanaWalletProvider } from "./components/wallet/SolanaWalletProvider";
 import { WithNavbar } from "./components/WithNavbar";
+import { WithConfigureLayout } from "./components/WithConfigureLayout";
 import { WithPulsatingSpheres } from "./components/WithPulsatingSpheres";
 import { useWidgetBackground } from "./hooks/useWidgetBackground";
 import { BurnGoals } from "./pages/configure/BurnGoals";
@@ -24,19 +25,15 @@ const AppContent = () => {
       <Route element={<WithPulsatingSpheres />}>
         <Route element={<WithNavbar />}>
           <Route path="/" element={<Home />} />
+        </Route>
+
+        <Route element={<WithConfigureLayout />}>
           <Route path="/configure/buy-bot" element={<BuyBot />} />
           <Route path="/configure/market-cap" element={<MarketCap />} />
           <Route path="/configure/chat" element={<Chat />} />
           <Route path="/configure/burn-goals" element={<BurnGoals />} />
           <Route path="/configure/subathon" element={<Subathon />} />
-          <Route
-            path="/configure/donations"
-            element={
-              <BetaAuthWall>
-                <ConfigureDonateMe />
-              </BetaAuthWall>
-            }
-          />
+          <Route path="/configure/donations" element={<ConfigureDonateMe />} />
           <Route path="/donate-me/:linkName" element={<DonateMe />} />
         </Route>
       </Route>
