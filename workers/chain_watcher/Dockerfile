@@ -11,6 +11,8 @@ COPY ./workers /app/workers
 COPY ./workers/chain_watcher/requirements.txt /app/
 RUN pip install --no-cache-dir -r requirements.txt
 
+LABEL org.opencontainers.image.source=https://github.com/streamdotfun/stream-dot-fun
+
 # Set the command to run the worker as a module
 # The -m flag adds the current directory to the Python path, allowing absolute imports
 CMD ["python", "-m", "workers.chain_watcher.worker"]
