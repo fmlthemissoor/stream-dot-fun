@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { getPumpTokenInfo } from "../../api/tokenInfo";
 import { IFramePortal } from "../../components/iframe/IFramePortal";
 import { MarketCapCard } from "../../components/widget-cards/MarketCapCard";
 import { MarketCapGoal } from "../../types/market-cap-goal";
@@ -21,6 +22,20 @@ export const MarketCapWidget = () => {
 
   useEffect(() => {
     if (!config || error) return;
+
+    const fetchInitialData = async () => {
+      if (!config) return;
+      try {
+        const data = await getPumpTokenInfo(config.token);
+        if (data && typeof data.usd_market_cap === "number") {
+          setMarketCap(data.usd_market_cap);
+          setGoals((prevGoals) => prevGoals.map((g) => (data.usd_market_cap >= g.value ? { ...g, reached: true } : g)));
+        }
+      } catch (err) {
+        console.error("MC Widget: Failed to fetch initial market cap:", err);
+      }
+    };
+    fetchInitialData();
 
     const connect = () => {
       if (document.readyState !== "complete") {
@@ -60,6 +75,7 @@ export const MarketCapWidget = () => {
       ws.current.onmessage = (event) => {
         try {
           const message = JSON.parse(event.data);
+          console.log("MC Widget: Message:", message);
           if (message.channel === "token_activity" && message.data) {
             for (const tx of message.data) {
               if (tx.pu !== undefined && tx.pu !== null) {

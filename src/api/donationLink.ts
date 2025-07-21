@@ -1,4 +1,5 @@
 import axios from "axios";
+import { getAuthHeaders, handleApiError } from "../utils/api";
 
 const API_URL = import.meta.env.VITE_API_URL || "https://api.streamdotfun.com/v1";
 
@@ -7,28 +8,23 @@ export interface DonationLinkData {
   streamer_wallet: string;
   streamer_token_mint: string;
   streamer_token_name: string;
+  min_donation_amount?: number;
 }
 
 export interface DonationLinkUpdateData {
-  new_link_name: string;
+  new_link_name?: string;
   streamer_wallet: string;
+  min_donation_amount?: number;
 }
-
-const handleApiError = (error: unknown) => {
-  if (axios.isAxiosError(error) && error.response) {
-    // Re-throw the specific error from the backend
-    throw error.response.data;
-  }
-  // Throw a generic error for other cases
-  throw new Error("An unexpected error occurred.");
-};
 
 /**
  * Creates a new donation link.
  */
 export const createDonationLink = async (data: DonationLinkData) => {
   try {
-    const response = await axios.post(`${API_URL}/donation-links/`, data);
+    const response = await axios.post(`${API_URL}/donation-links/`, data, {
+      headers: getAuthHeaders(),
+    });
     return response.data;
   } catch (error) {
     handleApiError(error);
@@ -40,7 +36,9 @@ export const createDonationLink = async (data: DonationLinkData) => {
  */
 export const updateDonationLink = async (tokenMint: string, data: DonationLinkUpdateData) => {
   try {
-    const response = await axios.patch(`${API_URL}/donation-links/${tokenMint}`, data);
+    const response = await axios.patch(`${API_URL}/donation-links/${tokenMint}`, data, {
+      headers: getAuthHeaders(),
+    });
     return response.data;
   } catch (error) {
     handleApiError(error);

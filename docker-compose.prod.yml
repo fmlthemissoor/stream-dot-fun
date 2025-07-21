@@ -63,6 +63,25 @@ services:
       - 6379
     restart: always
 
+  db-migrate:
+    image: ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-backend:prod
+    command: alembic upgrade head
+    container_name: db-migrate
+    secrets:
+      - db-password
+    env_file:
+      - .env
+    environment:
+      - ENVIRONMENT=prod
+      - PYTHONUNBUFFERED=1
+      - REDIS_URL=redis://redis:6379/0
+      - POSTGRES_PASSWORD_FILE=/run/secrets/db-password
+      - DATABASE_URL=postgresql://postgres:<password>@db:5432/streamdotfun-postgres
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: on-failure
+
   backend:
     image: ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-backend:prod
     secrets:
@@ -79,13 +98,12 @@ services:
       - POSTGRES_PASSWORD_FILE=/run/secrets/db-password
       # <user>:<password>@<host>:<port>/<database>
       - DATABASE_URL=postgresql://postgres:<password>@db:5432/streamdotfun-postgres
-    deploy:
-      mode: replicated
-      replicas: 1
     restart: always
     depends_on:
       db:
         condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.backend.rule=Host(`api.streamdotfun.com`) && PathPrefix(`/v1`)"
@@ -94,6 +112,41 @@ services:
       - "com.centurylinklabs.watchtower.enable=true"
       - "traefik.http.middlewares.strip-v1.stripprefix.prefixes=/v1"
       - "traefik.http.routers.backend.middlewares=strip-v1"
+
+  cookie-refresher:
+    image: ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-cookie-refresher:prod
+    container_name: cookie-refresher
+    env_file:
+      - .env
+    environment:
+      - PYTHONDONTWRITEBYTECODE=1
+      - PYTHONUNBUFFERED=1
+      - REDIS_URL=redis://redis:6379/0
+    restart: always
+    depends_on:
+      - redis
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+
+  chain-watcher:
+    image: ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-chain-watcher:prod
+    container_name: chain-watcher
+    secrets:
+      - db-password
+    env_file:
+      - .env
+    environment:
+      - PYTHONDONTWRITEBYTECODE=1
+      - PYTHONUNBUFFERED=1
+      - REDIS_URL=redis://redis:6379/0
+      - POSTGRES_PASSWORD_FILE=/run/secrets/db-password
+      - DATABASE_URL=postgresql://postgres:<password>@db:5432/streamdotfun-postgres
+    restart: always
+    depends_on:
+      - db
+      - redis
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
 
 volumes:
   postgres_data:

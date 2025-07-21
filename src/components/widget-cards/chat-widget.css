@@ -2,7 +2,7 @@
   width: 100%;
   height: 100%;
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
   box-sizing: border-box;
   overflow: hidden;
   padding: 0.5rem;
@@ -58,7 +58,7 @@
   font-size: 0.875rem;
 }
 
-.fallback-avatar.large > div {
+.fallback-avatar.large>div {
   padding-top: 1px;
 }
 
@@ -68,7 +68,7 @@
   font-size: 0.75rem;
 }
 
-.fallback-avatar.small > div {
+.fallback-avatar.small>div {
   padding-top: 1px;
 }
 
@@ -186,6 +186,7 @@
     opacity: 0;
     transform: translateX(-100%);
   }
+
   to {
     opacity: 1;
     transform: translateX(0);
@@ -201,6 +202,7 @@
     opacity: 1;
     transform: translateX(0);
   }
+
   to {
     opacity: 0;
     transform: translateX(-100%);

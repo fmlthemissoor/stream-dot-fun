@@ -1,6 +1,6 @@
 import { Outlet } from "react-router-dom";
 import { useState, useEffect } from "react";
-import { FaBars } from "react-icons/fa";
+
 import { ConfigureSubMenu } from "./configure/ConfigureSubMenu";
 
 export const WithConfigureLayout = () => {
@@ -23,9 +23,7 @@ export const WithConfigureLayout = () => {
       {/* Hamburger menu for small screens, hidden when sidebar is open */}
       <button
         className={`fixed left-4 top-4 z-40 flex items-center justify-center text-white focus:outline-none md:hidden ${
-          sidebarOpen
-              ? "pointer-events-none opacity-0"
-              : "opacity-100" }`}
+          sidebarOpen ? "pointer-events-none opacity-0" : "opacity-100" }`}
         onClick={() => setSidebarOpen(true)}
         aria-label="Open sidebar"
         aria-controls="configure-sidebar"

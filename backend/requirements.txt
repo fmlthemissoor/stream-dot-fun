@@ -1,4 +1,4 @@
-fastapi[standard]
+fastapi[standard]>=0.115.0,<0.116.0
 uvicorn[standard]
 aiohttp
 python-socketio
@@ -11,3 +11,7 @@ solana
 solders
 base58
 httpx
+tls-client
+async-lru
+alembic==1.16.4
+asyncpg==0.30.0

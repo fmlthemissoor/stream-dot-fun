@@ -1,0 +1,10 @@
+pydantic-settings
+sqlmodel
+psycopg2-binary
+solana
+solders
+asyncpg==0.30.0
+redis[hiredis]
+fastapi[standard]>=0.115.0,<0.116.0
+tls-client
+async-lru

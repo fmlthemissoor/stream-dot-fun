@@ -2,11 +2,96 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { Connection, VersionedTransaction } from "@solana/web3.js";
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import { sendDonation, updateDonationSignature } from "../api/donate";
+import { useNavigate, useParams } from "react-router-dom";
+import { cancelDonation, sendDonation, updateDonationSignature } from "../api/donate";
 import { getDonationLinkByName, type DonationLinkData } from "../api/donationLink";
+import { MIN_SOL_AMOUNT } from "../constants/numeric";
 
-const MIN_SOL_AMOUNT = 0.01;
+const DonationPageFinder = ({ initialLinkName = "" }: { initialLinkName?: string }) => {
+  const navigate = useNavigate();
+  const [searchLinkName, setSearchLinkName] = useState(initialLinkName);
+  const [searchStatus, setSearchStatus] = useState<"idle" | "checking" | "found" | "notFound" | "error">("idle");
+
+  useEffect(() => {
+    const handler = setTimeout(async () => {
+      if (!searchLinkName) {
+        setSearchStatus("idle");
+        return;
+      }
+
+      setSearchStatus("checking");
+      try {
+        const data = await getDonationLinkByName(searchLinkName);
+        setSearchStatus(data ? "found" : "notFound");
+      } catch (err) {
+        console.error("Failed to fetch donation link data:", err);
+        setSearchStatus("error");
+      }
+    }, 300); // 300ms debounce
+
+    return () => {
+      clearTimeout(handler);
+    };
+  }, [searchLinkName]);
+
+  const handleLinkNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newName = e.target.value;
+    setSearchLinkName(newName);
+    if (searchStatus === "error") {
+      setSearchStatus("idle");
+    }
+  };
+
+  const handleGoToPage = () => {
+    if (searchStatus === "found") {
+      navigate(`/donate-me/${searchLinkName}`);
+    }
+  };
+
+  return (
+    <div
+      className="form-section w-full space-y-6 rounded-xl border border-config-form-border bg-config-form-bg p-6
+        shadow-xl md:p-8"
+    >
+      <h1 className="text-center text-3xl font-bold text-white">Find a Donation Page</h1>
+      <p className="mt-4 text-center text-gray-400">
+        The donation page you're looking for was not found. Please check the name and try again.
+      </p>
+      <div className="space-y-4">
+        <div>
+          <label htmlFor="link_name_search" className="mb-2 block text-sm font-semibold">
+            Donation Page Name
+          </label>
+          <input
+            type="text"
+            id="link_name_search"
+            name="link_name_search"
+            required
+            className="input w-full rounded-lg border border-config-input-border bg-config-input-bg text-white
+              placeholder-config-placeholder-text focus:border-custom-pink focus:outline-none"
+            value={searchLinkName}
+            onChange={handleLinkNameChange}
+            placeholder="e.g., my-streamer-name"
+          />
+          <div className="ml-2 mt-2 flex h-4 items-center text-xs">
+            {searchStatus === "checking" && <p className="text-gray-400">Checking...</p>}
+            {searchStatus === "found" && <p className="text-green-400">Donation page found!</p>}
+            {searchStatus === "notFound" && <p className="text-yellow-400">This donation page does not exist.</p>}
+            {searchStatus === "error" && <p className="text-red-400">An error occurred while searching.</p>}
+          </div>
+        </div>
+        <button
+          onClick={handleGoToPage}
+          disabled={searchStatus !== "found"}
+          className="btn w-full border-none bg-custom-pink bg-opacity-75 text-white transition-colors
+            hover:bg-custom-pink/50 disabled:bg-custom-pink/25 disabled:text-white"
+        >
+          Go to Donation Page
+        </button>
+      </div>
+    </div>
+  );
+};
 
 export const DonateMe = () => {
   const { publicKey, signTransaction } = useWallet();
@@ -67,8 +152,13 @@ export const DonateMe = () => {
   const validateSolAmount = () => {
     setSolAmountError("");
     const amount = parseFloat(solAmount);
-    if (isNaN(amount) || amount < MIN_SOL_AMOUNT) {
-      setSolAmountError(`Amount must be a number and at least ${MIN_SOL_AMOUNT} SOL.`);
+    const minAmount = donationLinkData?.min_donation_amount ?? MIN_SOL_AMOUNT;
+    if (isNaN(amount)) {
+      setSolAmountError("Donation amount must be a number.");
+      return false;
+    }
+    if (amount < minAmount) {
+      setSolAmountError(`The streamer has set the minimum donation amount to ${minAmount} SOL.`);
       return false;
     }
 
@@ -83,23 +173,18 @@ export const DonateMe = () => {
       return;
     }
 
-    const solAmountNum = parseFloat(solAmount);
-    if (solAmountNum < MIN_SOL_AMOUNT) {
-      setError(`❌ Minimum donation amount is ${MIN_SOL_AMOUNT} SOL`);
-      return;
-    }
-
     setIsLoading(true);
     setSuccess(false);
     setError(null);
     setTxSignature(null);
 
+    let donationId: string | null = null;
     try {
       console.log("Starting donation process...");
 
       // Step 1: Create donation and get transaction
       const response = await sendDonation({
-        amount_lamports: Math.floor(solAmountNum * 1_000_000_000),
+        amount_lamports: Math.floor(parseFloat(solAmount) * 1_000_000_000),
         donor_pubkey: publicKey.toString(),
         streamer_wallet: donationLinkData.streamer_wallet,
         streamer_token_mint: donationLinkData.streamer_token_mint,
@@ -109,7 +194,7 @@ export const DonateMe = () => {
       console.log("Donation created:", response);
 
       // Extract donation ID from response
-      const donationId = response.transaction.donation_id;
+      donationId = response.transaction.donation_id;
       if (!donationId) {
         throw new Error("No donation ID returned from server");
       }
@@ -162,18 +247,26 @@ export const DonateMe = () => {
     } catch (err: any) {
       console.error("Transaction error:", err);
 
+      // TODO: send a cancel event to the backend
       let errorMessage = "Transaction failed";
-      if (err.detail?.includes("not enabled for donations during the beta period")) {
-        errorMessage = "This token is not currently supported for donations. Thank you for your interest!";
-      } else if (err.message?.includes("User rejected")) {
-        errorMessage = "Transaction was cancelled by user";
+      // Handle known wallet adapter errors first
+      if (err.message?.includes("User rejected")) {
+        errorMessage = "Transaction cancelled";
+        if (donationId) {
+          console.log(`Cancelling donation ${donationId} on the backend.`);
+          await cancelDonation(donationId);
+        }
       } else if (err.message?.includes("insufficient funds")) {
         errorMessage = "Insufficient SOL balance";
       } else if (err.message?.includes("Blockhash not found")) {
         errorMessage = "Transaction expired - please try again";
-      } else if (err.detail) {
-        errorMessage = err.detail;
-      } else if (err.message) {
+      }
+      // Handle our custom API errors
+      else if (err.message?.includes("not enabled for donations during the beta period")) {
+        errorMessage = "This token is not currently supported for donations. Thank you for your interest!";
+      }
+      // Fallback to the error message if it exists
+      else if (err.message) {
         errorMessage = err.message;
       }
 
@@ -194,13 +287,7 @@ export const DonateMe = () => {
   if (pageError || !donationLinkData) {
     return (
       <div id="mainContent" className="container mx-auto max-w-2xl p-4 pt-8 md:p-8 md:pt-12">
-        <div
-          className="form-section w-full space-y-6 rounded-xl border border-config-form-border bg-config-form-bg p-6
-            shadow-xl md:p-8"
-        >
-          <h1 className="text-center text-3xl font-bold text-red-500">Error: Page Not Found</h1>
-          <p className="mt-4 text-center text-gray-400">{pageError || "This donation page could not be found."}</p>
-        </div>
+        <DonationPageFinder initialLinkName={linkName} />
       </div>
     );
   }
@@ -275,7 +362,7 @@ export const DonateMe = () => {
               value={solAmount}
               onChange={(e) => setSolAmount(e.target.value)}
               onBlur={validateSolAmount}
-              placeholder={`Minimum ${MIN_SOL_AMOUNT} SOL`}
+              placeholder={`Minimum ${donationLinkData?.min_donation_amount ?? MIN_SOL_AMOUNT} SOL`}
             />
             {solAmountError && <div className="ml-1 mt-1 text-xs text-red-400">{solAmountError}</div>}
           </div>
