@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -28,6 +30,7 @@ class DonationRepository:
 
     async def update(self, donation: Donation) -> Donation:
         """Update an existing donation."""
+        donation.updated_at = datetime.now(timezone.utc)
         self.session.add(donation)
         await self.session.commit()
         await self.session.refresh(donation)

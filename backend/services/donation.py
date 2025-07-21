@@ -1,5 +1,4 @@
 import logging
-from datetime import datetime
 
 from fastapi import Depends, HTTPException
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -55,7 +54,7 @@ class DonationService:
         """Get all donations with a specific state."""
         return await self.repo.get_by_state(state.value)
 
-    def create_donation_transaction(self, donation: Donation) -> dict:
+    async def create_donation_transaction(self, donation: Donation) -> dict:
         """Create a Solana transaction for the donation."""
         try:
             # Create memo with donation ID for tracking
@@ -65,8 +64,11 @@ class DonationService:
             if donation.lamports_in is None:
                 raise ValueError("Donation amount is required")
 
-            transaction_data = self.solana_service.create_donation_transaction(
-                donor_pubkey=donation.donor_pubkey, amount_lamports=donation.lamports_in, memo=memo
+            transaction_data = await self.solana_service.create_donation_transaction(
+                donor_pubkey=donation.donor_pubkey,
+                streamer_wallet=donation.streamer_wallet,
+                amount_lamports=donation.lamports_in,
+                memo=memo,
             )
 
             # Include donation ID in the response
@@ -79,7 +81,32 @@ class DonationService:
             logger.error(f"Error creating transaction for donation {donation.id}: {e}")
             raise
 
-    async def update_donation_signature(self, donation_id: str, signature: str) -> Donation | None:
+    async def cancel_donation(self, donation_id: str) -> Donation | None:
+        """Update a donation state to CANCELLED."""
+        try:
+            donation = await self.repo.get_by_id(donation_id)
+            if not donation:
+                logger.error(f"Donation {donation_id} not found for cancellation")
+                raise HTTPException(status_code=404, detail="Donation not found")
+
+            # Only pending donations can be cancelled.
+            if donation.state != DonationState.PENDING:
+                logger.warning(
+                    f"Attempted to cancel donation {donation_id} which is already in state '{donation.state}'."
+                )
+                return donation
+
+            donation.state = DonationState.CANCELLED
+            updated_donation = await self.repo.update(donation)
+            logger.info(f"Updated donation {donation_id} state to CANCELLED")
+
+            return updated_donation
+
+        except Exception as e:
+            logger.error(f"Error cancelling donation {donation_id}: {e}")
+            raise
+
+    async def update_donation_with_signature(self, donation_id: str, signature: str) -> Donation | None:
         """Update a donation with the transaction signature after user signs it."""
         try:
             # Get the donation
@@ -91,7 +118,6 @@ class DonationService:
             # Update the donation with signature and change state to SIGNED
             donation.sig_in = signature
             donation.state = DonationState.SIGNED
-            donation.updated_at = datetime.utcnow()
 
             # Save to database
             updated_donation = await self.repo.update(donation)

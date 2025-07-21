@@ -10,9 +10,10 @@ from sqlmodel import Field, SQLModel
 class DonationState(str, Enum):
     PENDING = "pending"
     SIGNED = "signed"
-    RECEIVED = "received"
+    CONFIRMED = "confirmed"
     SETTLED = "settled"
     FAILED = "failed"
+    CANCELLED = "cancelled"
 
 
 class Donation(SQLModel, table=True):
@@ -29,11 +30,10 @@ class Donation(SQLModel, table=True):
     # Amounts in lamports
     lamports_in: int | None = Field(default=None)
     lamports_streamer: int | None = Field(default=None)
-    lamports_fee_est: int | None = Field(default=None)
 
     # Transaction signatures
-    sig_in: str | None = Field(default=None, max_length=88)  # Base58 signature
-    sig_out: str | None = Field(default=None, max_length=88)  # Base58 signature
+    sig_in: str | None = Field(default=None, max_length=88)  # User's main donation tx
+    sig_out: str | None = Field(default=None, max_length=88)  # Platform's streamer token burn tx
 
     # State tracking
     state: DonationState = Field(default=DonationState.PENDING, index=True)

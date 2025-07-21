@@ -1,4 +1,3 @@
-import asyncio
 import logging
 import traceback
 from contextlib import asynccontextmanager
@@ -8,13 +7,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy.orm import sessionmaker
-from sqlmodel.ext.asyncio.session import AsyncSession
 
-from .db.session import engine
 from .routes import auth, chat, donation, donation_link, token_info
-from .services.chain_watcher import ChainWatcherService
-from .services.donation_worker import DonationWorkerService
 from .settings import get_settings
 
 load_dotenv()
@@ -36,48 +30,11 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Handle application startup and shutdown."""
-    watcher_task = None
-    worker_task = None
-    donation_worker = None
-
     # Startup
     logger.info("🚀 Starting up application...")
-
-    # Start chain watcher
-    db_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)()
-    chain_watcher = ChainWatcherService(db_session)
-    watcher_task = asyncio.create_task(chain_watcher.watch_transactions())
-    logger.info("🔗 Chain watcher started successfully!")
-
-    # Start donation worker
-    donation_worker = DonationWorkerService(db_session)
-    worker_task = asyncio.create_task(donation_worker.start_worker())
-    logger.info("💰 Donation worker started successfully!")
-
     yield
-
     # Shutdown
     logger.info("🛑 Shutting down application...")
-
-    # Stop donation worker
-    if donation_worker:
-        await donation_worker.stop_worker()
-
-    if worker_task:
-        worker_task.cancel()
-        try:
-            await worker_task
-        except asyncio.CancelledError:
-            logger.info("💰 Donation worker stopped")
-
-    # Stop chain watcher
-    if watcher_task:
-        watcher_task.cancel()
-        try:
-            await watcher_task
-        except asyncio.CancelledError:
-            logger.info("🔗 Chain watcher stopped")
-
     logger.info("✅ Application shutdown complete!")
 
 
@@ -100,6 +57,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Routers
 app.include_router(donation_link.router)
 app.include_router(token_info.router)
 app.include_router(donation.router)
@@ -109,8 +67,7 @@ app.include_router(chat.router)
 
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
-    logger.warning(f"HTTPException caught: {exc.status_code} - {exc.detail}")
-
+    logger.warning(f"HTTPException: {exc.status_code} - {exc.detail}")
     return JSONResponse(status_code=exc.status_code, content={"message": exc.detail})
 
 
