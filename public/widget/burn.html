@@ -443,8 +443,8 @@
       async function fetchTokenSupply() {
         if (!tokenAddress) return;
         try {
-          // const response = await fetch(`https://api.streamdotfun.com/v1/token-info/token-supply/${tokenAddress}`);
-          const response = await fetch(`http://localhost:8000/token-info/token-supply/${tokenAddress}`);
+          // const response = await fetch(`http://localhost:8000/token-info/token-supply/${tokenAddress}`);
+          const response = await fetch(`https://api.streamdotfun.com/v1/token-info/token-supply/${tokenAddress}`);
           const data = await response.json();
 
           if (!response.ok) {
