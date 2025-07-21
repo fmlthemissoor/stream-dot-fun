@@ -6,7 +6,7 @@ import { SolanaWalletProvider } from "./components/wallet/SolanaWalletProvider";
 import { WithNavbar } from "./components/WithNavbar";
 import { WithPulsatingSpheres } from "./components/WithPulsatingSpheres";
 import { useWidgetBackground } from "./hooks/useWidgetBackground";
-import { BurnGoals } from "./pages/configure/BurnGoals";
+// import { BurnGoals } from "./pages/configure/BurnGoals";
 import { Chat } from "./pages/configure/Chat";
 import { ConfigureDonateMe } from "./pages/configure/ConfigureDonateMe";
 import { MarketCap } from "./pages/configure/MarketCap";
@@ -28,7 +28,7 @@ const AppContent = () => {
           <Route path="/" element={<Landing />} />
           <Route path="/configure/market-cap" element={<MarketCap />} />
           <Route path="/configure/chat" element={<Chat />} />
-          <Route path="/configure/burn-goals" element={<BurnGoals />} />
+          {/* <Route path="/configure/burn-goals" element={<BurnGoals />} /> */}
           {/* <Route path="/configure/subathon" element={<Subathon />} /> */}
           <Route
             path="/configure/donations"
