@@ -130,6 +130,8 @@ services:
     restart: always
     depends_on:
       - redis
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
 
   chain-watcher:
     image: ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-chain-watcher:prod
@@ -150,6 +152,8 @@ services:
     depends_on:
       - db
       - redis
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
 
 volumes:
   postgres_data:
