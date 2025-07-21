@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { FaCheck } from "react-icons/fa";
 import { PreviewCard } from "../../components/configure/PreviewCard";
 import { WidgetUrlSection } from "../../components/configure/WidgetUrlSection";
-import { ConfigureSubMenu } from "../../components/configure/ConfigureSubMenu";
 import { ColorPresetName, marketCapColorPresets } from "../../constants/color";
 import { formatCurrency } from "../../utils/currency";
 
