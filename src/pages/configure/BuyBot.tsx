@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FaCheck, FaPause, FaPlay } from "react-icons/fa";
 import { PreviewCard } from "../../components/configure/PreviewCard";
 import { WidgetUrlSection } from "../../components/configure/WidgetUrlSection";
-import { ConfigureSubMenu } from "../../components/configure/ConfigureSubMenu";
 import { audioPresets } from "../../constants/audio";
 import { buyBotColorPresets } from "../../constants/color";
 import { DEFAULT_PREVIEW_GIF_URL, GIF_URL_MAP } from "../../constants/gifs";
@@ -10,7 +9,7 @@ import { DEFAULT_PREVIEW_GIF_URL, GIF_URL_MAP } from "../../constants/gifs";
 const colorPresets = Object.entries(buyBotColorPresets).map(([id, colors]) => ({
   id,
   name: id.charAt(0).toUpperCase() + id.slice(1),
-  colors: [colors.walletAddress, colors.actionWord, colors.buyAmount],
+  colors,
 }));
 
 const audioOptions = [
@@ -252,15 +251,11 @@ export const BuyBot = () => {
       setTimeout(() => setCopyButtonText("📋 Copy"), 2000);
     } catch (err) {
       console.error("Failed to copy: ", err);
-      setCopyButtonText("❌ Failed");
-      setTimeout(() => setCopyButtonText("📋 Copy"), 2000);
     }
   };
 
-  const filteredGifOptions = useMemo(() => {
-    if (currentGifCategory === "All") {
-      return gifOptions;
-    }
+  const filteredGifs = useMemo(() => {
+    if (currentGifCategory === "All") return gifOptions;
     return gifOptions.filter((gif) => gif.category === currentGifCategory);
   }, [currentGifCategory]);
 
@@ -449,7 +444,7 @@ export const BuyBot = () => {
               className="grid max-h-[33.5rem] grid-cols-2 gap-4 overflow-y-auto rounded-lg border
                 border-config-input-border p-2 sm:grid-cols-4"
             >
-              {filteredGifOptions.map((gif) => {
+              {filteredGifs.map((gif) => {
                 const isSelected = selectedGifForTier.includes(gif.id);
                 return (
                   <div
@@ -624,12 +619,12 @@ export const BuyBot = () => {
                 <div
                   className="relative z-10 px-2 text-center text-base font-semibold sm:text-2xl md:text-lg lg:text-xl"
                 >
-                  <div className="mb-0.5" style={{ color: previewTextColors?.[0] }}>
+                  <div className="mb-0.5" style={{ color: previewTextColors?.walletAddress }}>
                     {previewTexts.traderName}
                   </div>
                   <div>
-                    <span style={{ color: previewTextColors?.[1] }}>{previewTexts.actionText}</span>{" "}
-                    <span style={{ color: previewTextColors?.[2] }}>{previewTexts.buyAmountText}</span>
+                    <span style={{ color: previewTextColors?.actionWord }}>{previewTexts.actionText}</span>{" "}
+                    <span style={{ color: previewTextColors?.buyAmount }}>{previewTexts.buyAmountText}</span>
                   </div>
                 </div>
               </div>
