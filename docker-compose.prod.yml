@@ -92,7 +92,7 @@ services:
       - .env
     environment:
       - ENVIRONMENT=prod
-      - WORKERS=1
+      - WORKERS=2
       - PYTHONUNBUFFERED=1
       - REDIS_URL=redis://redis:6379/0
       - POSTGRES_PASSWORD_FILE=/run/secrets/db-password
@@ -100,7 +100,7 @@ services:
       - DATABASE_URL=postgresql://postgres:<password>@db:5432/streamdotfun-postgres
     deploy:
       mode: replicated
-      replicas: 1
+      replicas: 3
     restart: always
     depends_on:
       db:
@@ -136,14 +136,20 @@ services:
     container_name: chain-watcher
     volumes:
       - ./workers/chain_watcher:/app
+    secrets:
+      - db-password
     env_file:
       - .env
     environment:
       - PYTHONDONTWRITEBYTECODE=1
       - PYTHONUNBUFFERED=1
+      - REDIS_URL=redis://redis:6379/0
+      - POSTGRES_PASSWORD_FILE=/run/secrets/db-password
+      - DATABASE_URL=postgresql://postgres:<password>@db:5432/streamdotfun-postgres
     restart: always
     depends_on:
       - db
+      - redis
 
 volumes:
   postgres_data:

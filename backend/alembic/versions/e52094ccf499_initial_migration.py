@@ -1,8 +1,8 @@
 """Initial migration
 
-Revision ID: f728cb3840e9
+Revision ID: e52094ccf499
 Revises:
-Create Date: 2025-07-12 13:51:20.552674
+Create Date: 2025-07-20 19:20:06.073477
 
 """
 
@@ -13,7 +13,7 @@ import sqlmodel
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = "f728cb3840e9"
+revision: str = "e52094ccf499"
 down_revision: Union[str, None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -29,11 +29,12 @@ def upgrade() -> None:
         sa.Column("streamer_token_mint", sqlmodel.sql.sqltypes.AutoString(length=44), nullable=False),
         sa.Column("lamports_in", sa.Integer(), nullable=True),
         sa.Column("lamports_streamer", sa.Integer(), nullable=True),
-        sa.Column("lamports_fee_est", sa.Integer(), nullable=True),
         sa.Column("sig_in", sqlmodel.sql.sqltypes.AutoString(length=88), nullable=True),
         sa.Column("sig_out", sqlmodel.sql.sqltypes.AutoString(length=88), nullable=True),
         sa.Column(
-            "state", sa.Enum("PENDING", "SIGNED", "RECEIVED", "SETTLED", "FAILED", name="donationstate"), nullable=False
+            "state",
+            sa.Enum("PENDING", "SIGNED", "CONFIRMED", "SETTLED", "FAILED", "CANCELLED", name="donationstate"),
+            nullable=False,
         ),
         sa.Column("message", sqlmodel.sql.sqltypes.AutoString(length=255), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
@@ -51,6 +52,8 @@ def upgrade() -> None:
         sa.Column("streamer_wallet", sqlmodel.sql.sqltypes.AutoString(length=44), nullable=False),
         sa.Column("streamer_token_mint", sqlmodel.sql.sqltypes.AutoString(length=44), nullable=False),
         sa.Column("streamer_token_name", sqlmodel.sql.sqltypes.AutoString(length=50), nullable=False),
+        sa.Column("min_donation_amount", sa.Float(), nullable=False),
+        sa.Column("is_migrated", sa.Boolean(), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("id"),

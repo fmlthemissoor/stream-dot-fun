@@ -90,16 +90,20 @@ services:
     volumes:
       - ./backend:/app/backend
       - ./workers:/app/workers
+    secrets:
+      - db-password
     env_file:
       - .env
     environment:
       - PYTHONDONTWRITEBYTECODE=1
       - PYTHONUNBUFFERED=1
+      - REDIS_URL=redis://redis:6379/0
       - POSTGRES_PASSWORD_FILE=/run/secrets/db-password
       # <user>:<password>@<host>:<port>/<database>
       - DATABASE_URL=postgresql://postgres:<password>@db:5432/streamdotfun-postgres
     depends_on:
       - db
+      - redis
 
   redis:
     image: redis:7-alpine

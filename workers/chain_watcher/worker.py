@@ -1,17 +1,19 @@
 import asyncio
+import json
 import logging
-import re
-from datetime import datetime, timezone
 
+import redis.asyncio as redis
+from solana.rpc.commitment import Confirmed
 from solana.rpc.websocket_api import connect
-from solders.pubkey import Pubkey
-from solders.rpc.config import RpcTransactionLogsFilterMentions
+from solders.signature import Signature
 from sqlalchemy.orm import sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from backend.db.session import engine
-from backend.models.donation import DonationState
+from backend.models.donation import Donation, DonationState
 from backend.repositories.donation import DonationRepository
+from backend.services.audio import AudioService
+from backend.services.streamer_token_burn import StreamerTokenBurnService
 from backend.settings import get_settings
 
 # Configure logging
@@ -22,152 +24,162 @@ settings = get_settings()
 
 
 class ChainWatcherService:
-    def __init__(self, db_session):
-        self.dev_wallet = Pubkey.from_string(settings.DEV_WALLET_ADDRESS)
-        # Convert HTTP RPC URL to WebSocket URL
+    def __init__(self, db_session: AsyncSession):
         self.ws_url = settings.SOLANA_RPC_URL.replace("http", "ws")
-        # Database session and repository
         self.db_session = db_session
         self.donation_repo = DonationRepository(db_session)
+        self.burn_service = StreamerTokenBurnService(db_session)
+        self.audio_service = AudioService()
+        self.redis_client = redis.from_url(settings.REDIS_URL, decode_responses=True)
 
-    async def watch_transactions(self):
-        """Watch for incoming transactions to the dev wallet via WebSocket."""
-        logger.info(f"Starting chain watcher for wallet: {settings.DEV_WALLET_ADDRESS}")
-        logger.info(f"Connecting to Solana WebSocket at {self.ws_url}")
+    async def poll_and_process_donations(self):
+        """Periodically poll the database and process signed donations sequentially."""
+        logger.info("Starting chain watcher poll (sequential processing)...")
+        while True:
+            try:
+                # 1. Poll for all signed donations
+                signed_donations = await self.donation_repo.get_by_state(DonationState.SIGNED.value)
 
-        async with connect(self.ws_url) as websocket:
-            # Subscribe to transaction logs that mention our dev wallet
-            await websocket.logs_subscribe(
-                RpcTransactionLogsFilterMentions(self.dev_wallet),
-                "confirmed",
-            )
-            logger.info(f"Subscribed to transaction logs mentioning {settings.DEV_WALLET_ADDRESS}")
+                if signed_donations:
+                    logger.info(f"Found {len(signed_donations)} signed donations to process.")
 
-            async for msg_list in websocket:
-                try:
-                    for msg in msg_list:
-                        try:
-                            # Check if this is a log notification
-                            if hasattr(msg, "result") and hasattr(msg.result, "value"):
-                                log_info = msg.result.value
-                                logger.info(f"Transaction detected: {log_info.signature}")
+                    # 2. Process them one by one in a simple loop
+                    for donation in signed_donations:
+                        await self._process_signed_donation(donation)
 
-                                # Look for memo in the logs
-                                await self._process_transaction_logs(log_info.logs, str(log_info.signature))
+                # 3. Wait before polling again
+                await asyncio.sleep(1)
 
-                        except AttributeError:
-                            logger.debug("Received a non-log message, skipping.")
-                            continue
-                except Exception as e:
-                    logger.error(f"Error processing websocket message: {e}")
+            except Exception as e:
+                logger.error(f"Error in chain watcher polling loop: {e}", exc_info=True)
+                await asyncio.sleep(30)  # Wait longer on error
 
-    async def _process_transaction_logs(self, logs: list[str], signature: str):
-        """Process transaction logs to extract memo data"""
+    async def _process_signed_donation(self, donation: Donation):
+        """Process a single signed donation: wait for confirmation, then trigger next steps."""
+        logger.info(f"Processing signed donation {donation.id} with signature {donation.sig_in}")
+
+        # This check provides robustness in case the worker is ever scaled horizontally
+        if donation.state != DonationState.SIGNED:
+            logger.warning(f"Donation {donation.id} is no longer in SIGNED state ({donation.state}). Skipping.")
+            return
+
+        # 1. Wait for the user's transaction to be confirmed
+        if not donation.sig_in:
+            logger.error(f"Donation {donation.id} is signed but has no signature. Skipping.")
+            return
+
+        confirmed = await self._wait_for_signature_confirmation(donation.sig_in)
+        if not confirmed:
+            logger.error(f"Transaction {donation.sig_in} for donation {donation.id} failed or timed out.")
+            donation.state = DonationState.FAILED
+            await self.donation_repo.update(donation)
+            return
+
+        logger.info(f"User transaction {donation.sig_in} for donation {donation.id} is confirmed.")
+        donation.state = DonationState.CONFIRMED
+        await self.donation_repo.update(donation)
+
+        # 2. Trigger the platform-paid streamer token swap-and-burn
+        # The donation has 10% of its value in the platform wallet for this
+        if donation.lamports_in is None:
+            logger.error(f"Confirmed donation {donation.id} has no lamports_in value. Cannot burn.")
+            return
+        burn_amount_lamports = int(donation.lamports_in * 0.1)
+
+        success, burn_signature = await self.burn_service.swap_and_burn_streamer_token(
+            donation.streamer_token_mint, burn_amount_lamports
+        )
+
+        # Store the burn signature regardless of outcome for debugging.
+        donation.sig_out = burn_signature[:88] if burn_signature else None
+
+        if not success:
+            logger.error(f"Failed to burn streamer token for donation {donation.id}. Signature/Error: {burn_signature}")
+            donation.state = DonationState.FAILED
+            await self.donation_repo.update(donation)
+
+        else:
+            logger.info(f"Successfully submitted streamer token burn for donation {donation.id}. Tx: {burn_signature}")
+            # 3. Mark donation as SETTLED and notify the streamer
+            donation.state = DonationState.SETTLED
+            await self.donation_repo.update(donation)
+            logger.info(f"Donation {donation.id} is fully settled.")
+
+        await self._notify_streamer(donation)
+
+    async def _wait_for_signature_confirmation(self, signature: str) -> bool:
+        """Wait for a transaction signature to be confirmed using WebSockets."""
         try:
-            for log in logs:
-                # Look for memo program logs with the format: Program log: Memo (len XX): "memo_content"
-                if "Program log: Memo" in log and "donation:" in log:
-                    logger.info(f"Found memo log: {log}")
+            signature_obj = Signature.from_string(signature)
+            async with connect(self.ws_url) as websocket:
+                await websocket.signature_subscribe(signature_obj, Confirmed)
+                # First message is subscription confirmation
+                await asyncio.wait_for(websocket.recv(), timeout=60.0)
+                # Second message is the result
+                response = await asyncio.wait_for(websocket.recv(), timeout=120.0)
 
-                    # Extract the memo content from quotes
-                    # Format: Program log: Memo (len 45): "donation:678e73cf-7934-4249-a9ef-6ac35522963a"
-                    start_quote = log.find('"')
-                    end_quote = log.rfind('"')
-
-                    if start_quote != -1 and end_quote != -1 and start_quote < end_quote:
-                        memo_content = log[start_quote + 1 : end_quote]
-                        logger.info(f"Extracted memo content: {memo_content}")
-
-                        # Extract donation ID
-                        donation_id = self._extract_donation_id_from_memo(memo_content)
-                        if donation_id:
-                            print(f"🎯 Found donation ID: {donation_id}")
-                            logger.info(f"Found donation ID: {donation_id}")
-
-                            # Update donation status in database
-                            await self._update_donation_status(donation_id, signature)
-
-        except Exception as e:
-            logger.error(f"Error processing transaction logs: {e}")
-
-    async def _update_donation_status(self, donation_id: str, signature: str):
-        """Update donation status from SIGNED to RECEIVED and verify signature"""
-        try:
-            # Get the donation from database
-            donation = await self.donation_repo.get_by_id(donation_id)
-            if not donation:
-                logger.warning(f"Donation not found for ID: {donation_id}")
-                return
-
-            # Check if donation is in SIGNED state (should be updated with signature first)
-            if donation.state == DonationState.SIGNED:
-                # Verify the signature matches what we stored
-                if donation.sig_in == signature:
-                    logger.info(f"Signature verified for donation {donation_id}")
-
-                    # Update donation state to RECEIVED
-                    donation.state = DonationState.RECEIVED
-                    donation.updated_at = datetime.now(timezone.utc)
-                    await self.donation_repo.update(donation)
-
-                    print(f"✅ Updated donation {donation_id} status to RECEIVED with verified signature {signature}")
-                    logger.info(
-                        f"Updated donation {donation_id} status to RECEIVED with verified signature {signature}"
-                    )
-                else:
-                    logger.warning(
-                        f"Signature mismatch for donation {donation_id}. Expected: {donation.sig_in}, Got: {signature}"
-                    )
-
-            elif donation.state == DonationState.PENDING:
-                # For backward compatibility, handle donations that haven't been updated with signature yet
-                logger.info(f"Donation {donation_id} is still pending, updating with signature and setting to RECEIVED")
-                donation.state = DonationState.RECEIVED
-                donation.sig_in = signature
-                donation.updated_at = datetime.now(timezone.utc)
-                await self.donation_repo.update(donation)
-
-                print(f"✅ Updated donation {donation_id} status to RECEIVED with signature {signature}")
-                logger.info(f"Updated donation {donation_id} status to RECEIVED with signature {signature}")
-
+            # Check if the transaction was successful
+            if response[0].result.value.err is None:
+                logger.info(f"Signature {signature} confirmed successfully.")
+                return True
             else:
-                logger.info(
-                    f"Donation {donation_id} is not in SIGNED or PENDING state, current state: {donation.state}"
-                )
+                logger.error(f"Transaction failed for signature {signature}: {response[0].result.value.err}")
+                return False
+
+        except asyncio.TimeoutError:
+            logger.warning(f"Timeout waiting for confirmation of signature {signature}.")
+            return False
 
         except Exception as e:
-            logger.error(f"Error updating donation status for {donation_id}: {e}")
+            logger.error(f"Error in signature subscription for {signature}: {e}", exc_info=True)
+            return False
 
-    def _extract_donation_id_from_memo(self, memo_data: str) -> str | None:
-        """Extract donation ID from memo string"""
+    async def _notify_streamer(self, donation: Donation):
+        """Send notification to the streamer's widget about the successful donation."""
         try:
-            # Look for donation:UUID pattern
-            match = re.search(r"donation:([a-f0-9-]{36})", memo_data)
-            if match:
-                return match.group(1)
-            return None
+            room_id = donation.streamer_token_mint
+            channel = f"donations:{room_id}"
+            audio_data = None
+            if donation.message and donation.message.strip():
+                try:
+                    audio_data = self.audio_service.generate_audio_base64(donation.message)
+                except Exception as e:
+                    logger.error(f"Error generating audio for donation {donation.id}: {e}")
+
+            notification_data = {
+                "donor_pubkey": donation.donor_pubkey,
+                "amount_lamports": donation.lamports_in,
+                "message": donation.message,
+                "audio": audio_data,
+            }
+            await self.redis_client.publish(channel, json.dumps(notification_data))
+            logger.info(f"Sent notification to channel {channel} for donation {donation.id}")
 
         except Exception as e:
-            logger.error(f"Error extracting donation ID from memo: {e}")
-            return None
+            logger.error(f"Error sending donation notification: {e}")
+
+    async def close(self):
+        await self.burn_service.close()
+        self.audio_service.close()
+        await self.redis_client.close()
 
 
 async def main():
     """Main worker loop to run the ChainWatcherService."""
     logger.info("Initializing chain watcher worker...")
-    while True:
-        try:
-            # Use an async generator for the session, which handles creation and teardown
-            db_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)()
+    watcher = None
+    try:
+        db_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)()
+        watcher = ChainWatcherService(db_session)
+        await watcher.poll_and_process_donations()
 
-            watcher = ChainWatcherService(db_session)
-            # This will run until the websocket connection is lost, at which point
-            # the `async with` block in watch_transactions will exit.
-            await watcher.watch_transactions()
+    except Exception as e:
+        logger.critical(f"Chain watcher main loop crashed: {e}", exc_info=True)
 
-        except Exception as e:
-            logger.error(f"Unrecoverable error in watcher service: {e}. Restarting in 10 seconds...")
-            await asyncio.sleep(10)
+    finally:
+        if watcher:
+            await watcher.close()
+        logger.info("Chain watcher worker has shut down.")
 
 
 if __name__ == "__main__":

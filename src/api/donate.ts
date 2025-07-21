@@ -30,3 +30,12 @@ export const updateDonationSignature = async (donationId: string, signature: str
     handleApiError(error);
   }
 };
+
+export const cancelDonation = async (donationId: string) => {
+  try {
+    const response = await axios.post(`${API_URL}/donations/${donationId}/cancel`);
+    return response.data;
+  } catch (error) {
+    handleApiError(error);
+  }
+};

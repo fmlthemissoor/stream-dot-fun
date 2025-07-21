@@ -38,6 +38,7 @@ const AppContent = () => {
               </BetaAuthWall>
             }
           />
+          <Route path="/donate-me" element={<DonateMe />} />
           <Route path="/donate-me/:linkName" element={<DonateMe />} />
         </Route>
       </Route>

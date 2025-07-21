@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -36,6 +38,7 @@ class TokenInfoRepository:
 
     async def update(self, token_info: TokenInfo) -> TokenInfo:
         """Update an existing token info entry."""
+        token_info.updated_at = datetime.now(timezone.utc)
         self.session.add(token_info)
         await self.session.commit()
         await self.session.refresh(token_info)
