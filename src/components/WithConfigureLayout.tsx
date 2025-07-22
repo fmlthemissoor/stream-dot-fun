@@ -5,6 +5,7 @@ import { ConfigureSubMenu } from "./configure/ConfigureSubMenu";
 
 export const WithConfigureLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
 
   // Prevent body scroll when sidebar is open on small screens
   useEffect(() => {
@@ -22,7 +23,7 @@ export const WithConfigureLayout = () => {
     <div className="min-h-screen bg-black font-sans text-white">
       {/* Hamburger menu for small screens, hidden when sidebar is open */}
       <button
-        className={`fixed left-4 top-4 z-40 flex items-center justify-center text-white focus:outline-none md:hidden ${
+        className={`fixed left-6 top-6 z-40 flex items-center justify-center text-white focus:outline-none md:hidden ${
           sidebarOpen ? "pointer-events-none opacity-0" : "opacity-100" }`}
         onClick={() => setSidebarOpen(true)}
         aria-label="Open sidebar"
@@ -40,18 +41,18 @@ export const WithConfigureLayout = () => {
         <ConfigureSubMenu open={sidebarOpen} onClose={() => setSidebarOpen(false)} isMobile={true} />
       </div>
       <div className="hidden md:block" id="configure-sidebar">
-        <ConfigureSubMenu />
+        <ConfigureSubMenu isCollapsed={isCollapsed} setIsCollapsed={setIsCollapsed} />
       </div>
       {/* Main content: center on small screens if sidebar closed, left margin for sidebar on md+ */}
       <main
-        className={`relative z-10 flex min-h-screen flex-col items-center justify-center transition-all duration-200 ${
-          sidebarOpen ? "pointer-events-none h-screen select-none overflow-hidden blur-sm" : "" } pt-16
-          md:pointer-events-auto md:ml-64 md:block md:h-auto md:select-auto md:items-start md:justify-start
-          md:overflow-auto md:pt-0 md:blur-0`}
+        className={`relative z-10 flex min-h-screen flex-col items-center pt-16 transition-all duration-300
+          md:pointer-events-auto md:block md:h-auto md:select-auto md:items-start md:overflow-auto md:pt-0 ${
+          sidebarOpen ? "pointer-events-none h-screen select-none overflow-hidden" : "" }
+          ${isCollapsed ? "md:ml-20" : "md:ml-64"}`}
       >
         <div
-          className={`w-full ${sidebarOpen ? "pointer-events-none blur-sm" : "mx-auto max-w-3xl"} md:pointer-events-auto
-            md:mx-0 md:max-w-none md:blur-0`}
+          className={`w-full ${sidebarOpen ? "pointer-events-none" : "mx-auto max-w-3xl"} md:pointer-events-auto md:mx-0
+            md:max-w-none`}
         >
           <Outlet />
         </div>

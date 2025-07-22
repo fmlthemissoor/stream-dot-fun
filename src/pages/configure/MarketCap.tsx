@@ -69,8 +69,10 @@ export const MarketCap = () => {
     };
   }, [goals]);
 
+  const validation = useMemo(() => validateInputs(), [validateInputs]);
+
   useEffect(() => {
-    const { isValid, errorMessages } = validateInputs();
+    const { isValid, errorMessages } = validation;
     const canGenerateUrl = tokenAddress.trim() && isValid;
 
     if (canGenerateUrl) {
@@ -101,7 +103,7 @@ export const MarketCap = () => {
       }
       setGeneratedUrl(message);
     }
-  }, [tokenAddress, goals, selectedColorPresetId, addBackgroundOpacity, validateInputs]);
+  }, [tokenAddress, goals, selectedColorPresetId, addBackgroundOpacity, validation]);
 
   const copyToClipboard = async () => {
     try {
@@ -166,12 +168,12 @@ export const MarketCap = () => {
   return (
     <>
       <div
-        className="container mx-auto flex max-w-7xl flex-col items-start p-4 pt-8 md:p-8 md:pt-12 xl:grid xl:grid-cols-3
-          xl:gap-x-10"
+        className="container mx-auto mb-24 flex max-w-7xl flex-col items-start p-4 pt-8 lg:p-8 lg:pt-12 2xl:grid
+          2xl:grid-cols-3 2xl:gap-x-10"
       >
         <div
           className="form-section order-2 mt-6 w-full space-y-8 rounded-xl border border-config-form-border
-            bg-config-form-bg p-6 shadow-xl md:mt-10 md:p-8 xl:order-1 xl:col-span-2 xl:mt-0"
+            bg-config-form-bg p-6 shadow-xl lg:mt-10 lg:p-8 2xl:order-1 2xl:col-span-2 2xl:mt-0"
         >
           <h1 className="text-center text-3xl font-bold text-white">Market Cap Widget Configuration</h1>
 
@@ -219,6 +221,13 @@ export const MarketCap = () => {
                   </div>
                 </div>
               ))}
+              {!validation.isValid && validation.errorMessages.find((m) => m.toLowerCase().includes("goal")) && (
+                <label className="label">
+                  <span className="label-text-alt ml-2 text-base text-rose-500">
+                    {validation.errorMessages.find((m) => m.toLowerCase().includes("goal"))}
+                  </span>
+                </label>
+              )}
             </div>
           </div>
 
@@ -263,8 +272,8 @@ export const MarketCap = () => {
         </div>
 
         <div
-          className="order-1 mt-6 grid w-full grid-cols-1 gap-6 md:grid-cols-2 md:gap-10 xl:sticky xl:top-8 xl:order-2
-            xl:col-span-1 xl:mt-0 xl:flex xl:flex-col xl:gap-4"
+          className="order-1 mt-6 grid w-full grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-10 2xl:sticky 2xl:top-8
+            2xl:order-2 2xl:col-span-1 2xl:mt-0 2xl:flex 2xl:flex-col 2xl:gap-4"
         >
           <PreviewCard title="Preview">
             <div

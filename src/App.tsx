@@ -7,11 +7,11 @@ import { WithNavbar } from "./components/WithNavbar";
 import { WithConfigureLayout } from "./components/WithConfigureLayout";
 import { WithPulsatingSpheres } from "./components/WithPulsatingSpheres";
 import { useWidgetBackground } from "./hooks/useWidgetBackground";
-// import { BurnGoals } from "./pages/configure/BurnGoals";
+import { BurnGoals } from "./pages/configure/BurnGoals";
 import { Chat } from "./pages/configure/Chat";
 import { ConfigureDonateMe } from "./pages/configure/ConfigureDonateMe";
 import { MarketCap } from "./pages/configure/MarketCap";
-// import { Subathon } from "./pages/configure/Subathon";
+import { Subathon } from "./pages/configure/Subathon";
 import { DonateMe } from "./pages/DonateMe";
 import { Home } from "./pages/Home";
 import { BuyBot } from "./pages/configure/BuyBot";
@@ -34,9 +34,8 @@ const AppContent = () => {
           <Route path="/configure/buy-bot" element={<BuyBot />} />
           <Route path="/configure/market-cap" element={<MarketCap />} />
           <Route path="/configure/chat" element={<Chat />} />
-          <Route path="/configure/donations" element={<ConfigureDonateMe />} />
-          {/* <Route path="/configure/burn-goals" element={<BurnGoals />} /> */}
-          {/* <Route path="/configure/subathon" element={<Subathon />} /> */}
+          <Route path="/configure/burn" element={<BurnGoals />} />
+          <Route path="/configure/subathon" element={<Subathon />} />
           <Route
             path="/configure/donations"
             element={

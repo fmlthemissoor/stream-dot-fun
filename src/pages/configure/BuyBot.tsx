@@ -262,12 +262,12 @@ export const BuyBot = () => {
   return (
     <>
       <div
-        className="container mx-auto flex max-w-7xl flex-col items-start p-4 pt-8 md:p-8 md:pt-12 xl:grid xl:grid-cols-3
-          xl:gap-10"
+        className="container mx-auto mb-24 mt-6 flex max-w-7xl flex-col items-start p-4 pt-8 lg:p-8 lg:pt-12 2xl:grid
+          2xl:grid-cols-3 2xl:gap-x-10"
       >
         <div
           className="form-section order-2 mt-6 w-full space-y-8 rounded-xl border border-config-form-border
-            bg-config-form-bg p-6 shadow-xl md:mt-10 md:p-8 xl:order-1 xl:col-span-2 xl:mt-0"
+            bg-config-form-bg p-6 shadow-xl lg:mt-10 lg:p-8 2xl:order-1 2xl:col-span-2 2xl:mt-0"
         >
           <h1 className="mb-8 text-center text-3xl font-bold text-white">Buy Bot Widget Configuration</h1>
 
@@ -486,7 +486,7 @@ export const BuyBot = () => {
           {/* Section 5: Choose audio */}
           <div>
             <h2 className="mb-4 text-xl font-semibold text-white">5. Choose audio</h2>
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               {audioOptions.map((audio) => (
                 <button
                   key={audio.id}
@@ -571,8 +571,8 @@ export const BuyBot = () => {
 
         {/* Preview and URL Wrapper */}
         <div
-          className="order-1 grid w-full grid-cols-1 gap-6 md:grid-cols-2 md:gap-10 xl:sticky xl:top-8 xl:order-2
-            xl:col-span-1 xl:flex xl:flex-col xl:gap-4"
+          className="order-1 grid w-full grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-10 2xl:sticky 2xl:top-8 2xl:order-2
+            2xl:col-span-1 2xl:flex 2xl:flex-col 2xl:gap-4"
         >
           <PreviewCard title="Preview">
             <div className="flex flex-col">
@@ -617,7 +617,7 @@ export const BuyBot = () => {
                   className="relative z-10 mb-3 h-[40%] w-[40%] object-contain"
                 />
                 <div
-                  className="relative z-10 px-2 text-center text-base font-semibold sm:text-2xl md:text-lg lg:text-xl"
+                  className="relative z-10 px-2 text-center text-base font-semibold sm:text-2xl lg:text-lg lg:text-xl"
                 >
                   <div className="mb-0.5" style={{ color: previewTextColors?.walletAddress }}>
                     {previewTexts.traderName}

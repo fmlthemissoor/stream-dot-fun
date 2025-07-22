@@ -36,9 +36,9 @@ export const Home = () => {
           <div className="flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row sm:gap-4">
             <Link
               to="/configure/buy-bot"
-              className="flex w-full items-center justify-center rounded-lg border-custom-pink bg-custom-pink px-6 py-3
-                text-sm text-white outline-none hover:border-none hover:bg-pink-600 focus:outline-none sm:w-auto
-                sm:px-8"
+              className="flex w-full items-center justify-center rounded-lg border-none bg-custom-pink px-6 py-3 text-sm
+                font-semibold text-white outline-none hover:border-none hover:bg-custom-pink/75 focus:outline-none
+                sm:w-auto sm:px-8"
             >
               Get Started
             </Link>
@@ -80,7 +80,7 @@ export const Home = () => {
                 <span className="text-lg font-bold text-white sm:text-xl">Buy Bot</span>
               </div>
               <p className="mb-4 text-sm text-gray-300 sm:mb-6 sm:text-base">
-                Real-time buy alerts with customizable tiers and animations
+                Real-time buy alerts customizable animations
               </p>
               <Link
                 to="/configure/buy-bot"

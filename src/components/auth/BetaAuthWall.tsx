@@ -75,7 +75,7 @@ export const BetaAuthWall = ({ children }: BetaAuthWallProps) => {
 
   if (isChecking) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-md">
+      <div className="absolute inset-0 z-50 flex items-center justify-center backdrop-blur-md">
         <span className="loading loading-spinner loading-lg text-custom-pink"></span>
       </div>
     );
@@ -87,7 +87,7 @@ export const BetaAuthWall = ({ children }: BetaAuthWallProps) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-transparent text-white
+      className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-transparent text-white
         backdrop-blur-md"
     >
       <div className="w-full max-w-md rounded-lg border border-config-form-border bg-config-form-bg p-8 shadow-xl">

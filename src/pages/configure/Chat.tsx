@@ -100,13 +100,13 @@ export const Chat = () => {
 
   return (
     <div
-      className="container mx-auto flex max-w-7xl flex-col items-center p-4 pt-8 md:p-8 md:pt-12 xl:grid xl:grid-cols-5
-        xl:items-start xl:gap-x-10"
+      className="container mx-auto mb-24 flex max-w-7xl flex-col items-center p-4 pt-8 lg:p-8 lg:pt-12 2xl:grid
+        2xl:grid-cols-5 2xl:items-start 2xl:gap-x-10"
     >
-      <div className="order-1 mt-6 flex w-full max-w-2xl flex-col gap-8 xl:col-span-2 xl:mt-0 xl:max-w-none">
+      <div className="order-1 mt-6 flex w-full max-w-2xl flex-col gap-8 2xl:col-span-2 2xl:mt-0 2xl:max-w-none">
         <div
           className="form-section w-full space-y-8 rounded-xl border border-config-form-border bg-config-form-bg p-6
-            shadow-xl md:p-8"
+            shadow-xl lg:p-8"
         >
           <h1 className="text-center text-3xl font-bold text-white">Chat Widget Configuration</h1>
 
@@ -250,7 +250,7 @@ export const Chat = () => {
         <WidgetUrlSection generatedUrl={generatedUrl} copyButtonText={copyButtonText} onCopy={copyToClipboard} />
       </div>
 
-      <div className="order-2 mt-6 w-full max-w-2xl xl:sticky xl:top-8 xl:col-span-3 xl:mt-0 xl:max-w-none">
+      <div className="order-2 mt-6 w-full max-w-2xl 2xl:sticky 2xl:top-8 2xl:col-span-3 2xl:mt-0 2xl:max-w-none">
         <PreviewCard title="Preview">
           <ChatPreview style={selectedStyle} removeAvatars={removeAvatars} dimensions={dimensions} />
         </PreviewCard>
