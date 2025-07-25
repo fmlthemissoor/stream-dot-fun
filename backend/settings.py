@@ -30,6 +30,7 @@ class Settings(BaseSettings):
         # TESTING
         "AU1dQQhLho6M5YuyRvhvofPrQWt3sRiB9FmsXtW3pump",
         "6noPwZdaxiwvvG5gm1cGH67jGJJTWzLrZ1Yed9pUpump",
+        "FMBx8FinEwgY3357fvjbFUHGUc4yjXUoCsXfFYimpump",
     ]
 
     @property

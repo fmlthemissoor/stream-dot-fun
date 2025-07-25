@@ -1,20 +1,20 @@
-import asyncio
 import base64
 import logging
 
 import httpx
-from solana.rpc.api import Client
+from solana.rpc.async_api import AsyncClient
 from solana.rpc.core import RPCException
 from solana.rpc.types import TxOpts
 from solders.instruction import AccountMeta, Instruction
 from solders.keypair import Keypair
-from solders.message import Message, MessageV0
+from solders.message import MessageV0
 from solders.pubkey import Pubkey
 from solders.transaction import VersionedTransaction
 from spl.token.constants import TOKEN_PROGRAM_ID
 from spl.token.instructions import BurnParams, burn, get_associated_token_address
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from ..constants.numeric import LAMPORTS_PER_SOL
 from ..settings import get_settings
 from .jupiter import JupiterService
 from .token_info import TokenInfoService
@@ -25,9 +25,10 @@ logger = logging.getLogger(__name__)
 
 # ── Constants for Pump.fun integration ───────────────────────────────────────
 PUMP_API_URL = "https://pumpportal.fun/api/trade-local"
-NETWORK_FEE_BUFFER_LAMPORTS = 10_000
-PUMP_PORTAL_FEE_BPS = 50  # 0.5% in basis points (50 / 10000)
-SLIPPAGE_PERCENT = 99  # 25% slippage tolerance for volatile tokens
+# This is an estimate for network fees (e.g., 2 signatures * 5000 lamports/sig)
+NETWORK_FEE_LAMPORTS = 10_000
+PUMP_PRIORITY_FEE_SOL = 0.00001  # Priority fee in SOL for pump.fun swaps
+PUMP_SLIPPAGE_PERCENT = 10  # 10% slippage tolerance
 
 
 class StreamerTokenBurnService:
@@ -37,7 +38,7 @@ class StreamerTokenBurnService:
     """
 
     def __init__(self, db_session: AsyncSession):
-        self.rpc = Client(settings.SOLANA_RPC_URL)
+        self.rpc = AsyncClient(settings.SOLANA_RPC_URL)
         self.jupiter = JupiterService()
         self.token_info_service = TokenInfoService(db_session)
         self.dev_keypair = Keypair.from_base58_string(settings.DEV_PRIVATE_KEY)
@@ -54,7 +55,7 @@ class StreamerTokenBurnService:
         data = base64.b64decode(jupiter_ix["data"])
         return Instruction(program_id, data, accounts)
 
-    async def swap_and_burn_streamer_token(self, token_mint: str, sol_amount: int) -> tuple[bool, str | None]:
+    async def swap_and_burn_streamer_token(self, token_mint: str, lamports_amount: int) -> tuple[bool, str | None]:
         """
         Checks if a token is migrated and routes to the appropriate swap and burn method.
         """
@@ -63,10 +64,10 @@ class StreamerTokenBurnService:
 
             if is_migrated:
                 logger.info(f"Token {token_mint} is migrated. Using Jupiter for swap and burn.")
-                return await self._swap_with_jupiter_and_burn(token_mint, sol_amount)
+                return await self._swap_with_jupiter_and_burn(token_mint, lamports_amount)
             else:
                 logger.info(f"Token {token_mint} is not migrated. Using PumpPortal for swap and burn.")
-                return await self._swap_with_pumpportal_and_burn(token_mint, sol_amount)
+                return await self._swap_with_pumpportal_and_burn(token_mint, lamports_amount)
 
         except Exception as e:
             logger.exception(f"Error in swap_and_burn_streamer_token dispatcher for mint {token_mint}")
@@ -79,7 +80,7 @@ class StreamerTokenBurnService:
             ata_address = get_associated_token_address(self.dev_pubkey, token_mint_pk)
 
             # This will raise an RPCException if the account doesn't exist
-            balance_response = self.rpc.get_token_account_balance(ata_address, commitment="confirmed")
+            balance_response = await self.rpc.get_token_account_balance(ata_address, commitment="confirmed")
             return int(balance_response.value.amount)
 
         except RPCException as e:
@@ -93,28 +94,27 @@ class StreamerTokenBurnService:
             logger.error(f"Unexpected error getting token balance for {token_mint}: {e}")
             raise
 
-    async def _swap_with_pumpportal_and_burn(self, token_mint: str, sol_amount: int) -> tuple[bool, str | None]:
+    async def _swap_with_pumpportal_and_burn(self, token_mint: str, lamports_amount: int) -> tuple[bool, str | None]:
         """
         Swaps SOL for a non-migrated token via PumpPortal and then burns the acquired tokens.
         This involves two separate transactions.
         """
-        # 1. Fee Calculation
-        if sol_amount <= NETWORK_FEE_BUFFER_LAMPORTS:
-            logger.warning(f"Aborting PumpPortal swap: SOL amount {sol_amount} is too low to cover network fees.")
-            return False, "SOL amount too low to cover network fees"
+        # 1. Fee and amount Calculation in SOL
+        network_fee_sol = NETWORK_FEE_LAMPORTS / LAMPORTS_PER_SOL
+        sol_amount = lamports_amount / LAMPORTS_PER_SOL
+        total_fees_sol = network_fee_sol + PUMP_PRIORITY_FEE_SOL + 0.5 / 100 * sol_amount
 
-        sol_after_network_fees = sol_amount - NETWORK_FEE_BUFFER_LAMPORTS
-        pump_fee = (sol_after_network_fees * PUMP_PORTAL_FEE_BPS) // 10000
-        purchase_amount_lamports = sol_after_network_fees - pump_fee
+        sol_to_swap = sol_amount - total_fees_sol
 
-        if purchase_amount_lamports <= 0:
-            logger.warning(f"Aborting PumpPortal swap: SOL amount {sol_amount} is too low after subtracting fees.")
-            return False, "SOL amount too low after fees"
+        if sol_to_swap <= 0:
+            msg = f"Aborting PumpPortal swap: SOL amount {sol_amount} lamports is too low to cover fees of {total_fees_sol} SOL."
+            logger.warning(msg)
+            return False, msg
 
         logger.info(
             f"Attempting PumpPortal swap for {token_mint}. "
-            f"Initial SOL: {sol_amount}, "
-            f"Purchase Amount: {purchase_amount_lamports}"
+            f"Initial SOL: {sol_amount:.6f}, "
+            f"SOL to swap: {sol_to_swap:.6f}"
         )
 
         # 2. Get pre-swap token balance
@@ -124,55 +124,35 @@ class StreamerTokenBurnService:
         except Exception as e:
             return False, f"Failed to get pre-swap balance: {e}"
 
-        # 3. Use PumpPortal API to perform the swap
+        # 3. Use PumpPortal API to get the swap transaction
         swap_tx_signature = None
         try:
             payload = {
                 "publicKey": str(self.dev_pubkey),
                 "action": "buy",
                 "mint": token_mint,
-                "amount": str(purchase_amount_lamports),
+                "amount": sol_to_swap,
                 "denominatedInSol": "true",
-                "slippage": str(SLIPPAGE_PERCENT),
-                "priorityFee": "0",  # We've already budgeted for network fees
-                "pool": "pump",  # Be explicit since we know it's not migrated
+                "slippage": PUMP_SLIPPAGE_PERCENT,
+                "priorityFee": PUMP_PRIORITY_FEE_SOL,
+                "pool": "pump",
             }
 
             async with httpx.AsyncClient() as client:
                 response = await client.post(PUMP_API_URL, data=payload)
+                response.raise_for_status()
 
-            if response.status_code != 200:
-                err_msg = f"PumpPortal API failed ({response.status_code}): {response.text}"
-                logger.error(err_msg)
-                return False, err_msg
-
-            # 1. Refresh the blockhash to prevent "Blockhash not found" errors.
-            # The transaction from the API has a blockhash that is likely stale.
             tx_from_api = VersionedTransaction.from_bytes(response.content)
-            blockhash_resp = self.rpc.get_latest_blockhash()
-            fresh_blockhash = blockhash_resp.value.blockhash
 
-            # 2. Rebuild the transaction message with the fresh blockhash.
-            # We use `Message.new_with_compiled_instructions` because the API
-            # gives us a message with already-compiled instructions.
-            msg = tx_from_api.message
-            refreshed_message = Message.new_with_compiled_instructions(
-                num_required_signatures=msg.header.num_required_signatures,
-                num_readonly_signed_accounts=msg.header.num_readonly_signed_accounts,
-                num_readonly_unsigned_accounts=msg.header.num_readonly_unsigned_accounts,
-                account_keys=msg.account_keys,
-                instructions=msg.instructions,
-                recent_blockhash=fresh_blockhash,
-            )
+            # The transaction from the API is only partially signed. We need to sign it with our dev key.
+            signed_tx = VersionedTransaction(tx_from_api.message, [self.dev_keypair])
 
-            # 3. Create and sign the final transaction.
-            refreshed_tx = VersionedTransaction(refreshed_message, [self.dev_keypair])
-
-            send_tx_resp = self.rpc.send_transaction(refreshed_tx, opts=TxOpts(skip_preflight=False))
+            send_tx_resp = await self.rpc.send_transaction(signed_tx, opts=TxOpts(preflight_commitment="confirmed"))
             swap_tx_signature = str(send_tx_resp.value)
-            logger.info(f"Sent PumpPortal swap transaction with refreshed blockhash: {swap_tx_signature}")
+            logger.info(f"Sent PumpPortal swap transaction: {swap_tx_signature}")
 
-            confirm_response = self.rpc.confirm_transaction(send_tx_resp.value, commitment="confirmed")
+            # Wait for finalization to ensure the balance update is reflected.
+            confirm_response = await self.rpc.confirm_transaction(send_tx_resp.value, commitment="finalized")
             if confirm_response.value[0].err:
                 err_msg = f"PumpPortal swap tx failed to confirm: {confirm_response.value[0].err}"
                 logger.error(err_msg)
@@ -180,17 +160,23 @@ class StreamerTokenBurnService:
 
             logger.info(f"✅ Confirmed PumpPortal swap tx: {swap_tx_signature}")
 
+        except httpx.HTTPStatusError as e:
+            err_msg = f"PumpPortal API failed ({e.response.status_code}): {e.response.text}"
+            logger.error(err_msg)
+            return False, err_msg
+
         except Exception as e:
             logger.exception(f"Error during PumpPortal swap for {token_mint}")
             return False, swap_tx_signature or str(e)
 
         # 4. Get post-swap balance to determine how much to burn
-        await asyncio.sleep(5)  # Wait for RPC to settle
         try:
             post_swap_balance = await self._get_token_balance(token_mint)
             logger.info(f"Post-swap token balance for {token_mint}: {post_swap_balance}")
         except Exception as e:
-            return False, f"Failed to get post-swap balance for {token_mint}: {e}"
+            # If we fail here, the swap succeeded, so we return True but log the failure.
+            logger.error(f"Failed to get post-swap balance for {token_mint}, cannot proceed with burn: {e}")
+            return True, swap_tx_signature
 
         acquired_token_amount = post_swap_balance - pre_swap_balance
         if acquired_token_amount <= 0:
@@ -214,7 +200,7 @@ class StreamerTokenBurnService:
                 )
             )
 
-            blockhash_resp = self.rpc.get_latest_blockhash()
+            blockhash_resp = await self.rpc.get_latest_blockhash()
             message = MessageV0.try_compile(
                 payer=self.dev_pubkey,
                 instructions=[burn_ix],
@@ -223,22 +209,25 @@ class StreamerTokenBurnService:
             )
             burn_tx = VersionedTransaction(message, [self.dev_keypair])
 
-            send_burn_resp = self.rpc.send_transaction(burn_tx, opts=TxOpts(skip_preflight=False))
+            send_burn_resp = await self.rpc.send_transaction(burn_tx, opts=TxOpts(preflight_commitment="confirmed"))
             burn_tx_signature = str(send_burn_resp.value)
             logger.info(f"Sent token burn transaction: {burn_tx_signature}")
 
-            burn_confirm_resp = self.rpc.confirm_transaction(send_burn_resp.value, commitment="confirmed")
+            burn_confirm_resp = await self.rpc.confirm_transaction(send_burn_resp.value, commitment="confirmed")
             if burn_confirm_resp.value[0].err:
                 err_msg = f"Burn tx failed to confirm: {burn_confirm_resp.value[0].err}"
                 logger.error(err_msg)
-                return False, burn_tx_signature
+                # The swap succeeded, so we don't return False for the whole operation.
+                # The transaction signature for the burn is returned for debugging.
+                return True, burn_tx_signature
 
             logger.info(f"✅ Confirmed token burn transaction: {burn_tx_signature}")
             return True, burn_tx_signature
 
         except Exception as e:
             logger.exception(f"Error during token burn for {token_mint}")
-            return False, burn_tx_signature or str(e)
+            # The swap succeeded, so we don't return False for the whole operation.
+            return True, burn_tx_signature or swap_tx_signature
 
     async def _swap_with_jupiter_and_burn(self, token_mint: str, sol_amount: int) -> tuple[bool, str | None]:
         """
@@ -293,7 +282,7 @@ class StreamerTokenBurnService:
             instructions.append(ix_burn)
 
             # 5. Build and send the transaction
-            blockhash_resp = self.rpc.get_latest_blockhash()
+            blockhash_resp = await self.rpc.get_latest_blockhash()
             message = MessageV0.try_compile(
                 payer=self.dev_pubkey,
                 instructions=instructions,
@@ -302,7 +291,7 @@ class StreamerTokenBurnService:
             )
             transaction = VersionedTransaction(message, [self.dev_keypair])
 
-            response = self.rpc.send_transaction(
+            response = await self.rpc.send_transaction(
                 transaction, opts=TxOpts(skip_preflight=False, preflight_commitment="processed")
             )
             signature = response.value
@@ -310,7 +299,7 @@ class StreamerTokenBurnService:
 
             logger.info(f"💫 Sent {token_name} swap-and-burn transaction: {signature_str}")
             # Wait for confirmation and handle potential errors
-            confirm_response = self.rpc.confirm_transaction(signature, commitment="confirmed")
+            confirm_response = await self.rpc.confirm_transaction(signature, commitment="confirmed")
             if confirm_response.value[0].err:
                 logger.error(f"❌ Transaction {signature_str} failed to confirm: {confirm_response.value[0].err}")
                 return False, signature_str
@@ -324,3 +313,4 @@ class StreamerTokenBurnService:
 
     async def close(self):
         await self.jupiter.close()
+        await self.rpc.close()
