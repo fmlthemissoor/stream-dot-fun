@@ -29,31 +29,10 @@ export const Navbar = () => {
 
         <div className="hidden xl:mr-4 xl:flex xl:items-center xl:space-x-2">
           <Link to="/" className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink">
-            Buy Bot
+            Home
           </Link>
-          <Link
-            to="/configure/market-cap"
-            className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink"
-          >
-            Market Cap
-          </Link>
-          <Link to="/configure/chat" className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink">
-            Chat
-          </Link>
-          <Link
-            to="/configure/donations"
-            className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink"
-          >
-            Donations
-          </Link>
-          <Link
-            to="/configure/subathon"
-            className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink"
-          >
-            Subathon
-          </Link>
-          <Link to="/configure/burn" className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink">
-            Burn Goals
+          <Link to="/configure/buy-bot" className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink">
+            Configure
           </Link>
           <a
             href="https://streamdotfun.gitbook.io/streamdotfun"
@@ -100,42 +79,14 @@ export const Navbar = () => {
             onClick={() => setIsMobileMenuOpen(false)}
             className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
           >
-            Buy Bot
+            Home
           </Link>
           <Link
-            to="/configure/market-cap"
+            to="/configure/buy-bot"
             onClick={() => setIsMobileMenuOpen(false)}
             className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
           >
-            Market Cap
-          </Link>
-          <Link
-            to="/configure/chat"
-            onClick={() => setIsMobileMenuOpen(false)}
-            className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
-          >
-            Chat
-          </Link>
-          <Link
-            to="/configure/donations"
-            onClick={() => setIsMobileMenuOpen(false)}
-            className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
-          >
-            Donations
-          </Link>
-          <Link
-            to="/configure/subathon"
-            onClick={() => setIsMobileMenuOpen(false)}
-            className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
-          >
-            Subathon
-          </Link>
-          <Link
-            to="/configure/burn"
-            onClick={() => setIsMobileMenuOpen(false)}
-            className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
-          >
-            Burn Goals
+            Configure
           </Link>
           <a
             href="https://streamdotfun.gitbook.io/streamdotfun"
@@ -151,18 +102,18 @@ export const Navbar = () => {
             target="_blank"
             rel="noreferrer"
             className="flex items-center rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
+            onClick={() => setIsMobileMenuOpen(false)}
           >
-            <FaTelegramPlane className="mr-2" />
-            Telegram
+            <FaTelegramPlane className="mr-2" /> Telegram
           </a>
           <a
             href="https://x.com/streamdotfun"
             target="_blank"
             rel="noreferrer"
             className="flex items-center rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
+            onClick={() => setIsMobileMenuOpen(false)}
           >
-            <FaXTwitter className="mr-2" />
-            (Twitter)
+            <FaXTwitter className="mr-2" /> Twitter
           </a>
         </div>
       </div>

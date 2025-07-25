@@ -376,12 +376,12 @@ export const ConfigureDonateMe = () => {
 
   return (
     <div
-      className="container mx-auto flex max-w-7xl flex-col items-start p-4 pt-8 md:p-8 md:pt-12 xl:grid xl:grid-cols-3
-        xl:gap-x-10"
+      className="container mx-auto mb-24 flex max-w-7xl flex-col items-start p-4 pt-8 lg:p-8 lg:pt-12 2xl:grid
+        2xl:grid-cols-3 2xl:gap-x-10"
     >
       <div
         className="form-section order-2 mt-6 w-full space-y-8 rounded-xl border border-config-form-border
-          bg-config-form-bg p-6 shadow-xl md:mt-10 md:p-8 xl:order-1 xl:col-span-2 xl:mt-0"
+          bg-config-form-bg p-6 shadow-xl lg:mt-10 lg:p-8 2xl:order-1 2xl:col-span-2 2xl:mt-0"
       >
         <h1 className="text-center text-3xl font-bold text-white">Donation Widget Configuration</h1>
 
@@ -524,7 +524,7 @@ export const ConfigureDonateMe = () => {
                 disabled={!devWallet}
                 onChange={handleLinkNameChange}
               />
-              <div className="ml-2 mt-2 flex h-4 items-center text-xs">
+              <div className="ml-3 mt-3 flex h-4 items-center text-sm">
                 {linkNameError && <p className="text-red-400">{linkNameError}</p>}
                 {saveError && <p className="text-red-400">{saveError}</p>}
                 {!linkNameError && !saveError && availabilityStatus === "checking" && (
@@ -557,7 +557,7 @@ export const ConfigureDonateMe = () => {
 
         <div>
           <h2 className="mb-4 text-xl font-semibold text-white">2. Choose Color & Style</h2>
-          <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-3">
             {colorPresetOptions.map((preset) => (
               <button
                 key={preset.id}
@@ -596,8 +596,8 @@ export const ConfigureDonateMe = () => {
       </div>
 
       <div
-        className="order-1 mt-6 grid w-full grid-cols-1 gap-6 md:grid-cols-2 md:gap-10 xl:sticky xl:top-8 xl:order-2
-          xl:col-span-1 xl:mt-0 xl:flex xl:flex-col xl:gap-4"
+        className="order-1 mt-6 grid w-full grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-10 2xl:sticky 2xl:top-8 2xl:order-2
+          2xl:col-span-1 2xl:mt-0 2xl:flex 2xl:flex-col 2xl:gap-4"
       >
         <PreviewCard title="Preview">
           <div
@@ -619,7 +619,7 @@ export const ConfigureDonateMe = () => {
           </div>
         </PreviewCard>
 
-        <div className="flex flex-col gap-6 xl:gap-4">
+        <div className="flex flex-col gap-6 2xl:gap-4">
           <WidgetUrlSection
             title="1. Donation Widget URL (for streaming)"
             generatedUrl={generatedWidgetUrl}

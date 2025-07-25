@@ -18,3 +18,17 @@
 .range-custom-pink {
   --range-shdw: #af1f5a;
 }
+
+/* Prevent overscroll bounce */
+html,
+body {
+  overscroll-behavior: none;
+  overflow-x: hidden;
+}
+
+body {
+  position: fixed;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+}
