@@ -58,7 +58,7 @@
   font-size: 0.875rem;
 }
 
-.fallback-avatar.large>div {
+.fallback-avatar.large > div {
   padding-top: 1px;
 }
 
@@ -68,7 +68,7 @@
   font-size: 0.75rem;
 }
 
-.fallback-avatar.small>div {
+.fallback-avatar.small > div {
   padding-top: 1px;
 }
 

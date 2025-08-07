@@ -31,6 +31,9 @@ export const Navbar = () => {
           <Link to="/" className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink">
             Home
           </Link>
+          <Link to="/explore" className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink">
+            Explore
+          </Link>
           <Link to="/configure/buy-bot" className="rounded px-2 py-2 text-white transition-colors hover:bg-custom-pink">
             Configure
           </Link>
@@ -80,6 +83,13 @@ export const Navbar = () => {
             className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
           >
             Home
+          </Link>
+          <Link
+            to="/explore"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="block rounded px-4 py-2 text-white transition-colors hover:bg-custom-pink"
+          >
+            Explore
           </Link>
           <Link
             to="/configure/buy-bot"

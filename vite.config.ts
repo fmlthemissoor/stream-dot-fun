@@ -12,4 +12,13 @@ export default defineConfig({
       buffer: "buffer/",
     },
   },
+  server: {
+    proxy: {
+      "/pumpapi": {
+        target: "https://frontend-api-v3.pump.fun",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/pumpapi/, ""),
+      },
+    },
+  },
 });
