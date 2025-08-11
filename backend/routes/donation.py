@@ -1,10 +1,9 @@
 import json
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 
 from ..constants.numeric import LAMPORTS_PER_SOL
-from ..dependencies import _check_whitelisted_token, check_whitelisted_donation_token
 from ..schemas.donation import DonationRequest, DonationSignatureRequest
 from ..services.donation import DonationService, get_donation_service
 from ..services.donation_widget_connection_manager import DonationWidgetConnectionManager
@@ -22,15 +21,6 @@ donation_manager = DonationWidgetConnectionManager()
 
 @router.websocket("/{room_id}")
 async def donation_websocket_endpoint(websocket: WebSocket, room_id: str):
-    # For WebSockets, dependency injection cannot gracefully terminate the connection
-    # by raising an HTTPException. The check is kept here using a helper.
-    try:
-        _check_whitelisted_token(room_id)
-    except HTTPException as e:
-        logger.warning(f"Donation widget connection attempt for non-whitelisted token: {room_id}")
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason=e.detail)
-        return
-
     await donation_manager.connect(websocket, room_id)
     try:
         while True:
@@ -39,7 +29,7 @@ async def donation_websocket_endpoint(websocket: WebSocket, room_id: str):
         donation_manager.disconnect(websocket, room_id)
 
 
-@router.post("/{room_id}", dependencies=[Depends(check_whitelisted_donation_token)])
+@router.post("/{room_id}")
 async def create_donation(
     room_id: str,
     donation: DonationRequest,

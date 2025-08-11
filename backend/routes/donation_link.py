@@ -2,7 +2,6 @@ import logging
 
 from fastapi import APIRouter, Depends
 
-from ..dependencies import check_whitelisted_donation_link_token
 from ..schemas.donation_link import DonationLinkCreate, DonationLinkUpdate
 from ..services.token_info import TokenInfoService, get_token_info_service
 from ..settings import get_settings
@@ -14,7 +13,7 @@ router = APIRouter(prefix="/donation-links", tags=["Donation Links"])
 logger = logging.getLogger(__name__)
 
 
-@router.post("/", response_model=DonationLinkCreate, dependencies=[Depends(check_whitelisted_donation_link_token)])
+@router.post("/", response_model=DonationLinkCreate)
 async def create_donation_link(
     *, link_in: DonationLinkCreate, service: TokenInfoService = Depends(get_token_info_service)
 ):
