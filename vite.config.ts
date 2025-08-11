@@ -19,6 +19,14 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/pumpapi/, ""),
       },
+      // Dev-only WS proxy for GMGN to avoid CF/origin issues in local browsers
+      "/gmgnws": {
+        target: "wss://ws.gmgn.ai/quotation",
+        changeOrigin: true,
+        ws: true,
+        secure: false,
+        rewrite: (path) => path.replace(/^\/gmgnws/, ""),
+      },
     },
   },
 });
