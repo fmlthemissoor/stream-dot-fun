@@ -8,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from .routes import auth, chat, donation, donation_link, token_info
+from .routes import chat, donation, donation_link, token_info
 from .settings import get_settings
 
 load_dotenv()
@@ -61,7 +61,6 @@ app.add_middleware(
 app.include_router(donation_link.router)
 app.include_router(token_info.router)
 app.include_router(donation.router)
-app.include_router(auth.router)
 app.include_router(chat.router)
 
 

@@ -21,18 +21,6 @@ class Settings(BaseSettings):
     # Deepgram API configuration
     DEEPGRAM_API_KEY: str
 
-    BETA_ACCESS_TOKEN: str | None = None
-    ALLOWED_BETA_TOKEN_ADDRESSES: list[str] | None = [
-        "EDkDcWMPCgP4CAT8JQjd2oeF4TN9akBU21xA8q29pump",
-        "7L6M32mpkewGWj8bHspoX8QDe9pb3b3S1U33KpFvpump",
-        "G2UoX8tEr4EHPUod4QHMVPoJbL6BESq7bWavG3yGTo6L",
-        "FcKrenwsfeMjDSW4xvPLAdTJ6NTjo5hnyqLytYjUpump",
-        # TESTING
-        "AU1dQQhLho6M5YuyRvhvofPrQWt3sRiB9FmsXtW3pump",
-        "6noPwZdaxiwvvG5gm1cGH67jGJJTWzLrZ1Yed9pUpump",
-        "FMBx8FinEwgY3357fvjbFUHGUc4yjXUoCsXfFYimpump",
-    ]
-
     @property
     def BASE_URL(self) -> str:
         if self.ENVIRONMENT == "dev":

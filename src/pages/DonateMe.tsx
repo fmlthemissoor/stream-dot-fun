@@ -322,8 +322,8 @@ export const DonateMe = () => {
         <div className="mb-4 rounded-lg bg-blue-900/20 p-4">
           <h3 className="mb-2 text-sm font-semibold text-blue-300">🔥 Token Burn Integration</h3>
           <p className="text-xs text-blue-200">
-            Your donation will be split: 80% to developer, 10% to burn STREAMDOTFUN token, 10% to burn streamer's token.
-            We use Jupiter's swap engine to convert SOL to tokens before burning them.
+            Your donation will be split into 3 parts: 80% to developer, 10% to burn STREAMDOTFUN token, 10% to burn
+            streamer's token.
           </p>
         </div>
 
