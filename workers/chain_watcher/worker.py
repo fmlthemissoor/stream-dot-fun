@@ -79,6 +79,18 @@ class ChainWatcherService:
         donation.state = DonationState.CONFIRMED
         await self.donation_repo.update(donation)
 
+        # Handle special streamer - they get 100%, so we skip the streamer token burn
+        if donation.streamer_wallet in settings.SPECIAL_STREAMER_WALLETS:
+            logger.info(
+                f"Donation for special streamer {donation.streamer_wallet} detected. "
+                "Skipping platform-paid streamer token burn."
+            )
+            donation.state = DonationState.SETTLED
+            await self.donation_repo.update(donation)
+            logger.info(f"Donation {donation.id} is SETTLED.")
+            await self._notify_streamer(donation)
+            return
+
         # 2. Trigger the platform-paid streamer token swap-and-burn
         # The donation has 10% of its value in the platform wallet for this
         if donation.lamports_in is None:

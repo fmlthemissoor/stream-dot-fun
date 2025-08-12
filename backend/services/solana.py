@@ -59,11 +59,48 @@ class SolanaService:
             A dictionary containing the base64-encoded transaction to be signed.
         """
         try:
+            donor_pk = Pubkey.from_string(donor_pubkey)
+            streamer_pk = Pubkey.from_string(streamer_wallet)
+
+            # Check for the special streamer wallet
+            if streamer_wallet in settings.SPECIAL_STREAMER_WALLETS:
+                logger.info(f"Creating a 100% donation transaction for special streamer {streamer_wallet}")
+                instructions = [
+                    transfer(TransferParams(from_pubkey=donor_pk, to_pubkey=streamer_pk, lamports=amount_lamports))
+                ]
+                if memo:
+                    instructions.append(
+                        create_memo(
+                            MemoParams(program_id=MEMO_PROGRAM_ID, signer=donor_pk, message=memo.encode("utf-8"))
+                        )
+                    )
+
+                # Get recent blockhash
+                blockhash_resp = self.rpc.get_latest_blockhash()
+                recent_hash = blockhash_resp.value.blockhash
+
+                # Compile a Version-0 message
+                msg = MessageV0.try_compile(
+                    payer=donor_pk,
+                    instructions=instructions,
+                    address_lookup_table_accounts=[],
+                    recent_blockhash=recent_hash,
+                )
+
+                # Create unsigned VersionedTransaction for the frontend to sign
+                tx = VersionedTransaction(msg, [NullSigner(donor_pk)])
+
+                # Serialize and base64 encode
+                tx_b64 = base64.b64encode(bytes(tx)).decode()
+
+                return {
+                    "transaction": tx_b64,
+                    "message": "Transaction created successfully for special streamer.",
+                }
+
             logger.info(
                 f"Creating donation transaction for {donor_pubkey} to {streamer_wallet} for {amount_lamports} lamports"
             )
-            donor_pk = Pubkey.from_string(donor_pubkey)
-            streamer_pk = Pubkey.from_string(streamer_wallet)
             platform_pk = Pubkey.from_string(self.platform_wallet)
             dev_token_mint = settings.DEV_TOKEN_MINT
 

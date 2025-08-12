@@ -11,12 +11,19 @@ export interface DonationData {
   message?: string;
 }
 
-export const sendDonation = async (data: DonationData) => {
+export interface DonationResponse {
+  transaction: string; // This is a base64 encoded transaction
+  donation_id: string;
+  message: string;
+}
+
+export const sendDonation = async (data: DonationData): Promise<DonationResponse> => {
   try {
     const response = await axios.post(`${API_URL}/donations/${data.streamer_token_mint}`, data);
     return response.data;
   } catch (error) {
     handleApiError(error);
+    throw error;
   }
 };
 
@@ -28,6 +35,7 @@ export const updateDonationSignature = async (donationId: string, signature: str
     return response.data;
   } catch (error) {
     handleApiError(error);
+    throw error;
   }
 };
 
@@ -37,5 +45,6 @@ export const cancelDonation = async (donationId: string) => {
     return response.data;
   } catch (error) {
     handleApiError(error);
+    throw error;
   }
 };
