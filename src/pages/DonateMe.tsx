@@ -194,13 +194,13 @@ export const DonateMe = () => {
       console.log("Donation created:", response);
 
       // Extract donation ID from response
-      donationId = response.transaction.donation_id;
+      donationId = response.donation_id;
       if (!donationId) {
         throw new Error("No donation ID returned from server");
       }
 
       // Step 2: Decode the base64 transaction
-      const transactionBuffer = Buffer.from(response.transaction.transaction, "base64");
+      const transactionBuffer = Buffer.from(response.transaction, "base64");
       const transaction = VersionedTransaction.deserialize(transactionBuffer);
 
       console.log("Transaction decoded successfully");
@@ -258,8 +258,8 @@ export const DonateMe = () => {
         }
       } else if (err.message?.includes("insufficient funds")) {
         errorMessage = "Insufficient SOL balance";
-      } else if (err.message?.includes("Blockhash not found")) {
-        errorMessage = "Transaction expired - please try again";
+      } else if (err.message?.includes("Blockhash not found") || err.message?.includes("block height exceeded")) {
+        errorMessage = "Transaction timed out because it wasn't confirmed in time. Please try again.";
       }
       // Handle our custom API errors
       else if (err.message?.includes("not enabled for donations during the beta period")) {
@@ -270,7 +270,7 @@ export const DonateMe = () => {
         errorMessage = err.message;
       }
 
-      setError(`❌ ${errorMessage}`);
+      setError(errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -428,7 +428,8 @@ export const DonateMe = () => {
 
       {error && (
         <div id="error-message" className="mt-4 rounded-lg bg-red-900/20 p-6 text-center">
-          <div className="text-xl text-red-400">{error}</div>
+          <div className="mb-2 text-xl font-bold text-red-400">❌ Donation Failed</div>
+          <p className="text-red-300">{error}</p>
         </div>
       )}
     </div>

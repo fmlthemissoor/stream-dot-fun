@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     DEV_WALLET_ADDRESS: str
     DEV_PRIVATE_KEY: str  # Base58 encoded private key
     DEV_TOKEN_MINT: str  # Dev token mint address for burning
+    SPECIAL_STREAMER_WALLETS: list[str] = [
+        "E3VJLicVhTGJmcdEzWqSTT8RyPtaD7Pj1X7fHWTSZHFo",
+        # "cxrcSyvWYqJbTC4b8xtrx7pk7dqkw4YruxE43VPt7rJ",
+    ]
 
     # SOLANA_RPC_URL: str = "https://api.devnet.solana.com"
     # SOLANA_RPC_URL: str = "https://api.mainnet-beta.solana.com"
