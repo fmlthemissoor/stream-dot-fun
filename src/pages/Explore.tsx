@@ -1,25 +1,36 @@
 // Explore page: lists live tokens, computes trending scores, wires chat & GMGN volume
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useGmgnVolume } from "../hooks/useGmgnVolume";
+import { useVisibleKeys } from "../hooks/useVisibleKeys";
+import { useChatRelayPreview } from "../hooks/useChatRelayPreview";
 import { TrendingScorer, type StreamSnapshot, type StreamScore } from "../utils/streamScoring";
+
+// ============================================================================
+// DATA STRUCTURES & TYPES
+// ============================================================================
 
 // Live token shape from Pump.fun API (subset used on the page)
 interface LiveCoin {
-  address: string;
-  mint?: string;
-  name: string;
-  usd_market_cap: number;
-  thumbnail?: string;
-  description?: string;
-  num_participants?: number;
-  firstLivedAt?: number; // unix ms
-  created_timestamp?: number; // unix ms (from API)
-  reply_count?: number;
+  address: string;                    // Token's address/mint
+  mint?: string;                      // Alternative mint identifier
+  name: string;                       // Token name (e.g., "PEPE")
+  usd_market_cap: number;             // Market cap in USD
+  thumbnail?: string;                 // Token image URL
+  description?: string;               // Token description
+  num_participants?: number;          // Current viewer count
+  firstLivedAt?: number;              // When stream started (unix ms)
+  created_timestamp?: number;         // When token was created (unix ms)
+  reply_count?: number;               // Chat message count (for MPM calculation)
 }
 
-// Dev proxy path → Vite proxies to pump.fun to avoid CORS in local
+// Dev proxy path → Vite proxies to pump.fun to avoid CORS in local development
 const BASE_URL = "/pumpapi/coins/currently-live?limit=48&sort=currently_live&order=DESC&includeNsfw=false";
 
 export const Explore = () => {
+  // ============================================================================
+  // UTILITY FUNCTIONS
+  // ============================================================================
+
   // Human-friendly time-ago formatter: 5m, 2h 10m, 1d 3h
   const formatTimeAgo = (startMs: number) => {
     const diffMs = Date.now() - startMs;
@@ -41,32 +52,59 @@ export const Explore = () => {
     return firstWord.slice(0, 3);
   };
 
-  // Live list and UI state
-  const [streams, setStreams] = useState<LiveCoin[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [sort, setSort] = useState<string>("newest"); // newest, oldest, viewers-desc/asc, mc-desc/asc
-  const [query, setQuery] = useState<string>("");
+  // Approximate viewers helpers
+  const adjustedViewers = (n?: number) => Math.max(0, (n ?? 0) - 9);
+  const approximateViewers = (n?: number) => {
+    const v = adjustedViewers(n);
+    if (v <= 20) return v;
+    if (v <= 100) return Math.round(v / 5) * 5;
+    if (v <= 500) return Math.round(v / 10) * 10;
+    return Math.round(v / 25) * 25;
+  };
+  const formatUpdatedAgo = (ts: number) => {
+    const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (sec < 60) return `${sec}s ago`;
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}m${s ? ` ${s}s` : ""} ago`;
+  };
 
-  // Scorer (holds history across refreshes)
+  // Viewer count adjustment function defined above
+
+  // ============================================================================
+  // STATE MANAGEMENT
+  // ============================================================================
+
+  // Live list and UI state
+  const [streams, setStreams] = useState<LiveCoin[]>([]);        // All live tokens
+  const [isLoading, setIsLoading] = useState(true);              // Loading spinner state
+  const [error, setError] = useState<string | null>(null);       // Error message display
+  const [sort, setSort] = useState<string>("viewers-desc");            // Sort order: newest, oldest, viewers-desc/asc, mc-desc/asc
+  const [query, setQuery] = useState<string>("");                // Search filter text
+
+  // Trending scorer (holds history across refreshes to compute growth rates)
   const scorerRef = useRef<TrendingScorer>(new TrendingScorer());
   const [scoreDetails, setScoreDetails] = useState<Record<string, StreamScore>>({});
 
-  // Chat MPM from reply_count deltas and WS last-message display
+  // ============================================================================
+  // CHAT SYSTEM STATE
+  // ============================================================================
+
+  // Chat MPM (Messages Per Minute) from reply_count deltas and WebSocket last-message display
   const chatCountsRef = useRef<Record<string, { count: number; ts: number; mpm: number }>>({});
-  const wsMapRef = useRef<Record<string, WebSocket>>({});
-  const [lastMessages, setLastMessages] = useState<Record<string, { user?: string; text?: string; ts?: number }>>({});
-  const RELAY_WS = "wss://api.streamdotfun.com/v1"; // our relay for chat messages
+  const RELAY_WS = "wss://api.streamdotfun.com/v1";              // Our relay for chat messages
+  const { getRefForKey, visibleKeys, persistentKeys, markPersistent } = useVisibleKeys();         // Track which cards are visible
+  const { lastMessages, isLoading: chatLoading, hasAnyMessage } = useChatRelayPreview(visibleKeys, persistentKeys, RELAY_WS, markPersistent);
 
-  // GMGN token_stat (5m volume) – single top token probe
-  const gmgnWsRef = useRef<WebSocket | null>(null);
-  const gmgnHeartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const lastSubscribedKeysRef = useRef<string[]>([]);
-  const reconnectAttemptsRef = useRef(0);
-  const useProxyRef = useRef(false);
-  const [usdVol5m, setUsdVol5m] = useState<Record<string, number>>({});
+  // ============================================================================
+  // GMGN VOLUME SYSTEM STATE
+  // ============================================================================
 
-  // Compute the current top trending token key (address || mint)
+  // ============================================================================
+  // COMPUTED VALUES
+  // ============================================================================
+
+  // Compute the current top trending token key (address || mint) for GMGN subscription
   const topTrendingKey = useMemo(() => {
     if (streams.length === 0) return "";
     const sorted = streams.slice().sort((a, b) => {
@@ -78,12 +116,19 @@ export const Explore = () => {
     return (first?.address || first?.mint || "") as string;
   }, [streams, scoreDetails]);
 
+  // GMGN token_stat (5m volume) – single top token probe for real-time volume data
+  const usdVol5m = useGmgnVolume(topTrendingKey);
+
+  // ============================================================================
+  // DATA FETCHING & POLLING
+  // ============================================================================
+
   // Fetch live tokens from Pump.fun (with pagination), update scorer and state
   useEffect(() => {
     const fetchStreams = async (showLoader = false) => {
       if (showLoader) setIsLoading(true);
       try {
-        // fetch all pages
+        // Fetch all pages (48 tokens per page) to get complete dataset
         let offset = 0;
         let aggregated: any[] = [];
         while (true) {
@@ -93,16 +138,16 @@ export const Explore = () => {
           const data = await res.json();
           const batch: any[] = Array.isArray(data) ? data : data.coins || [];
           aggregated = aggregated.concat(batch);
-          if (batch.length < 48) break; // last page
+          if (batch.length < 48) break; // Last page reached
           offset += 48;
-          if (offset > 480) break; // safety limit to avoid huge loops
+          if (offset > 480) break; // Safety limit to avoid huge loops
         }
 
         // Compute trending scores for the current aggregated cohort
         const now = Date.now();
         const snapshots: StreamSnapshot[] = aggregated.map((c: any) => {
           const key = c.mint ?? c.address ?? "";
-          // compute MPM using reply_count delta
+          // Compute MPM using reply_count delta (messages per minute)
           let mpm: number | undefined = undefined;
           if (typeof c.reply_count === "number") {
             const prev = chatCountsRef.current[key];
@@ -119,12 +164,13 @@ export const Explore = () => {
             address: key,
             numParticipants: c.num_participants,
             usdMarketCap: c.usd_market_cap,
-            // price not available in this endpoint consistently; keep undefined
+            // Price not available in this endpoint consistently; keep undefined
             messagesPerMinute: mpm,
             startedAtMs: c.firstLivedAt || c.created_timestamp || undefined,
           } as StreamSnapshot;
         });
 
+        // Update trending scorer with new data and get computed scores
         const scoreMap = scorerRef.current.update(snapshots, now);
         const nextDetails: Record<string, StreamScore> = {};
         scoreMap.forEach((val) => {
@@ -153,253 +199,47 @@ export const Explore = () => {
         setError(e.message || "Failed to load live streams");
       } finally {
         if (showLoader) setIsLoading(false);
+        setLastUpdated(Date.now());
       }
     };
 
+    // Initial fetch with loader
     fetchStreams(true);
 
-    // Poll every 60s (safe cadence; the scorer integrates changes over time)
-    const id = setInterval(() => fetchStreams(false), 60000);
+    // Poll every 30s to keep listings fresh
+    const id = setInterval(() => fetchStreams(false), 30000);
     return () => clearInterval(id);
   }, []);
 
-  // Maintain a small pool of chat WS connections for top streams (e.g., top 8 by score)
-  useEffect(() => {
-    const top = streams
-      .slice()
-      .sort((a, b) => {
-        const ka = a.address || a.mint || "";
-        const kb = b.address || b.mint || "";
-        return (scoreDetails[kb]?.score ?? 0) - (scoreDetails[ka]?.score ?? 0);
-      })
-      .slice(0, 8)
-      .map((s) => s.address || s.mint || "")
-      .filter(Boolean);
+  // Keep track of when the last refresh completed
+  const [lastUpdated, setLastUpdated] = useState<number>(Date.now());
 
-    const current = new Set(Object.keys(wsMapRef.current));
-    const desired = new Set(top);
+  // ============================================================================
+  // CHAT WEBSOCKET MANAGEMENT (handled via hooks for visible cards)
+  // ============================================================================
 
-    // Close connections no longer desired
-    for (const key of current) {
-      if (!desired.has(key)) {
-        try {
-          wsMapRef.current[key]?.close();
-        } catch {}
-        delete wsMapRef.current[key];
-      }
-    }
+  // ============================================================================
+  // GMGN VOLUME WEBSOCKET MANAGEMENT
+  // ============================================================================
 
-    // Open connections for desired not connected
-    for (const key of desired) {
-      if (wsMapRef.current[key]) continue;
-      try {
-        const ws = new WebSocket(`${RELAY_WS}/chat/${key}`);
-        ws.onmessage = (event) => {
-          try {
-            const data = JSON.parse(event.data);
-            const setFromMessages = (msgs: any[]) => {
-              if (!Array.isArray(msgs) || msgs.length === 0) return;
-              const m = msgs[msgs.length - 1];
-              const text = m?.text ?? m?.message ?? m?.content ?? "";
-              const user = m?.username ?? m?.user ?? m?.name ?? "";
-              const ts = m?.timestamp ?? m?.ts ?? Date.now();
-              setLastMessages((prev) => ({ ...prev, [key]: { user, text, ts } }));
-            };
-            if (data?.type === "initialMessages") setFromMessages(data.data);
-            else if (data?.type === "newMessage") setFromMessages([data.data]);
-          } catch {}
-        };
-        ws.onclose = () => {
-          delete wsMapRef.current[key];
-        };
-        ws.onerror = () => {
-          try {
-            ws.close();
-          } catch {}
-        };
-        wsMapRef.current[key] = ws;
-      } catch {
-        // ignore
-      }
-    }
+  // GMGN connection moved to useGmgnVolume(topTrendingKey)
 
-    return () => {
-      // Do not close everything on every render; cleanup happens when unmounting Explore
-    };
-  }, [streams, scoreDetails]);
-
-  // Cleanup all chat WS on unmount
-  useEffect(() => {
-    return () => {
-      for (const key of Object.keys(wsMapRef.current)) {
-        try {
-          wsMapRef.current[key]?.close();
-        } catch {}
-        delete wsMapRef.current[key];
-      }
-    };
-  }, []);
-
-  // GMGN token_stat WS for a single top token (probe)
-  useEffect(() => {
-    if (!topTrendingKey) {
-      // close if open
-      try {
-        gmgnWsRef.current?.close();
-      } catch {}
-      return;
-    }
-
-    const sendSubscribe = () => {
-      if (!gmgnWsRef.current || gmgnWsRef.current.readyState !== WebSocket.OPEN) return;
-      if (!topTrendingKey) return;
-      if (lastSubscribedKeysRef.current[0] === topTrendingKey) return;
-      try {
-        gmgnWsRef.current.send(
-          JSON.stringify({
-            action: "subscribe",
-            channel: "token_stat",
-            data: [{ chain: "sol", addresses: topTrendingKey }],
-          }),
-        );
-        lastSubscribedKeysRef.current = [topTrendingKey];
-      } catch {}
-    };
-
-    const connect = () => {
-      if (gmgnWsRef.current && gmgnWsRef.current.readyState < WebSocket.CLOSING) return;
-      try {
-        // Try direct first; fallback to proxy if needed
-        const directUrl = "wss://ws.gmgn.ai/quotation";
-        const proxyUrl = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/gmgnws";
-        const url = useProxyRef.current ? proxyUrl : directUrl;
-        gmgnWsRef.current = new WebSocket(url);
-        gmgnWsRef.current.onopen = () => {
-          reconnectAttemptsRef.current = 0;
-          try {
-            console.log(
-              "GMGN: ws open, subscribing top token",
-              topTrendingKey,
-              "via",
-              useProxyRef.current ? "proxy" : "direct",
-            );
-          } catch {}
-          sendSubscribe();
-          if (gmgnHeartbeatRef.current) clearInterval(gmgnHeartbeatRef.current);
-          gmgnHeartbeatRef.current = setInterval(() => {
-            try {
-              if (gmgnWsRef.current?.readyState === WebSocket.OPEN) {
-                gmgnWsRef.current.send(JSON.stringify({ action: "heartbeat", client_ts: Date.now() }));
-              }
-            } catch {}
-          }, 30000);
-        };
-        gmgnWsRef.current.onmessage = (event) => {
-          try {
-            const msg = JSON.parse(event.data);
-            const ch = msg?.channel;
-            if (
-              (ch === "token_stat" || ch === "token_stats" || (typeof ch === "string" && ch.includes("token_stat"))) &&
-              msg?.data
-            ) {
-              const items = Array.isArray(msg.data) ? msg.data : [msg.data];
-              const updates: Record<string, number> = {};
-              for (const it of items) {
-                const key = (it?.mint ||
-                  it?.address ||
-                  it?.ca ||
-                  it?.token_address ||
-                  it?.token ||
-                  it?.a ||
-                  "") as string;
-                if (!key) continue;
-                // Parse 5m USD volume from v5m; fallback sums bv5m+sv5m; then other aliases
-                let num: number | undefined = undefined;
-                const prefer = it?.v5m;
-                if (typeof prefer === "string" || typeof prefer === "number") {
-                  num = typeof prefer === "string" ? parseFloat(prefer) : prefer;
-                } else {
-                  const buy =
-                    typeof it?.bv5m === "string"
-                      ? parseFloat(it.bv5m)
-                      : typeof it?.bv5m === "number"
-                        ? it.bv5m
-                        : undefined;
-                  const sell =
-                    typeof it?.sv5m === "string"
-                      ? parseFloat(it.sv5m)
-                      : typeof it?.sv5m === "number"
-                        ? it.sv5m
-                        : undefined;
-                  if (Number.isFinite(buy) || Number.isFinite(sell)) {
-                    num = (buy ?? 0) + (sell ?? 0);
-                  }
-                  if (num === undefined) {
-                    const alt =
-                      it?.vol_5m ??
-                      it?.vol5m ??
-                      it?.volume_5m ??
-                      it?.v5 ??
-                      it?.v_5m_usd ??
-                      it?.usd_5m ??
-                      it?.volume5m ??
-                      it?.stats?.v5m ??
-                      it?.stat?.v5m;
-                    if (typeof alt === "string") num = parseFloat(alt);
-                    else if (typeof alt === "number") num = alt;
-                  }
-                }
-                if (Number.isFinite(num)) updates[key] = num as number;
-              }
-              if (Object.keys(updates).length > 0) {
-                setUsdVol5m((prev) => ({ ...prev, ...updates }));
-              }
-            } else if (ch && typeof ch === "string" && ch.startsWith("token_")) {
-              try {
-                console.debug("GMGN msg", ch, msg?.data?.[0] ?? msg?.data);
-              } catch {}
-            }
-          } catch {}
-        };
-        gmgnWsRef.current.onerror = () => {
-          try {
-            gmgnWsRef.current?.close();
-          } catch {}
-        };
-        gmgnWsRef.current.onclose = () => {
-          if (gmgnHeartbeatRef.current) {
-            clearInterval(gmgnHeartbeatRef.current);
-            gmgnHeartbeatRef.current = null;
-          }
-          const attempt = Math.min(++reconnectAttemptsRef.current, 6);
-          // Toggle proxy usage on first failure to try the other route
-          if (attempt === 1) useProxyRef.current = !useProxyRef.current;
-          const delay = Math.min(1000 * 2 ** attempt, 30000);
-          setTimeout(connect, delay + Math.floor(Math.random() * 500));
-        };
-      } catch {
-        const attempt = Math.min(++reconnectAttemptsRef.current, 6);
-        const delay = Math.min(1000 * 2 ** attempt, 30000);
-        setTimeout(connect, delay + Math.floor(Math.random() * 500));
-      }
-    };
-
-    connect();
-    // Resubscribe when top token changes
-    const id = setTimeout(sendSubscribe, 300);
-    return () => clearTimeout(id);
-  }, [topTrendingKey]);
+  // ============================================================================
+  // RENDER SECTION
+  // ============================================================================
 
   return (
     <div className="container mx-auto max-w-7xl px-4 py-12">
       <h1 className="mb-8 text-center text-3xl font-extrabold text-white sm:text-4xl">Live Tokens</h1>
 
+      {/* Loading spinner */}
       {isLoading && (
         <div className="flex justify-center">
           <span className="loading loading-spinner loading-lg text-white"></span>
         </div>
       )}
 
+      {/* Error message display */}
       {error && <p className="text-center text-red-400">{error}</p>}
 
       {/* Trending top row (top 4 by current score) */}
@@ -423,7 +263,9 @@ export const Explore = () => {
                   rel="noopener noreferrer"
                   className="flex min-h-[220px] cursor-pointer flex-col rounded-2xl border border-white/20 bg-black p-4
                     shadow-lg transition-colors hover:border-custom-pink/60 hover:bg-white/5"
+                  ref={getRefForKey((s.address || s.mint || "") as string) as unknown as React.Ref<HTMLAnchorElement>}
                 >
+                  {/* Token thumbnail image */}
                   {s.thumbnail ? (
                     <img src={s.thumbnail} alt={s.name} className="mb-3 h-32 w-full rounded-lg object-cover" />
                   ) : (
@@ -435,16 +277,14 @@ export const Explore = () => {
                     </div>
                   )}
 
+                  {/* Token name and trending score */}
                   <div className="mb-1 flex items-center justify-between">
                     <span className="max-w-[70%] truncate font-bold text-white">{s.name || "Unnamed"}</span>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-custom-pink">
-                        MC{" "}
-                        {Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(
-                          s.usd_market_cap,
-                        )}
+                    <div className="ml-2 flex items-center gap-1 sm:gap-2 flex-shrink-0 whitespace-nowrap">
+                      <span className="whitespace-nowrap rounded bg-white/5 px-1.5 py-0.5 text-[10px] sm:text-xs font-semibold text-custom-pink">
+                        MC {Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(s.usd_market_cap)}
                       </span>
-                      <span className="rounded-full bg-custom-pink/20 px-2 py-0.5 text-xs text-custom-pink">
+                      <span className="whitespace-nowrap rounded-full bg-custom-pink/20 px-1.5 py-0.5 text-[10px] sm:text-xs text-custom-pink">
                         {(() => {
                           const key = s.address || s.mint || "";
                           const val = scoreDetails[key]?.score ?? 0;
@@ -455,27 +295,84 @@ export const Explore = () => {
                     </div>
                   </div>
 
-                  <p className="mb-3 line-clamp-2 text-sm text-gray-400">{s.description || "No description"}</p>
+                  {/* Token description */}
+                  <p className="mb-1 line-clamp-2 text-sm text-gray-400">{s.description || "No description"}</p>
+                  {(s.firstLivedAt || s.created_timestamp) && (
+                    <div className="mb-2 text-[10px] text-gray-500">started {formatTimeAgo((s.firstLivedAt || s.created_timestamp)!)} </div>
+                  )}
 
-                  <div className="mt-auto flex items-center gap-4 text-xs text-gray-500">
-                    <span>👥 {s.num_participants ?? 0}</span>
-                    {(s.firstLivedAt || s.created_timestamp) && (
-                      <span>{formatTimeAgo((s.firstLivedAt || s.created_timestamp)!)} </span>
-                    )}
+                  {/* Footer metrics: approx viewers (with icon) + trend (if any) + recency */}
+                  <div className="mt-auto flex items-center justify-between text-xs text-gray-400">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded bg-white/5 px-1.5 py-0.5 font-semibold text-white/90 flex items-center gap-1">
+                        <span>👥</span>
+                        <span>~{approximateViewers(s.num_participants)}</span>
+                      </span>
+                      {(() => {
+                        const key = s.address || s.mint || "";
+                        const comp = scoreDetails[key]?.components;
+                        const trend = comp?.viewerGrowth ?? 0;
+                        if (trend > 0.15) return <span className="text-emerald-400">↑</span>;
+                        if (trend < -0.15) return <span className="text-rose-400">↓</span>;
+                        return null;
+                      })()}
+                    </div>
+                    <div className="text-[10px] italic text-gray-500">updated {formatUpdatedAgo(lastUpdated)}</div>
                   </div>
 
-                  {/* Last chat message (if connected for this token) */}
+                  {/* ---------------------------------------------------------
+                    Debug button – quickly fetches full Pump.fun coin JSON
+                    and dumps it to the console.  Useful for ad-hoc dev
+                    inspection and trivial to delete: just remove this
+                    <button> block.  It cancels anchor navigation so it
+                    won’t open the external page when clicked.
+                  ---------------------------------------------------------- */}
+                  <button
+                    onClick={(ev) => {
+                      ev.preventDefault();
+                      ev.stopPropagation();
+                      const ca = s.address || s.mint;
+                      if (!ca) return;
+                      (async () => {
+                        try {
+                          // fetch coin detail
+                          const coin = await fetch(`/pumpapi/coins/${ca}`).then((r) => r.json());
+                          // fetch list first page (fast)
+                          const listData = await fetch(`${BASE_URL}&offset=0`, { headers: { accept: "application/json" } }).then((r) => r.json());
+                          const listArr = Array.isArray(listData) ? listData : listData.coins || [];
+                          const inList = listArr.find((c: any) => (c.mint ?? c.address) === ca);
+                          const participants_coin = coin?.num_participants;
+                          const reply_coin = coin?.reply_count;
+                          const participants_list = inList?.num_participants;
+                          const reply_list = inList?.reply_count;
+                          // eslint-disable-next-line no-console
+                          console.log("DEBUG", ca, { participants_list, participants_coin, reply_list, reply_coin });
+                        } catch (err) {
+                          console.error(err);
+                        }
+                      })();
+                    }}
+                    className="mt-2 self-start rounded bg-custom-pink/30 px-2 py-1 text-[10px] text-custom-pink hover:bg-custom-pink/40"
+                  >
+                    debug
+                  </button>
+
+                  {/* Last chat message display (loading / empty / last) */}
                   {(() => {
                     const key = s.address || s.mint || "";
                     const lm = lastMessages[key];
+                    const loading = chatLoading[key];
+                    const any = hasAnyMessage[key];
                     const hasMsg = Boolean(lm?.text);
                     return (
                       <div
                         className={`mt-2 flex items-center gap-2 rounded-lg border ${
-                          hasMsg ? "border-white/10 bg-white/5" : "border-white/5 bg-white/[0.03]"
-                        } px-2 py-1.5 text-[11px]`}
+                        hasMsg ? "border-white/10 bg-white/5" : "border-white/5 bg-white/[0.03]" } px-2 py-1.5
+                        text-[11px]`}
                       >
-                        {hasMsg ? (
+                        {loading ? (
+                          <span className="italic text-gray-500">Loading chat…</span>
+                        ) : hasMsg ? (
                           <>
                             <span className="rounded bg-custom-pink/20 px-1.5 py-0.5 font-semibold text-custom-pink">
                               {formatSender(lm?.user)}
@@ -489,7 +386,7 @@ export const Explore = () => {
                     );
                   })()}
 
-                  {/* Score details (components + GMGN 5m volume) */}
+                  {/* Detailed score breakdown (trending components + GMGN 5m volume) */}
                   {(() => {
                     const key = s.address || s.mint || "";
                     const comp = scoreDetails[key]?.components;
@@ -540,7 +437,7 @@ export const Explore = () => {
         </div>
       )}
 
-      {/* Controls: search + sort */}
+      {/* Search and sort controls */}
       {!isLoading && !error && (
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex w-full max-w-sm items-center gap-2">
@@ -569,7 +466,7 @@ export const Explore = () => {
         </div>
       )}
 
-      {/* Main grid */}
+      {/* Main grid of all tokens */}
       {!isLoading && !error && (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
           {streams
@@ -578,9 +475,9 @@ export const Explore = () => {
             .sort((a, b) => {
               switch (sort) {
                 case "viewers-desc":
-                  return (b.num_participants ?? 0) - (a.num_participants ?? 0);
+                  return adjustedViewers(b.num_participants) - adjustedViewers(a.num_participants);
                 case "viewers-asc":
-                  return (a.num_participants ?? 0) - (b.num_participants ?? 0);
+                  return adjustedViewers(a.num_participants) - adjustedViewers(b.num_participants);
                 case "mc-desc":
                   return b.usd_market_cap - a.usd_market_cap;
                 case "mc-asc":
@@ -600,8 +497,9 @@ export const Explore = () => {
                 rel="noopener noreferrer"
                 className="flex min-h-[220px] cursor-pointer flex-col rounded-2xl border border-white/20 bg-black p-4
                   shadow-lg transition-colors hover:border-custom-pink/60 hover:bg-white/5"
+                ref={getRefForKey((s.address || s.mint || "") as string) as unknown as React.Ref<HTMLAnchorElement>}
               >
-                {/* Thumbnail */}
+                {/* Token thumbnail image */}
                 {s.thumbnail ? (
                   <img src={s.thumbnail} alt={s.name} className="mb-3 h-32 w-full rounded-lg object-cover" />
                 ) : (
@@ -613,17 +511,14 @@ export const Explore = () => {
                   </div>
                 )}
 
-                {/* Name & MC */}
+                {/* Token name and trending score */}
                 <div className="mb-1 flex items-center justify-between">
                   <span className="max-w-[70%] truncate font-bold text-white">{s.name || "Unnamed"}</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-custom-pink">
-                      MC{" "}
-                      {Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(
-                        s.usd_market_cap,
-                      )}
+                  <div className="ml-2 flex items-center gap-1 sm:gap-2 flex-shrink-0 whitespace-nowrap">
+                    <span className="whitespace-nowrap rounded bg-white/5 px-1.5 py-0.5 text-[10px] sm:text-xs font-semibold text-custom-pink">
+                      MC {Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(s.usd_market_cap)}
                     </span>
-                    <span className="rounded-full bg-custom-pink/20 px-2 py-0.5 text-xs text-custom-pink">
+                    <span className="whitespace-nowrap rounded-full bg-custom-pink/20 px-1.5 py-0.5 text-[10px] sm:text-xs text-custom-pink">
                       {(() => {
                         const key = s.address || s.mint || "";
                         const val = scoreDetails[key]?.score ?? 0;
@@ -634,29 +529,82 @@ export const Explore = () => {
                   </div>
                 </div>
 
-                {/* Description */}
-                <p className="mb-3 line-clamp-2 text-sm text-gray-400">{s.description || "No description"}</p>
+                {/* Token description */}
+                <p className="mb-1 line-clamp-2 text-sm text-gray-400">{s.description || "No description"}</p>
+                {(s.firstLivedAt || s.created_timestamp) && (
+                  <div className="mb-2 text-[10px] text-gray-500">⏱ started {formatTimeAgo((s.firstLivedAt || s.created_timestamp)!)} </div>
+                )}
 
-                {/* Footer metrics */}
-                <div className="mt-auto flex items-center gap-4 text-xs text-gray-500">
-                  <span>👥 {s.num_participants ?? 0}</span>
-                  {(s.firstLivedAt || s.created_timestamp) && (
-                    <span>{formatTimeAgo((s.firstLivedAt || s.created_timestamp)!)} </span>
-                  )}
+                {/* Footer metrics: approx viewers (with icon) + trend (if any) + recency */}
+                <div className="mt-auto flex items-center justify-between text-xs text-gray-400">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded bg-white/5 px-1.5 py-0.5 font-semibold text-white/90 flex items-center gap-1">
+                      <span>👥</span>
+                      <span>~{approximateViewers(s.num_participants)}</span>
+                    </span>
+                    {(() => {
+                      const key = s.address || s.mint || "";
+                      const comp = scoreDetails[key]?.components;
+                      const trend = comp?.viewerGrowth ?? 0;
+                      if (trend > 0.15) return <span className="text-emerald-400">↑</span>;
+                      if (trend < -0.15) return <span className="text-rose-400">↓</span>;
+                      return null;
+                    })()}
+                  </div>
+                  <div className="text-[10px] italic text-gray-500">updated {formatUpdatedAgo(lastUpdated)}</div>
                 </div>
 
-                {/* Last chat message (if connected) */}
+                {/* ---------------------------------------------------------
+                  Debug button – quickly fetches full Pump.fun coin JSON
+                  and dumps it to the console.  Useful for ad-hoc dev
+                  inspection and trivial to delete: just remove this
+                  <button> block.  It cancels anchor navigation so it
+                  won’t open the external page when clicked.
+                ---------------------------------------------------------- */}
+                <button
+                  onClick={(ev) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    const ca = s.address || s.mint;
+                    if (!ca) return;
+                    (async () => {
+                      try {
+                        const coin = await fetch(`/pumpapi/coins/${ca}`).then((r) => r.json());
+                        const listData = await fetch(`${BASE_URL}&offset=0`, { headers: { accept: "application/json" } }).then((r) => r.json());
+                        const listArr = Array.isArray(listData) ? listData : listData.coins || [];
+                        const inList = listArr.find((c: any) => (c.mint ?? c.address) === ca);
+                        const participants_coin = coin?.num_participants;
+                        const reply_coin = coin?.reply_count;
+                        const participants_list = inList?.num_participants;
+                        const reply_list = inList?.reply_count;
+                        // eslint-disable-next-line no-console
+                        console.log("DEBUG", ca, { participants_list, participants_coin, reply_list, reply_coin });
+                      } catch (err) {
+                        console.error(err);
+                      }
+                    })();
+                  }}
+                  className="mt-2 self-start rounded bg-custom-pink/30 px-2 py-1 text-[10px] text-custom-pink hover:bg-custom-pink/40"
+                >
+                  debug
+                </button>
+
+                {/* Last chat message display (loading / empty / last) */}
                 {(() => {
                   const key = s.address || s.mint || "";
                   const lm = lastMessages[key];
+                  const loading = chatLoading[key];
+                  const any = hasAnyMessage[key];
                   const hasMsg = Boolean(lm?.text);
                   return (
                     <div
                       className={`mt-2 flex items-center gap-2 rounded-lg border ${
-                        hasMsg ? "border-white/10 bg-white/5" : "border-white/5 bg-white/[0.03]"
-                      } px-2 py-1.5 text-[11px]`}
+                      hasMsg ? "border-white/10 bg-white/5" : "border-white/5 bg-white/[0.03]" } px-2 py-1.5
+                      text-[11px]`}
                     >
-                      {hasMsg ? (
+                      {loading ? (
+                        <span className="italic text-gray-500">Loading chat…</span>
+                      ) : hasMsg ? (
                         <>
                           <span className="rounded bg-custom-pink/20 px-1.5 py-0.5 font-semibold text-custom-pink">
                             {formatSender(lm?.user)}
@@ -670,7 +618,7 @@ export const Explore = () => {
                   );
                 })()}
 
-                {/* Score details (components + GMGN 5m volume) */}
+                {/* Detailed score breakdown (trending components + GMGN 5m volume) */}
                 {(() => {
                   const key = s.address || s.mint || "";
                   const comp = scoreDetails[key]?.components;
@@ -704,9 +652,10 @@ export const Explore = () => {
                         vol 5m (GMGN): $
                         {(() => {
                           const v = usdVol5m[key] ?? 0;
-                          return Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(
-                            v,
-                          );
+                          return Intl.NumberFormat("en-US", {
+                            notation: "compact",
+                            maximumFractionDigits: 1,
+                          }).format(v);
                         })()}
                       </div>
                       <div>price change (5m): {(comp.priceChange * 100).toFixed(2)}%</div>

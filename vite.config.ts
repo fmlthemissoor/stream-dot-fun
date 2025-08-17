@@ -21,11 +21,11 @@ export default defineConfig({
       },
       // Dev-only WS proxy for GMGN to avoid CF/origin issues in local browsers
       "/gmgnws": {
-        target: "wss://ws.gmgn.ai/quotation",
+        target: "wss://ws.gmgn.ai", // target host only; we add path in rewrite
         changeOrigin: true,
         ws: true,
         secure: false,
-        rewrite: (path) => path.replace(/^\/gmgnws/, ""),
+        rewrite: (path) => path.replace(/^\/gmgnws/, "/quotation"),
       },
     },
   },
