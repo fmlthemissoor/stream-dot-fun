@@ -94,7 +94,7 @@ const DonationPageFinder = ({ initialLinkName = "" }: { initialLinkName?: string
 };
 
 export const DonateMe = () => {
-  const { publicKey, signTransaction } = useWallet();
+  const { publicKey, signTransaction, sendTransaction } = useWallet();
   const { linkName } = useParams<{ linkName: string }>();
 
   // State for the fetched donation link configuration
@@ -167,7 +167,7 @@ export const DonateMe = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!publicKey || !signTransaction || !donationLinkData) return;
+    if (!publicKey || !signTransaction || !donationLinkData || !sendTransaction) return;
 
     if (!validateSolAmount()) {
       return;
@@ -207,29 +207,24 @@ export const DonateMe = () => {
 
       // 🔧 BLOCKHASH FIX: Get fresh blockhash and update transaction
       console.log("Getting fresh blockhash...");
-      const latestBlockhash = await connection.getLatestBlockhash();
+      const latestBlockhash = await connection.getLatestBlockhash("confirmed");
 
       // Update the transaction with fresh blockhash
       transaction.message.recentBlockhash = latestBlockhash.blockhash;
       console.log("Transaction updated with fresh blockhash");
 
-      // Step 3: Sign the transaction with the connected wallet
-      const signedTransaction = await signTransaction(transaction);
-      console.log("Transaction signed successfully");
-
-      // Step 4: Send the signed transaction to the network
-      const signatureHash = await connection.sendRawTransaction(signedTransaction.serialize(), {
+      // Step 3 & 4: Sign and send the transaction using the wallet adapter
+      const signatureHash = await sendTransaction(transaction, connection, {
         skipPreflight: false,
         preflightCommitment: "confirmed",
       });
-
       console.log("Transaction submitted, signature:", signatureHash);
 
       // Step 5: Update donation with signature in database
       await updateDonationSignature(donationId, signatureHash);
       console.log("Donation updated with signature");
 
-      // Step 6: Confirm the transaction (reuse the same blockhash)
+      // Step 6: Confirm the transaction
       await connection.confirmTransaction(
         {
           signature: signatureHash,
