@@ -19,6 +19,23 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/pumpapi/, ""),
       },
+      // Dev-only WS proxy for Pump.fun livechat (Socket.IO)
+      "/pumpws": {
+        target: "https://livechat.pump.fun",
+        changeOrigin: true,
+        ws: true,
+        secure: false,
+        // Map /pumpws -> /socket.io (Socket.IO default path on the target)
+        rewrite: (path) => path.replace(/^\/pumpws/, "/socket.io"),
+        configure: (proxy) => {
+          proxy.on("proxyReq", (proxyReq) => {
+            proxyReq.setHeader("Origin", "https://pump.fun");
+          });
+          proxy.on("proxyReqWs", (proxyReq) => {
+            proxyReq.setHeader("Origin", "https://pump.fun");
+          });
+        },
+      },
       // Dev-only WS proxy for GMGN to avoid CF/origin issues in local browsers
       "/gmgnws": {
         target: "wss://ws.gmgn.ai", // target host only; we add path in rewrite

@@ -66,7 +66,13 @@ export const useGmgnVolume = (topTrendingKey: string) => {
               const items = Array.isArray(msg.data) ? msg.data : [msg.data];
               const updates: Record<string, number> = {};
               for (const it of items) {
-                const key = (it?.mint || it?.address || it?.ca || it?.token_address || it?.token || it?.a || "") as string;
+                const key = (it?.mint ||
+                  it?.address ||
+                  it?.ca ||
+                  it?.token_address ||
+                  it?.token ||
+                  it?.a ||
+                  "") as string;
                 if (!key) continue;
                 // Simplified: only use v5m
                 const prefer = it?.v5m;

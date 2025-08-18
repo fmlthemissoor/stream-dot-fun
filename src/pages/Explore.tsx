@@ -1,36 +1,34 @@
 // Explore page: lists live tokens, computes trending scores, wires chat & GMGN volume
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useGmgnVolume } from "../hooks/useGmgnVolume";
-import { useVisibleKeys } from "../hooks/useVisibleKeys";
-import { useChatRelayPreview } from "../hooks/useChatRelayPreview";
+import { usePumpFunMultiChat } from "../hooks/usePumpFunMultiChat";
 import { TrendingScorer, type StreamSnapshot, type StreamScore } from "../utils/streamScoring";
-
-// ============================================================================
-// DATA STRUCTURES & TYPES
-// ============================================================================
 
 // Live token shape from Pump.fun API (subset used on the page)
 interface LiveCoin {
-  address: string;                    // Token's address/mint
-  mint?: string;                      // Alternative mint identifier
-  name: string;                       // Token name (e.g., "PEPE")
-  usd_market_cap: number;             // Market cap in USD
-  thumbnail?: string;                 // Token image URL
-  description?: string;               // Token description
-  num_participants?: number;          // Current viewer count
-  firstLivedAt?: number;              // When stream started (unix ms)
-  created_timestamp?: number;         // When token was created (unix ms)
-  reply_count?: number;               // Chat message count (for MPM calculation)
+  address: string; // Token's address/mint
+  mint?: string; // Alternative mint identifier
+  name: string; // Token name (e.g., "PEPE")
+  usd_market_cap: number; // Market cap in USD
+  thumbnail?: string; // Token image URL
+  description?: string; // Token description
+  num_participants?: number; // Current viewer count
+  firstLivedAt?: number; // When stream started (unix ms)
+  created_timestamp?: number; // When token was created (unix ms)
+  reply_count?: number; // Chat message count (for MPM calculation)
 }
 
 // Dev proxy path → Vite proxies to pump.fun to avoid CORS in local development
 const BASE_URL = "/pumpapi/coins/currently-live?limit=48&sort=currently_live&order=DESC&includeNsfw=false";
+// Toggle to enable/disable chat preview sockets & UI (easy to re-enable later)
+const CHAT_PREVIEW_ENABLED = true;
 
 export const Explore = () => {
-  // ============================================================================
-  // UTILITY FUNCTIONS
-  // ============================================================================
+  return <ExploreInner />;
+};
 
+const ExploreInner = () => {
   // Human-friendly time-ago formatter: 5m, 2h 10m, 1d 3h
   const formatTimeAgo = (startMs: number) => {
     const diffMs = Date.now() - startMs;
@@ -69,40 +67,28 @@ export const Explore = () => {
     return `${m}m${s ? ` ${s}s` : ""} ago`;
   };
 
-  // Viewer count adjustment function defined above
-
-  // ============================================================================
-  // STATE MANAGEMENT
-  // ============================================================================
-
   // Live list and UI state
-  const [streams, setStreams] = useState<LiveCoin[]>([]);        // All live tokens
-  const [isLoading, setIsLoading] = useState(true);              // Loading spinner state
-  const [error, setError] = useState<string | null>(null);       // Error message display
-  const [sort, setSort] = useState<string>("viewers-desc");            // Sort order: newest, oldest, viewers-desc/asc, mc-desc/asc
-  const [query, setQuery] = useState<string>("");                // Search filter text
+  const [streams, setStreams] = useState<LiveCoin[]>([]); // All live tokens
+  const [isLoading, setIsLoading] = useState(true); // Loading spinner state
+  const [error, setError] = useState<string | null>(null); // Error message display
+  const [sort, setSort] = useState<string>("viewers-desc"); // Sort order: newest, oldest, viewers-desc/asc, mc-desc/asc
+  const [query, setQuery] = useState<string>(""); // Search filter text
 
   // Trending scorer (holds history across refreshes to compute growth rates)
   const scorerRef = useRef<TrendingScorer>(new TrendingScorer());
   const [scoreDetails, setScoreDetails] = useState<Record<string, StreamScore>>({});
 
-  // ============================================================================
-  // CHAT SYSTEM STATE
-  // ============================================================================
-
   // Chat MPM (Messages Per Minute) from reply_count deltas and WebSocket last-message display
   const chatCountsRef = useRef<Record<string, { count: number; ts: number; mpm: number }>>({});
-  const RELAY_WS = "wss://api.streamdotfun.com/v1";              // Our relay for chat messages
-  const { getRefForKey, visibleKeys, persistentKeys, markPersistent } = useVisibleKeys();         // Track which cards are visible
-  const { lastMessages, isLoading: chatLoading, hasAnyMessage } = useChatRelayPreview(visibleKeys, persistentKeys, RELAY_WS, markPersistent);
-
-  // ============================================================================
-  // GMGN VOLUME SYSTEM STATE
-  // ============================================================================
-
-  // ============================================================================
-  // COMPUTED VALUES
-  // ============================================================================
+  // Join ALL live streams over a single Pump.fun socket; roomId = token mint/ca
+  const allRoomIds = useMemo(() => {
+    const ids = streams.map((s) => (s.address || s.mint || "") as string).filter(Boolean);
+    ids.sort(); // stable order prevents unnecessary array identity changes
+    return ids;
+  }, [streams]);
+  const { lastMessages, isLoading: chatLoading } = usePumpFunMultiChat(
+    CHAT_PREVIEW_ENABLED ? allRoomIds : [],
+  );
 
   // Compute the current top trending token key (address || mint) for GMGN subscription
   const topTrendingKey = useMemo(() => {
@@ -119,114 +105,86 @@ export const Explore = () => {
   // GMGN token_stat (5m volume) – single top token probe for real-time volume data
   const usdVol5m = useGmgnVolume(topTrendingKey);
 
-  // ============================================================================
-  // DATA FETCHING & POLLING
-  // ============================================================================
+  // =========================================================================
+  // DATA FETCHING via react-query (15s refetch)
+  // =========================================================================
+  const liveQuery = useInfiniteQuery({
+    queryKey: ["live-coins"],
+    queryFn: async ({ pageParam = 0 }) => {
+      const res = await fetch(`${BASE_URL}&offset=${pageParam}`, { headers: { accept: "application/json" } });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const batch: any[] = Array.isArray(json) ? json : json.coins || [];
+      return { batch, nextOffset: batch.length === 48 ? pageParam + 48 : undefined };
+    },
+    getNextPageParam: (last) => last.nextOffset,
+    initialPageParam: 0,
+    refetchInterval: 15000,
+    staleTime: 15000,
+  });
 
-  // Fetch live tokens from Pump.fun (with pagination), update scorer and state
+  // Auto-load all pages on first pass
   useEffect(() => {
-    const fetchStreams = async (showLoader = false) => {
-      if (showLoader) setIsLoading(true);
-      try {
-        // Fetch all pages (48 tokens per page) to get complete dataset
-        let offset = 0;
-        let aggregated: any[] = [];
-        while (true) {
-          const url = `${BASE_URL}&offset=${offset}`;
-          const res = await fetch(url, { headers: { accept: "application/json" } });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = await res.json();
-          const batch: any[] = Array.isArray(data) ? data : data.coins || [];
-          aggregated = aggregated.concat(batch);
-          if (batch.length < 48) break; // Last page reached
-          offset += 48;
-          if (offset > 480) break; // Safety limit to avoid huge loops
-        }
+    if (!liveQuery.data) return;
+    const pages = liveQuery.data.pages;
+    const last = pages[pages.length - 1];
+    if (last && last.nextOffset !== undefined && !liveQuery.isFetchingNextPage) {
+      void liveQuery.fetchNextPage();
+    }
+  }, [liveQuery.data, liveQuery.isFetchingNextPage]);
 
-        // Compute trending scores for the current aggregated cohort
-        const now = Date.now();
-        const snapshots: StreamSnapshot[] = aggregated.map((c: any) => {
-          const key = c.mint ?? c.address ?? "";
-          // Compute MPM using reply_count delta (messages per minute)
-          let mpm: number | undefined = undefined;
-          if (typeof c.reply_count === "number") {
-            const prev = chatCountsRef.current[key];
-            if (prev) {
-              const dtMin = Math.max((now - prev.ts) / 60000, 1e-6);
-              const dCount = Math.max(c.reply_count - prev.count, 0);
-              mpm = dCount / dtMin;
-            } else {
-              mpm = 0;
-            }
-            chatCountsRef.current[key] = { count: c.reply_count, ts: now, mpm: mpm ?? 0 };
+  // Transform data → snapshots → update scorer/state
+  useEffect(() => {
+    const aggregated: any[] = liveQuery.data ? liveQuery.data.pages.flatMap((p: any) => p.batch) : [];
+    setIsLoading(liveQuery.status === "pending");
+    if (aggregated.length === 0) return;
+    const now = Date.now();
+    try {
+      const snapshots: StreamSnapshot[] = aggregated.map((c: any) => {
+        const key = c.mint ?? c.address ?? "";
+        let mpm: number | undefined = undefined;
+        if (typeof c.reply_count === "number") {
+          const prev = chatCountsRef.current[key];
+          if (prev) {
+            const dtMin = Math.max((now - prev.ts) / 60000, 1e-6);
+            const dCount = Math.max(c.reply_count - prev.count, 0);
+            mpm = dCount / dtMin;
+          } else {
+            mpm = 0;
           }
-          return {
-            address: key,
-            numParticipants: c.num_participants,
-            usdMarketCap: c.usd_market_cap,
-            // Price not available in this endpoint consistently; keep undefined
-            messagesPerMinute: mpm,
-            startedAtMs: c.firstLivedAt || c.created_timestamp || undefined,
-          } as StreamSnapshot;
-        });
-
-        // Update trending scorer with new data and get computed scores
-        const scoreMap = scorerRef.current.update(snapshots, now);
-        const nextDetails: Record<string, StreamScore> = {};
-        scoreMap.forEach((val) => {
-          nextDetails[val.address] = val;
-        });
-        setScoreDetails(nextDetails);
-
-        // Merge: update existing streams with latest data; add new ones; keep up to 120
-        setStreams((prev) => {
-          const keyOf = (x: any) => (x?.address || x?.mint || "") as string;
-          const prevKeys = new Set(prev.map((p) => keyOf(p)));
-          const latestByKey = new Map<string, any>();
-          for (const c of aggregated) latestByKey.set(keyOf(c), c);
-          // Update existing entries with latest values
-          const updated = prev.map((p) => {
-            const k = keyOf(p);
-            const fresh = latestByKey.get(k);
-            return fresh ? { ...p, ...fresh } : p;
-          });
-          // Add new ones to the top
-          const additions = aggregated.filter((c) => !prevKeys.has(keyOf(c)));
-          return [...additions, ...updated].slice(0, 120);
-        });
-      } catch (e: any) {
-        console.error(e);
-        setError(e.message || "Failed to load live streams");
-      } finally {
-        if (showLoader) setIsLoading(false);
-        setLastUpdated(Date.now());
-      }
-    };
-
-    // Initial fetch with loader
-    fetchStreams(true);
-
-    // Poll every 30s to keep listings fresh
-    const id = setInterval(() => fetchStreams(false), 30000);
-    return () => clearInterval(id);
-  }, []);
+          chatCountsRef.current[key] = { count: c.reply_count, ts: now, mpm: mpm ?? 0 };
+        }
+        return {
+          address: key,
+          numParticipants: c.num_participants,
+          usdMarketCap: c.usd_market_cap,
+          messagesPerMinute: mpm,
+          startedAtMs: c.firstLivedAt || c.created_timestamp || undefined,
+        } as StreamSnapshot;
+      });
+      const scoreMap = scorerRef.current.update(snapshots, now);
+      const nextDetails: Record<string, StreamScore> = {};
+      scoreMap.forEach((val) => {
+        nextDetails[val.address] = val;
+      });
+      setScoreDetails(nextDetails);
+      setStreams(aggregated.slice(0, 120));
+      setLastUpdated(liveQuery.dataUpdatedAt || now);
+    } catch (e: any) {
+      console.error(e);
+      setError(e.message || "Failed to load live streams");
+    }
+  }, [liveQuery.data, liveQuery.dataUpdatedAt, liveQuery.status]);
 
   // Keep track of when the last refresh completed
   const [lastUpdated, setLastUpdated] = useState<number>(Date.now());
 
-  // ============================================================================
-  // CHAT WEBSOCKET MANAGEMENT (handled via hooks for visible cards)
-  // ============================================================================
-
-  // ============================================================================
-  // GMGN VOLUME WEBSOCKET MANAGEMENT
-  // ============================================================================
-
-  // GMGN connection moved to useGmgnVolume(topTrendingKey)
-
-  // ============================================================================
-  // RENDER SECTION
-  // ============================================================================
+  // Smooth ticker to re-render “updated Xs ago” once per second
+  const [nowTs, setNowTs] = useState<number>(Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowTs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
 
   return (
     <div className="container mx-auto max-w-7xl px-4 py-12">
@@ -263,7 +221,6 @@ export const Explore = () => {
                   rel="noopener noreferrer"
                   className="flex min-h-[220px] cursor-pointer flex-col rounded-2xl border border-white/20 bg-black p-4
                     shadow-lg transition-colors hover:border-custom-pink/60 hover:bg-white/5"
-                  ref={getRefForKey((s.address || s.mint || "") as string) as unknown as React.Ref<HTMLAnchorElement>}
                 >
                   {/* Token thumbnail image */}
                   {s.thumbnail ? (
@@ -280,11 +237,20 @@ export const Explore = () => {
                   {/* Token name and trending score */}
                   <div className="mb-1 flex items-center justify-between">
                     <span className="max-w-[70%] truncate font-bold text-white">{s.name || "Unnamed"}</span>
-                    <div className="ml-2 flex items-center gap-1 sm:gap-2 flex-shrink-0 whitespace-nowrap">
-                      <span className="whitespace-nowrap rounded bg-white/5 px-1.5 py-0.5 text-[10px] sm:text-xs font-semibold text-custom-pink">
-                        MC {Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(s.usd_market_cap)}
+                    <div className="ml-2 flex flex-shrink-0 items-center gap-1 whitespace-nowrap sm:gap-2">
+                      <span
+                        className="whitespace-nowrap rounded bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold
+                          text-custom-pink sm:text-xs"
+                      >
+                        MC{" "}
+                        {Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(
+                          s.usd_market_cap,
+                        )}
                       </span>
-                      <span className="whitespace-nowrap rounded-full bg-custom-pink/20 px-1.5 py-0.5 text-[10px] sm:text-xs text-custom-pink">
+                      <span
+                        className="whitespace-nowrap rounded-full bg-custom-pink/20 px-1.5 py-0.5 text-[10px]
+                          text-custom-pink sm:text-xs"
+                      >
                         {(() => {
                           const key = s.address || s.mint || "";
                           const val = scoreDetails[key]?.score ?? 0;
@@ -298,13 +264,17 @@ export const Explore = () => {
                   {/* Token description */}
                   <p className="mb-1 line-clamp-2 text-sm text-gray-400">{s.description || "No description"}</p>
                   {(s.firstLivedAt || s.created_timestamp) && (
-                    <div className="mb-2 text-[10px] text-gray-500">started {formatTimeAgo((s.firstLivedAt || s.created_timestamp)!)} </div>
+                    <div className="mb-2 text-[10px] text-gray-500">
+                      started {formatTimeAgo((s.firstLivedAt || s.created_timestamp)!)}{" "}
+                    </div>
                   )}
 
                   {/* Footer metrics: approx viewers (with icon) + trend (if any) + recency */}
                   <div className="mt-auto flex items-center justify-between text-xs text-gray-400">
                     <div className="flex items-center gap-2">
-                      <span className="rounded bg-white/5 px-1.5 py-0.5 font-semibold text-white/90 flex items-center gap-1">
+                      <span
+                        className="flex items-center gap-1 rounded bg-white/5 px-1.5 py-0.5 font-semibold text-white/90"
+                      >
                         <span>👥</span>
                         <span>~{approximateViewers(s.num_participants)}</span>
                       </span>
@@ -338,7 +308,9 @@ export const Explore = () => {
                           // fetch coin detail
                           const coin = await fetch(`/pumpapi/coins/${ca}`).then((r) => r.json());
                           // fetch list first page (fast)
-                          const listData = await fetch(`${BASE_URL}&offset=0`, { headers: { accept: "application/json" } }).then((r) => r.json());
+                          const listData = await fetch(`${BASE_URL}&offset=0`, {
+                            headers: { accept: "application/json" },
+                          }).then((r) => r.json());
                           const listArr = Array.isArray(listData) ? listData : listData.coins || [];
                           const inList = listArr.find((c: any) => (c.mint ?? c.address) === ca);
                           const participants_coin = coin?.num_participants;
@@ -352,39 +324,42 @@ export const Explore = () => {
                         }
                       })();
                     }}
-                    className="mt-2 self-start rounded bg-custom-pink/30 px-2 py-1 text-[10px] text-custom-pink hover:bg-custom-pink/40"
+                    className="mt-2 self-start rounded bg-custom-pink/30 px-2 py-1 text-[10px] text-custom-pink
+                      hover:bg-custom-pink/40"
                   >
                     debug
                   </button>
 
-                  {/* Last chat message display (loading / empty / last) */}
-                  {(() => {
-                    const key = s.address || s.mint || "";
-                    const lm = lastMessages[key];
-                    const loading = chatLoading[key];
-                    const any = hasAnyMessage[key];
-                    const hasMsg = Boolean(lm?.text);
-                    return (
-                      <div
-                        className={`mt-2 flex items-center gap-2 rounded-lg border ${
-                        hasMsg ? "border-white/10 bg-white/5" : "border-white/5 bg-white/[0.03]" } px-2 py-1.5
-                        text-[11px]`}
-                      >
-                        {loading ? (
-                          <span className="italic text-gray-500">Loading chat…</span>
-                        ) : hasMsg ? (
-                          <>
-                            <span className="rounded bg-custom-pink/20 px-1.5 py-0.5 font-semibold text-custom-pink">
-                              {formatSender(lm?.user)}
-                            </span>
-                            <span className="truncate text-gray-200">{lm?.text}</span>
-                          </>
-                        ) : (
-                          <span className="italic text-gray-500">No chat messages yet</span>
-                        )}
-                      </div>
-                    );
-                  })()}
+                  {/* Last chat message display (disabled) */}
+                  {CHAT_PREVIEW_ENABLED
+                    ? (() => {
+                        const key = s.address || s.mint || "";
+                        const lm = lastMessages[key];
+                        const loading = chatLoading[key];
+                        const hasMsg = Boolean(lm?.text);
+                        return (
+                          <div
+                            className={`mt-2 flex items-center gap-2 rounded-lg border ${
+                              hasMsg ? "border-white/10 bg-white/5" : "border-white/5 bg-white/[0.03]" } px-2 py-1.5
+                              text-[11px]`}
+                            data-now={nowTs}
+                          >
+                            {loading ? (
+                              <span className="italic text-gray-500">Loading chat…</span>
+                            ) : hasMsg ? (
+                              <>
+                                <span className="rounded bg-custom-pink/20 px-1.5 py-0.5 font-semibold text-custom-pink">
+                                  {formatSender(lm?.user)}
+                                </span>
+                                <span className="truncate text-gray-200">{lm?.text}</span>
+                              </>
+                            ) : (
+                              <span className="italic text-gray-500">No chat messages yet</span>
+                            )}
+                          </div>
+                        );
+                      })()
+                    : null}
 
                   {/* Detailed score breakdown (trending components + GMGN 5m volume) */}
                   {(() => {
@@ -497,7 +472,6 @@ export const Explore = () => {
                 rel="noopener noreferrer"
                 className="flex min-h-[220px] cursor-pointer flex-col rounded-2xl border border-white/20 bg-black p-4
                   shadow-lg transition-colors hover:border-custom-pink/60 hover:bg-white/5"
-                ref={getRefForKey((s.address || s.mint || "") as string) as unknown as React.Ref<HTMLAnchorElement>}
               >
                 {/* Token thumbnail image */}
                 {s.thumbnail ? (
@@ -514,11 +488,20 @@ export const Explore = () => {
                 {/* Token name and trending score */}
                 <div className="mb-1 flex items-center justify-between">
                   <span className="max-w-[70%] truncate font-bold text-white">{s.name || "Unnamed"}</span>
-                  <div className="ml-2 flex items-center gap-1 sm:gap-2 flex-shrink-0 whitespace-nowrap">
-                    <span className="whitespace-nowrap rounded bg-white/5 px-1.5 py-0.5 text-[10px] sm:text-xs font-semibold text-custom-pink">
-                      MC {Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(s.usd_market_cap)}
+                  <div className="ml-2 flex flex-shrink-0 items-center gap-1 whitespace-nowrap sm:gap-2">
+                    <span
+                      className="whitespace-nowrap rounded bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold
+                        text-custom-pink sm:text-xs"
+                    >
+                      MC{" "}
+                      {Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(
+                        s.usd_market_cap,
+                      )}
                     </span>
-                    <span className="whitespace-nowrap rounded-full bg-custom-pink/20 px-1.5 py-0.5 text-[10px] sm:text-xs text-custom-pink">
+                    <span
+                      className="whitespace-nowrap rounded-full bg-custom-pink/20 px-1.5 py-0.5 text-[10px]
+                        text-custom-pink sm:text-xs"
+                    >
                       {(() => {
                         const key = s.address || s.mint || "";
                         const val = scoreDetails[key]?.score ?? 0;
@@ -532,13 +515,17 @@ export const Explore = () => {
                 {/* Token description */}
                 <p className="mb-1 line-clamp-2 text-sm text-gray-400">{s.description || "No description"}</p>
                 {(s.firstLivedAt || s.created_timestamp) && (
-                  <div className="mb-2 text-[10px] text-gray-500">⏱ started {formatTimeAgo((s.firstLivedAt || s.created_timestamp)!)} </div>
+                  <div className="mb-2 text-[10px] text-gray-500">
+                    ⏱ started {formatTimeAgo((s.firstLivedAt || s.created_timestamp)!)}{" "}
+                  </div>
                 )}
 
                 {/* Footer metrics: approx viewers (with icon) + trend (if any) + recency */}
                 <div className="mt-auto flex items-center justify-between text-xs text-gray-400">
                   <div className="flex items-center gap-2">
-                    <span className="rounded bg-white/5 px-1.5 py-0.5 font-semibold text-white/90 flex items-center gap-1">
+                    <span
+                      className="flex items-center gap-1 rounded bg-white/5 px-1.5 py-0.5 font-semibold text-white/90"
+                    >
                       <span>👥</span>
                       <span>~{approximateViewers(s.num_participants)}</span>
                     </span>
@@ -570,7 +557,9 @@ export const Explore = () => {
                     (async () => {
                       try {
                         const coin = await fetch(`/pumpapi/coins/${ca}`).then((r) => r.json());
-                        const listData = await fetch(`${BASE_URL}&offset=0`, { headers: { accept: "application/json" } }).then((r) => r.json());
+                        const listData = await fetch(`${BASE_URL}&offset=0`, {
+                          headers: { accept: "application/json" },
+                        }).then((r) => r.json());
                         const listArr = Array.isArray(listData) ? listData : listData.coins || [];
                         const inList = listArr.find((c: any) => (c.mint ?? c.address) === ca);
                         const participants_coin = coin?.num_participants;
@@ -584,39 +573,42 @@ export const Explore = () => {
                       }
                     })();
                   }}
-                  className="mt-2 self-start rounded bg-custom-pink/30 px-2 py-1 text-[10px] text-custom-pink hover:bg-custom-pink/40"
+                  className="mt-2 self-start rounded bg-custom-pink/30 px-2 py-1 text-[10px] text-custom-pink
+                    hover:bg-custom-pink/40"
                 >
                   debug
                 </button>
 
-                {/* Last chat message display (loading / empty / last) */}
-                {(() => {
-                  const key = s.address || s.mint || "";
-                  const lm = lastMessages[key];
-                  const loading = chatLoading[key];
-                  const any = hasAnyMessage[key];
-                  const hasMsg = Boolean(lm?.text);
-                  return (
-                    <div
-                      className={`mt-2 flex items-center gap-2 rounded-lg border ${
-                      hasMsg ? "border-white/10 bg-white/5" : "border-white/5 bg-white/[0.03]" } px-2 py-1.5
-                      text-[11px]`}
-                    >
-                      {loading ? (
-                        <span className="italic text-gray-500">Loading chat…</span>
-                      ) : hasMsg ? (
-                        <>
-                          <span className="rounded bg-custom-pink/20 px-1.5 py-0.5 font-semibold text-custom-pink">
-                            {formatSender(lm?.user)}
-                          </span>
-                          <span className="truncate text-gray-200">{lm?.text}</span>
-                        </>
-                      ) : (
-                        <span className="italic text-gray-500">No chat messages yet</span>
-                      )}
-                    </div>
-                  );
-                })()}
+                {/* Last chat message display (disabled) */}
+                {CHAT_PREVIEW_ENABLED
+                  ? (() => {
+                      const key = s.address || s.mint || "";
+                      const lm = lastMessages[key];
+                      const loading = chatLoading[key];
+                      const hasMsg = Boolean(lm?.text);
+                      return (
+                        <div
+                          className={`mt-2 flex items-center gap-2 rounded-lg border ${
+                            hasMsg ? "border-white/10 bg-white/5" : "border-white/5 bg-white/[0.03]" } px-2 py-1.5
+                            text-[11px]`}
+                          data-now={nowTs}
+                        >
+                          {loading ? (
+                            <span className="italic text-gray-500">Loading chat…</span>
+                          ) : hasMsg ? (
+                            <>
+                              <span className="rounded bg-custom-pink/20 px-1.5 py-0.5 font-semibold text-custom-pink">
+                                {formatSender(lm?.user)}
+                              </span>
+                              <span className="truncate text-gray-200">{lm?.text}</span>
+                            </>
+                          ) : (
+                            <span className="italic text-gray-500">No chat messages yet</span>
+                          )}
+                        </div>
+                      );
+                    })()
+                  : null}
 
                 {/* Detailed score breakdown (trending components + GMGN 5m volume) */}
                 {(() => {

@@ -1,0 +1,254 @@
+/**
+ * usePumpFunMultiChat
+ * -------------------
+ * One React hook that maintains a SINGLE Socket.IO connection to Pump.fun’s
+ * live-chat server and multiplexes that connection across an arbitrary number
+ * of token chat rooms.
+ *
+ * High-level behaviour
+ *   • Accepts `roomIds: string[]` (mints suffixed with "pump")
+ *   • Internally keeps a module-level singleton socket so the whole app opens
+ *     just one WebSocket regardless of how many components call the hook.
+ *   • On mount / reconnection it joins every desired room, requests the latest
+ *     chat message (limit=1) to prime UI previews, and listens for
+ *     "newMessage" events to keep those previews up-to-date.
+ *   • Exposes per-room maps so callers can render last message text,
+ *     loading spinners, etc.
+ *
+ * Why it’s written this way
+ *   • `inferPreviewFromPayload` is a tolerant extractor because the Pump.fun
+ *     payload format isn’t formally versioned and field names may vary.
+ *   • We sort & uniq `roomIds` in Explore so re-renders don’t thrash the
+ *     dependency array; diff logic inside the hook ensures we only emit joins
+ *     for truly new rooms.
+ *   • `leaveRoom` is sent as an optimistic courtesy even though Pump.fun’s
+ *     server currently ignores it—future-proof and avoids unbounded room lists
+ *     on extremely long-lived tabs.
+ */
+
+import { useEffect, useMemo, useRef, useState } from "react";
+
+// We use dynamic import to avoid bundling for SSR-like environments
+// and to keep types optional. socket.io-client is installed at runtime.
+type SocketIOClient = typeof import("socket.io-client");
+
+// Module-level singleton so we keep ONE websocket for the whole app
+let sharedSocket: import("socket.io-client").Socket | null = null;
+let socketLib: SocketIOClient | null = null;
+
+// Shape we expose to the UI for quick last-message preview per room
+export interface PumpFunLastMessagePreview {
+  text: string;
+  user?: string;
+  ts?: number;
+  raw?: unknown;
+}
+
+// Raw Pump.fun chat message (partial – we include only fields we read)
+export interface PumpMessage {
+  id?: string;
+  roomId?: string;
+  room_id?: string;
+  room?: string;
+  message?: string;
+  text?: string;
+  content?: string;
+  msg?: string;
+  username?: string;
+  user?: string;
+  author?: string;
+  sender?: string;
+  userAddress?: string;
+  address?: string;
+  wallet?: string;
+  timestamp?: string | number;
+  ts?: string | number;
+  createdAt?: string | number;
+  created_at?: string | number;
+  [key: string]: unknown; // allow extra fields
+}
+
+// Internal helper to extract a preview from arbitrary event payloads
+function inferPreviewFromPayload(payload: PumpMessage | null | undefined): PumpFunLastMessagePreview | null {
+  if (!payload || typeof payload !== "object") return null;
+  // Pump.fun message fields
+  const text =
+    typeof payload.message === "string" ? payload.message : (payload.text ?? payload.content ?? payload.msg ?? null);
+  const username: string = payload.username ?? payload.user ?? payload.author ?? payload.sender ?? "";
+  const userAddress: string | undefined = payload.userAddress ?? payload.address ?? payload.wallet ?? undefined;
+  const user: string | undefined = username && username.length > 0 ? username : userAddress;
+  const tsRaw = payload.timestamp ?? payload.ts ?? payload.createdAt ?? payload.created_at ?? undefined;
+  const ts: number | undefined =
+    typeof tsRaw === "number" ? tsRaw : typeof tsRaw === "string" ? Date.parse(tsRaw) : undefined;
+  if (typeof text === "string" && text.trim().length > 0) {
+    return { text, user, ts, raw: payload };
+  }
+  return null;
+}
+
+// In browser dev, proxy via Vite to bypass CORS/origin; in prod use the real host
+const IS_LOCAL = typeof window !== "undefined" && location.hostname === "localhost";
+const WS_BASE = IS_LOCAL ? location.origin.replace(/^http/, "ws") : "wss://livechat.pump.fun";
+const WS_PATH = IS_LOCAL ? "/pumpws" : "/socket.io";
+
+// The hook takes the desired room ids and ensures they are joined on a single socket.
+// Returns maps keyed by roomId for last message, loading flags, and a connection status.
+export function usePumpFunMultiChat(roomIds: string[]) {
+  const desiredRooms = useMemo(() => Array.from(new Set(roomIds.filter(Boolean))), [roomIds]);
+  const [connected, setConnected] = useState(false);
+  const [connectError, setConnectError] = useState<string | null>(null);
+  const [lastMessages, setLastMessages] = useState<Record<string, PumpFunLastMessagePreview>>({});
+  const [hasAnyMessage, setHasAnyMessage] = useState<Record<string, boolean>>({});
+  const [isLoading, setIsLoading] = useState<Record<string, boolean>>({});
+  const joinedRoomsRef = useRef<Set<string>>(new Set());
+  const desiredRoomsRef = useRef<string[]>(desiredRooms);
+
+  // Keep desired rooms in a ref for connect/reconnect handling
+  useEffect(() => {
+    desiredRoomsRef.current = desiredRooms;
+  }, [desiredRooms]);
+
+  // Create or reuse the socket singleton
+  useEffect(() => {
+    let didCancel = false;
+    (async () => {
+      if (sharedSocket && sharedSocket.connected) return; // already up
+      if (!socketLib) socketLib = await import("socket.io-client");
+      if (didCancel) return;
+      const { io } = socketLib!;
+      sharedSocket = io(WS_BASE, {
+        path: WS_PATH,
+        transports: ["websocket"],
+        reconnection: true,
+        reconnectionAttempts: Infinity,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 5000,
+        timeout: 20000,
+        auth: { origin: "https://pump.fun", timestamp: Date.now(), token: null },
+        extraHeaders: { Origin: "https://pump.fun" },
+      });
+
+      sharedSocket.on("connect", () => {
+        if (didCancel) return;
+        setConnected(true);
+        setConnectError(null);
+        // Re-join all desired rooms on (re)connect
+        const toJoin = desiredRoomsRef.current;
+        for (const roomId of toJoin) {
+          if (!joinedRoomsRef.current.has(roomId)) {
+            joinedRoomsRef.current.add(roomId);
+          }
+          // Mark loading and emit join
+          setIsLoading((prev) => ({ ...prev, [roomId]: true }));
+          // eslint-disable-next-line no-console
+          console.log("[pumpfun] connect -> joinRoom", roomId);
+          sharedSocket!.emit("joinRoom", { roomId, username: "" });
+          // Request latest 1 message to seed preview
+          // eslint-disable-next-line no-console
+          console.log("[pumpfun] connect -> getMessageHistory", roomId);
+          sharedSocket!.emit("getMessageHistory", { roomId, before: null, limit: 1 }, (resp: unknown) => {
+            // eslint-disable-next-line no-console
+            console.log("[pumpfun] getMessageHistory ACK", roomId, resp);
+            // Response can be PumpMessage[] or { messages: PumpMessage[] }
+            const container = resp as Record<string, unknown>;
+            const arr: PumpMessage[] = Array.isArray(container?.messages)
+              ? (container.messages as PumpMessage[])
+              : Array.isArray(resp)
+              ? (resp as PumpMessage[])
+              : [];
+            const first = arr[0];
+            const preview = inferPreviewFromPayload(first);
+            if (preview) {
+              setLastMessages((prev) => ({ ...prev, [roomId]: preview }));
+              setHasAnyMessage((prev) => ({ ...prev, [roomId]: true }));
+            }
+            setIsLoading((prev) => ({ ...prev, [roomId]: false }));
+          });
+          // Fallback: clear loading after 7s even if ACK doesn't arrive
+          setTimeout(() => {
+            setIsLoading((prev) => ({ ...prev, [roomId]: false }));
+          }, 7000);
+        }
+      });
+
+      sharedSocket.on("connect_error", (err: any) => {
+        if (didCancel) return;
+        setConnectError(err?.message ?? String(err));
+        setConnected(false);
+      });
+
+      sharedSocket.on("disconnect", () => {
+        if (didCancel) return;
+        setConnected(false);
+      });
+
+      // Explicit newMessage handler
+      sharedSocket.on("newMessage", (payload: PumpMessage) => {
+        // eslint-disable-next-line no-console
+        console.log("[pumpfun] newMessage", payload?.roomId, payload);
+        // Expect messages to include roomId
+        const roomId = payload?.roomId ?? payload?.room_id ?? payload?.room ?? null;
+        if (!roomId || typeof roomId !== "string") return;
+        const preview = inferPreviewFromPayload(payload);
+        if (!preview) return;
+        setLastMessages((prev) => ({ ...prev, [roomId]: preview }));
+        setHasAnyMessage((prev) => ({ ...prev, [roomId]: true }));
+        setIsLoading((prev) => ({ ...prev, [roomId]: false }));
+      });
+
+      // Generic listener for debugging other events
+      sharedSocket.onAny((eventName: string, payload: unknown) => {
+        if (eventName === "newMessage") return; // handled above
+        if (eventName === "ping" || eventName === "pong") return;
+        try {
+          // eslint-disable-next-line no-console
+          console.log("[pumpfun] onAny", eventName, payload);
+        } catch {}
+      });
+    })();
+
+    return () => {
+      didCancel = true;
+      // We keep the singleton open across unmounts. Do NOT close here.
+    };
+  }, []);
+
+  // Join/leave rooms according to desiredRooms changes
+  useEffect(() => {
+    if (!sharedSocket) return;
+    const socket = sharedSocket;
+    // Join new rooms
+    for (const roomId of desiredRooms) {
+      if (!joinedRoomsRef.current.has(roomId)) {
+        joinedRoomsRef.current.add(roomId);
+        setIsLoading((prev) => ({ ...prev, [roomId]: true }));
+        socket.emit("joinRoom", { roomId, username: "" });
+        // Optionally request a small history to prime a preview
+        socket.emit("getMessageHistory", { roomId, before: null, limit: 1 }, (resp: unknown) => {
+          const cont = resp as Record<string, unknown>;
+          const arr: PumpMessage[] = Array.isArray(cont?.messages)
+            ? (cont.messages as PumpMessage[])
+            : Array.isArray(resp)
+            ? (resp as PumpMessage[])
+            : [];
+          const preview = inferPreviewFromPayload(arr[0]);
+          if (preview) {
+            setLastMessages((prev) => ({ ...prev, [roomId]: preview }));
+            setHasAnyMessage((prev) => ({ ...prev, [roomId]: true }));
+          }
+          setIsLoading((prev) => ({ ...prev, [roomId]: false }));
+        });
+      }
+    }
+
+    // Leave rooms no longer needed (optional; keep joined to reduce churn)
+    for (const joined of Array.from(joinedRoomsRef.current)) {
+      if (!desiredRooms.includes(joined)) {
+        joinedRoomsRef.current.delete(joined);
+        socket.emit("leaveRoom", { roomId: joined });
+      }
+    }
+  }, [desiredRooms]);
+
+  return { connected, connectError, lastMessages, hasAnyMessage, isLoading } as const;
+}
