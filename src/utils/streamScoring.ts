@@ -109,29 +109,6 @@ function toPercentiles(values: number[]): (v: number) => number {
   };
 }
 
-// Compute per-minute delta using a fixed window by looking back ~windowMs in history
-function deltaOverWindow(
-  history: HistoryPoint[],
-  now: number,
-  windowMs: number,
-  pick: (p: HistoryPoint) => number | undefined,
-): number {
-  if (history.length === 0) return 0;
-  const current = pick(history[history.length - 1]);
-  if (!Number.isFinite(current)) return 0;
-  // find first point older than window
-  for (let i = history.length - 1; i >= 0; i--) {
-    const p = history[i];
-    if (now - p.t >= windowMs) {
-      const past = pick(p);
-      if (!Number.isFinite(past)) return 0;
-      return (current! - past!) / Math.max(windowMs / 60000, 1e-6); // per-minute delta
-    }
-  }
-  // If not enough history, no growth yet
-  return 0;
-}
-
 // Helper to get absolute and percentage deltas over windowMs (for UI)
 function absoluteAndPercentDelta(
   history: HistoryPoint[],

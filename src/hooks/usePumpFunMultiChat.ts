@@ -102,6 +102,37 @@ export function usePumpFunMultiChat(roomIds: string[]) {
   const [isLoading, setIsLoading] = useState<Record<string, boolean>>({});
   const joinedRoomsRef = useRef<Set<string>>(new Set());
   const desiredRoomsRef = useRef<string[]>(desiredRooms);
+  const lastMsgAtRef = useRef<Record<string, number>>({});
+  const refreshCursorRef = useRef(0);
+  // Recent message timestamps per room (ms) for rolling MPM
+  const messageTimesRef = useRef<Record<string, number[]>>({});
+  // Cumulative chat message counts per room (since page load)
+  const messageCountRef = useRef<Record<string, number>>({});
+
+  const recordMessageTs = (roomId: string, tsMs: number) => {
+    const arr = messageTimesRef.current[roomId] || (messageTimesRef.current[roomId] = []);
+    arr.push(tsMs);
+    // Keep last 5 minutes to bound memory
+    const cutoff = tsMs - 5 * 60 * 1000;
+    while (arr.length > 0 && arr[0] < cutoff) arr.shift();
+  };
+
+  /**
+   * Average messages per minute over the last 10 minutes.
+   * We ignore the `windowSec` arg now (kept for backward compatibility).
+   */
+  const getMpm = (roomId: string, _windowSec = 60): number => {
+    const arr = messageTimesRef.current[roomId];
+    if (!arr || arr.length === 0) return 0;
+    const now = Date.now();
+    const cutoff10 = now - 600_000; // 10 minutes
+    let count10 = 0;
+    for (let i = arr.length - 1; i >= 0; i--) {
+      if (arr[i] >= cutoff10) count10++;
+      else break;
+    }
+    return count10 / 10; // average per minute
+  };
 
   // Keep desired rooms in a ref for connect/reconnect handling
   useEffect(() => {
@@ -140,27 +171,25 @@ export function usePumpFunMultiChat(roomIds: string[]) {
           }
           // Mark loading and emit join
           setIsLoading((prev) => ({ ...prev, [roomId]: true }));
-          // eslint-disable-next-line no-console
-          console.log("[pumpfun] connect -> joinRoom", roomId);
           sharedSocket!.emit("joinRoom", { roomId, username: "" });
           // Request latest 1 message to seed preview
-          // eslint-disable-next-line no-console
-          console.log("[pumpfun] connect -> getMessageHistory", roomId);
           sharedSocket!.emit("getMessageHistory", { roomId, before: null, limit: 1 }, (resp: unknown) => {
-            // eslint-disable-next-line no-console
-            console.log("[pumpfun] getMessageHistory ACK", roomId, resp);
             // Response can be PumpMessage[] or { messages: PumpMessage[] }
             const container = resp as Record<string, unknown>;
             const arr: PumpMessage[] = Array.isArray(container?.messages)
               ? (container.messages as PumpMessage[])
               : Array.isArray(resp)
-              ? (resp as PumpMessage[])
-              : [];
+                ? (resp as PumpMessage[])
+                : [];
             const first = arr[0];
             const preview = inferPreviewFromPayload(first);
             if (preview) {
               setLastMessages((prev) => ({ ...prev, [roomId]: preview }));
               setHasAnyMessage((prev) => ({ ...prev, [roomId]: true }));
+              if (preview.ts) lastMsgAtRef.current[roomId] = preview.ts;
+              else lastMsgAtRef.current[roomId] = Date.now();
+              // seed MPM
+              recordMessageTs(roomId, preview.ts ?? Date.now());
             }
             setIsLoading((prev) => ({ ...prev, [roomId]: false }));
           });
@@ -184,8 +213,6 @@ export function usePumpFunMultiChat(roomIds: string[]) {
 
       // Explicit newMessage handler
       sharedSocket.on("newMessage", (payload: PumpMessage) => {
-        // eslint-disable-next-line no-console
-        console.log("[pumpfun] newMessage", payload?.roomId, payload);
         // Expect messages to include roomId
         const roomId = payload?.roomId ?? payload?.room_id ?? payload?.room ?? null;
         if (!roomId || typeof roomId !== "string") return;
@@ -194,16 +221,11 @@ export function usePumpFunMultiChat(roomIds: string[]) {
         setLastMessages((prev) => ({ ...prev, [roomId]: preview }));
         setHasAnyMessage((prev) => ({ ...prev, [roomId]: true }));
         setIsLoading((prev) => ({ ...prev, [roomId]: false }));
-      });
-
-      // Generic listener for debugging other events
-      sharedSocket.onAny((eventName: string, payload: unknown) => {
-        if (eventName === "newMessage") return; // handled above
-        if (eventName === "ping" || eventName === "pong") return;
-        try {
-          // eslint-disable-next-line no-console
-          console.log("[pumpfun] onAny", eventName, payload);
-        } catch {}
+        lastMsgAtRef.current[roomId] = preview.ts ?? Date.now();
+        // Increment total count and record timestamp for MPM
+        messageCountRef.current[roomId] = (messageCountRef.current[roomId] ?? 0) + 1;
+        messageTimesRef.current[roomId] = messageTimesRef.current[roomId] || [];
+        messageTimesRef.current[roomId].push(preview.ts ?? Date.now());
       });
     })();
 
@@ -223,32 +245,97 @@ export function usePumpFunMultiChat(roomIds: string[]) {
         joinedRoomsRef.current.add(roomId);
         setIsLoading((prev) => ({ ...prev, [roomId]: true }));
         socket.emit("joinRoom", { roomId, username: "" });
-        // Optionally request a small history to prime a preview
+        // Request a tiny history to prime a preview
         socket.emit("getMessageHistory", { roomId, before: null, limit: 1 }, (resp: unknown) => {
           const cont = resp as Record<string, unknown>;
           const arr: PumpMessage[] = Array.isArray(cont?.messages)
             ? (cont.messages as PumpMessage[])
             : Array.isArray(resp)
-            ? (resp as PumpMessage[])
-            : [];
+              ? (resp as PumpMessage[])
+              : [];
           const preview = inferPreviewFromPayload(arr[0]);
           if (preview) {
             setLastMessages((prev) => ({ ...prev, [roomId]: preview }));
             setHasAnyMessage((prev) => ({ ...prev, [roomId]: true }));
+            if (preview.ts) lastMsgAtRef.current[roomId] = preview.ts;
+            else lastMsgAtRef.current[roomId] = Date.now();
+            // seed MPM
+            recordMessageTs(roomId, preview.ts ?? Date.now());
           }
           setIsLoading((prev) => ({ ...prev, [roomId]: false }));
         });
       }
     }
 
-    // Leave rooms no longer needed (optional; keep joined to reduce churn)
+    // Leave rooms no longer needed (optional; server may ignore, but keeps local state clean)
     for (const joined of Array.from(joinedRoomsRef.current)) {
       if (!desiredRooms.includes(joined)) {
         joinedRoomsRef.current.delete(joined);
         socket.emit("leaveRoom", { roomId: joined });
       }
     }
+
+    // Periodic stale refresh: every 10s, refresh up to 20 stale rooms (no msg in 90s)
+    const interval = setInterval(() => {
+      if (!sharedSocket) return;
+      const rooms = desiredRoomsRef.current;
+      if (rooms.length === 0) return;
+      const now = Date.now();
+      const slice: string[] = [];
+      // simple round-robin window over rooms
+      const start = refreshCursorRef.current;
+      for (let i = 0; i < rooms.length && slice.length < 20; i++) {
+        const idx = (start + i) % rooms.length;
+        const roomId = rooms[idx];
+        const last = lastMsgAtRef.current[roomId] ?? 0;
+        if (now - last > 90_000) slice.push(roomId);
+      }
+      refreshCursorRef.current = (start + 20) % Math.max(rooms.length, 1);
+      if (slice.length === 0) return;
+      for (const roomId of slice) {
+        sharedSocket.emit("getMessageHistory", { roomId, before: null, limit: 1 }, (resp: unknown) => {
+          const cont = resp as Record<string, unknown>;
+          const arr: PumpMessage[] = Array.isArray(cont?.messages)
+            ? (cont.messages as PumpMessage[])
+            : Array.isArray(resp)
+              ? (resp as PumpMessage[])
+              : [];
+          const preview = inferPreviewFromPayload(arr[0]);
+          if (preview) {
+            setLastMessages((prev) => ({ ...prev, [roomId]: preview }));
+            setHasAnyMessage((prev) => ({ ...prev, [roomId]: true }));
+            const ts = preview.ts ?? now;
+            lastMsgAtRef.current[roomId] = ts;
+            recordMessageTs(roomId, ts);
+          }
+        });
+      }
+    }, 10_000);
+
+    return () => clearInterval(interval);
   }, [desiredRooms]);
 
-  return { connected, connectError, lastMessages, hasAnyMessage, isLoading } as const;
+  const getTotalCount = (roomId: string): number => messageCountRef.current[roomId] ?? 0;
+
+  /** exact messages in last 5 minutes */
+  const getCount5m = (roomId: string): number => {
+    const arr = messageTimesRef.current[roomId];
+    if (!arr || arr.length === 0) return 0;
+    const now = Date.now();
+    const cutoff5 = now - 300_000;
+    let i = arr.length - 1;
+    while (i >= 0 && arr[i] >= cutoff5) i--;
+    return arr.length - (i + 1);
+  };
+
+  return {
+    connected,
+    connectError,
+    lastMessages,
+    hasAnyMessage,
+    isLoading,
+    getMpm,
+    getTotalCount,
+    getCount5m,
+  } as const;
 }

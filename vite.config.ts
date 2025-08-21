@@ -36,6 +36,18 @@ export default defineConfig({
           });
         },
       },
+      // Dev-only proxy for Pump.fun livestream API (avoids CF/origin issues)
+      "/livestream": {
+        target: "https://livestream-api.pump.fun",
+        changeOrigin: true,
+        secure: false,
+        rewrite: (path) => path.replace(/^\/livestream/, ""),
+        configure: (proxy) => {
+          proxy.on("proxyReq", (proxyReq) => {
+            proxyReq.setHeader("Origin", "https://pump.fun");
+          });
+        },
+      },
       // Dev-only WS proxy for GMGN to avoid CF/origin issues in local browsers
       "/gmgnws": {
         target: "wss://ws.gmgn.ai", // target host only; we add path in rewrite
