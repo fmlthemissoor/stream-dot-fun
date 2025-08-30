@@ -227,7 +227,7 @@ const ExploreInner = () => {
       queryKey: ["clips-count", mint],
       queryFn: async () => {
         const base = import.meta.env.DEV ? "/livestream" : "https://livestream-api.pump.fun";
-        const url = `${base}/clips/${encodeURIComponent(mint)}?limit=1`;
+        const url = `${base}/clips/${encodeURIComponent(mint)}/counts`;
         const res = await fetch(url, { credentials: "omit" });
         if (!res.ok) throw new Error("failed to fetch clips count");
         const data = await res.json();
@@ -246,6 +246,9 @@ const ExploreInner = () => {
       if (q.isSuccess && q.data) {
         const { mint, data } = q.data as any;
         let total: number | undefined;
+        // New endpoint prefers the `visible` field
+        if (typeof data?.visible === "number") total = data.visible;
+        else if (typeof data?.counts?.visible === "number") total = data.counts.visible;
         if (typeof data?.counts?.total === "number") total = data.counts.total;
         else if (typeof data?.count?.total === "number") total = data.count.total;
         else if (typeof data?.total === "number") total = data.total;
