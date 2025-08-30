@@ -1,22 +1,27 @@
 /*
   Explore.tsx
   ------------
-  Top-level page that renders the list of currently-live tokens as cards.
-  Responsibilities:
-  - Poll the Pump.fun live list (via useLiveTokens) every 15s
-  - Fetch per-mint metadata (title/creator/start) once (via useTokenMetadata)
-  - Join all live chat rooms over a single socket (usePumpFunMultiChat)
-  - Compute trending scores using a short history (TrendingScorer)
-  - Render uniform StreamCard components
-  - Show exact "messages in last 5 minutes" and smoothed MPM
+  Purpose: Live Explore page showing all currently-live tokens as cards.
+
+  MVP responsibilities:
+  - Poll Pump.fun for currently-live tokens
+  - Hydrate token titles/creator/start times from our metadata API
+  - Join all live chats through a single multi-room socket (for MPM estimates)
+  - Build short histories and compute a simple trending score via TrendingScorer
+  - Render uniform StreamCard components with consistent layout and metrics
+
+  Notes:
+  - Viewer counts are adjusted client-side (−9) to remove system joins.
+  - The bottom fixed bar displays high-level totals and STREAM market cap.
 */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useLiveTokens } from "../hooks/useLiveTokens";
 import { useTokenMetadata } from "../hooks/useTokenMetadata";
-import { formatTimeAgo, formatUpdatedAgo } from "../utils/format";
+import { formatTimeAgo, formatUpdatedAgo, formatNumberCompact } from "../utils/format";
 import { StreamCard } from "../components/StreamCard";
 import { usePumpFunMultiChat } from "../hooks/usePumpFunMultiChat";
+import { useGmgnTokenStat } from "../hooks/useGmgnTokenStat";
 import { TrendingScorer, type StreamSnapshot, type StreamScore } from "../utils/streamScoring";
 import { verifiedTokens } from "../constants/verifiedTokens";
 
@@ -48,10 +53,29 @@ const ExploreInner = () => {
     return firstWord.slice(0, 3);
   };
 
-  // bybis kiausai
+  // Adjust viewer counts to align with what we display on cards (UI parity)
   const adjustedViewers = (n?: number) => Math.max(0, (n ?? 0) - 9);
-  
-  // Pull social links from LIVE fetch
+
+  // STREAM token (Pump.fun) contract address
+  const STREAM_CA = "2EYvskXTncMS11vejJcWHh8fPaCFy6bzDcVnmofEpump";
+
+  // STREAM market cap query (refresh every 5 minutes)
+  const streamMcQuery = useQuery({
+    queryKey: ["stream-mc", STREAM_CA],
+    queryFn: async () => {
+      const base = import.meta.env.DEV ? "/pumpapi" : "https://frontend-api-v3.pump.fun";
+      const res = await fetch(`${base}/coins/${STREAM_CA}`, { headers: { accept: "application/json" } });
+      if (!res.ok) throw new Error("Failed to fetch STREAM coin data");
+      const data: any = await res.json();
+      const mc: number = typeof data?.usd_market_cap === "number" ? data.usd_market_cap : 0;
+      return { marketCapUsd: mc } as const;
+    },
+    refetchInterval: 300_000,
+    staleTime: 300_000,
+    refetchOnWindowFocus: false,
+  });
+
+  // Pull social links from LIVE fetch (shape normalization)
   const getSocialLinks = (coin: any): { website?: string; x?: string; telegram?: string } => {
     return {
       website: coin?.website,
@@ -68,7 +92,7 @@ const ExploreInner = () => {
   // Error message if API calls fail
   const [error, setError] = useState<string | null>(null);
   // Current sorting method for the streams grid (viewers-desc, market-cap-desc, etc.)
-  const [sort, setSort] = useState<string>("viewers-desc");
+  const [sort, setSort] = useState<string>("viewers-desc"); // default sort
   // Search query text for filtering streams by name/ticker
   const [query, setQuery] = useState<string>("");
 
@@ -244,8 +268,67 @@ const ExploreInner = () => {
     return map;
   }, [clipCounts]);
 
+  // All live token addresses for GMGN subscription
+  const allLiveAddresses = useMemo(() => {
+    return streams.map((s) => (s.address || s.mint || "") as string).filter(Boolean);
+  }, [streams]);
+
+  // GMGN WebSocket data for real-time volume updates
+  const { statsByAddress: tokenStatMap } = useGmgnTokenStat(allLiveAddresses);
+
   // Live list query (polling) + auto-load all pages once
   const liveQuery = useLiveTokens();
+
+  // Aggregated live coins across all loaded pages (for totals)
+  const aggregatedLiveCoins: any[] = useMemo(() => {
+    return liveQuery.data ? (liveQuery.data.pages as any[]).flatMap((p: any) => p.batch) : [];
+  }, [liveQuery.data]);
+
+  // Current totals from aggregated data
+  const totalsNow = useMemo(() => {
+    const activeStreams = aggregatedLiveCoins.length;
+    const totalViewers = aggregatedLiveCoins.reduce(
+      (sum: number, c: any) => sum + adjustedViewers(c?.num_participants),
+      0,
+    );
+    return { activeStreams, totalViewers } as const;
+  }, [aggregatedLiveCoins]);
+
+  // Keep a rolling 70-minute history of totals for 1h trend comparison
+  const totalsHistoryRef = useRef<{ ts: number; activeStreams: number; totalViewers: number }[]>([]);
+  useEffect(() => {
+    const now = Date.now();
+    const hist = totalsHistoryRef.current;
+    const last = hist[hist.length - 1];
+    // Record a new sample when values change or at least every 30s
+    if (
+      !last ||
+      last.activeStreams !== totalsNow.activeStreams ||
+      last.totalViewers !== totalsNow.totalViewers ||
+      now - last.ts > 30_000
+    ) {
+      hist.push({ ts: now, activeStreams: totalsNow.activeStreams, totalViewers: totalsNow.totalViewers });
+    }
+    // Prune older than 70 minutes
+    const cutoff70 = now - 70 * 60 * 1000;
+    while (hist.length > 0 && hist[0].ts < cutoff70) hist.shift();
+  }, [totalsNow, liveQuery.dataUpdatedAt]);
+
+  // Compute 1h trend: -1 down, 0 flat, +1 up
+  const { streamsTrend, viewersTrend } = useMemo(() => {
+    const hist = totalsHistoryRef.current;
+    if (hist.length === 0) return { streamsTrend: 0, viewersTrend: 0 } as const;
+    const cutoff = Date.now() - 60 * 60 * 1000;
+    let baseline = hist[0];
+    for (let i = 0; i < hist.length; i++) {
+      if (hist[i].ts <= cutoff) baseline = hist[i];
+      else break;
+    }
+    const streamsDelta = totalsNow.activeStreams - baseline.activeStreams;
+    const viewersDelta = totalsNow.totalViewers - baseline.totalViewers;
+    const sign = (n: number) => (n > 0 ? 1 : n < 0 ? -1 : 0);
+    return { streamsTrend: sign(streamsDelta), viewersTrend: sign(viewersDelta) } as const;
+  }, [totalsNow, liveQuery.dataUpdatedAt]);
   useEffect(() => {
     if (!liveQuery.data) return;
     const pages = liveQuery.data.pages;
@@ -260,30 +343,35 @@ const ExploreInner = () => {
     const aggregated: any[] = liveQuery.data ? liveQuery.data.pages.flatMap((p: any) => p.batch) : [];
     setIsLoading(liveQuery.status === "pending");
     if (aggregated.length === 0) return;
-        const now = Date.now();
+    const now = Date.now();
     try {
-        const snapshots: StreamSnapshot[] = aggregated.map((c: any) => {
-          const key = c.mint ?? c.address ?? "";
+      const snapshots: StreamSnapshot[] = aggregated.map((c: any) => {
+        const key = c.mint ?? c.address ?? "";
         const mpm = getMpm(key, 60);
-          return {
-            address: key,
-            numParticipants: c.num_participants,
-            usdMarketCap: c.usd_market_cap,
-            messagesPerMinute: mpm,
-            startedAtMs: c.firstLivedAt || c.created_timestamp || undefined,
-          } as StreamSnapshot;
-        });
-        const scoreMap = scorerRef.current.update(snapshots, now);
-        const nextDetails: Record<string, StreamScore> = {};
-        scoreMap.forEach((val) => {
-          nextDetails[val.address] = val;
-        });
-        setScoreDetails(nextDetails);
+        const volumeData = tokenStatMap[key];
+        return {
+          address: key,
+          // Adjust viewer count by removing pump.fun system joins (−9)
+          numParticipants: Math.max(0, (c.num_participants ?? 0) - 9),
+          usdMarketCap: c.usd_market_cap,
+          messagesPerMinute: mpm,
+          startedAtMs: c.firstLivedAt || c.created_timestamp || undefined,
+          volume5m: volumeData?.v5m,
+          volume1h: volumeData?.v1h,
+          volume24h: volumeData?.v24h,
+        } as StreamSnapshot;
+      });
+      const scoreMap = scorerRef.current.update(snapshots, now);
+      const nextDetails: Record<string, StreamScore> = {};
+      scoreMap.forEach((val) => {
+        nextDetails[val.address] = val;
+      });
+      setScoreDetails(nextDetails);
       setStreams(aggregated.slice(0, 120));
       setLastUpdated(liveQuery.dataUpdatedAt || now);
-      } catch (e: any) {
-        console.error(e);
-        setError(e.message || "Failed to load live streams");
+    } catch (e: any) {
+      console.error(e);
+      setError(e.message || "Failed to load live streams");
     }
   }, [liveQuery.data, liveQuery.dataUpdatedAt, liveQuery.status]);
 
@@ -291,36 +379,149 @@ const ExploreInner = () => {
   const [lastUpdated, setLastUpdated] = useState<number>(Date.now());
 
   return (
-    <div className="container mx-auto max-w-7xl px-4 py-12">
-      <h1 className="mb-8 text-center text-3xl font-extrabold text-white sm:text-4xl">Live Tokens</h1>
+    <>
+      <div className="container mx-auto max-w-7xl px-4 py-12 pb-24">
+        <h1 className="mb-8 text-center text-3xl font-extrabold text-white sm:text-4xl">Live Tokens</h1>
 
-      {/* Loading / error banners */}
-      {isLoading && (
-        <div className="flex justify-center">
-          <span className="loading loading-spinner loading-lg text-white"></span>
-        </div>
-      )}
-      {error && <p className="text-center text-red-400">{error}</p>}
+        {/* Loading / error banners */}
+        {isLoading && (
+          <div className="flex justify-center">
+            <span className="loading loading-spinner loading-lg text-white"></span>
+          </div>
+        )}
+        {error && <p className="text-center text-red-400">{error}</p>}
 
-      {/* Trending row: top 4 by current score */}
-      {!isLoading && !error && streams.length > 0 && (
-        <div className="mb-8">
-          <h2 className="mb-3 text-lg font-bold text-white">Trending now</h2>
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Trending row: top 4 by current score */}
+        {!isLoading && !error && streams.length > 0 && (
+          <div className="mb-8">
+            <h2 className="mb-3 text-lg font-bold text-white">Trending now</h2>
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {streams
+                .slice()
+                .sort((a, b) => {
+                  const ka = a.address || a.mint || "";
+                  const kb = b.address || b.mint || "";
+                  return (scoreDetails[kb]?.score ?? 0) - (scoreDetails[ka]?.score ?? 0);
+                })
+                .slice(0, 4)
+                .map((s) => {
+                  const key = (s.address || s.mint || "") as string;
+                  const title = currentTitleByMint[key] || s.name || "Unnamed";
+                  const subtitle = s.symbol ? `${s.symbol} | ${s.name}` : s.name;
+                  const fromUser = creatorProfileByMint[key];
+                  const wallet = creatorWalletByMint[key];
+                  const name = (fromUser?.username || "").trim();
+                  const handle = name || (wallet ? wallet.slice(0, 6) : undefined);
+                  const verified = verifiedTokens.has(key);
+                  const followers = fromUser?.followers ?? 0;
+                  const socials = getSocialLinks(s as any);
+                  const comp = scoreDetails[key]?.components;
+                  const viewersAdj = adjustedViewers(s.num_participants);
+                  const viewersTrend = comp?.viewerGrowth ?? 0;
+                  const msgs5m = getCount5m ? getCount5m(key) : Math.max(0, Math.round((comp?.mpm ?? 0) * 5));
+                  const msgsTrend = comp?.mpmGrowth ?? 0;
+                  const mc = s.usd_market_cap;
+                  const mcTrend = comp?.mcChange ?? 0;
+                  const prev = previousStreamsByMint[key] ?? 0;
+                  const mpmVal = comp?.mpm ?? 0;
+                  const ts = currentStartByMint[key];
+                  const startedAgo = ts ? formatTimeAgo(ts) : undefined;
+                  return (
+                    <StreamCard
+                      key={key}
+                      href={`https://pump.fun/coin/${s.address || s.mint}`}
+                      thumbnail={s.thumbnail}
+                      title={title}
+                      subtitle={subtitle}
+                      handle={handle}
+                      verified={verified}
+                      followers={followers}
+                      socials={socials}
+                      contractAddress={key}
+                      showStatsGrid={false}
+                      description={s.description}
+                      livestreamStartedAgo={startedAgo}
+                      stats={{
+                        viewers: viewersAdj,
+                        viewersTrend,
+                        msgs5m,
+                        msgsTrend,
+                        marketCap: mc,
+                        marketCapTrend: mcTrend,
+                        prevStreams: prev,
+                        mpm: mpmVal,
+                        volume5m: tokenStatMap[key]?.v5m,
+                        volume1h: tokenStatMap[key]?.v1h,
+                        volume24h: tokenStatMap[key]?.v24h,
+                      }}
+                    />
+                  );
+                })}
+            </div>
+          </div>
+        )}
+
+        {/* Search + sort controls */}
+        {!isLoading && !error && (
+          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex w-full max-w-sm items-center gap-2">
+              <input
+                type="text"
+                placeholder="Search token…"
+                className="input input-sm flex-1 rounded-lg border border-config-input-border bg-config-input-bg text-sm
+                  text-white placeholder-config-placeholder-text focus:border-custom-pink focus:outline-none"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+            <select
+              className="select select-sm h-9 w-40 rounded-lg border border-config-input-border bg-config-input-bg text-sm
+                text-white focus:border-custom-pink focus:outline-none"
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+            >
+              <option value="trending">Trending</option>
+              <option value="viewers-desc">Viewers (High to Low)</option>
+              <option value="viewers-asc">Viewers (Low to High)</option>
+              <option value="mc-desc">Market Cap (High to Low)</option>
+              <option value="mc-asc">Market Cap (Low to High)</option>
+              <option value="newest">Newest First</option>
+              <option value="oldest">Oldest First</option>
+            </select>
+          </div>
+        )}
+
+        {/* Main grid */}
+        {!isLoading && !error && (
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
             {streams
+              .filter((s) => s.name.toLowerCase().includes(query.toLowerCase()))
               .slice()
               .sort((a, b) => {
-                const ka = a.address || a.mint || "";
-                const kb = b.address || b.mint || "";
-                return (scoreDetails[kb]?.score ?? 0) - (scoreDetails[ka]?.score ?? 0);
+                switch (sort) {
+                  case "trending":
+                    return (scoreDetails[b.address || b.mint || ""]?.score ?? 0) - (scoreDetails[a.address || a.mint || ""]?.score ?? 0);
+                  case "viewers-desc":
+                    return adjustedViewers(b.num_participants) - adjustedViewers(a.num_participants);
+                  case "viewers-asc":
+                    return adjustedViewers(a.num_participants) - adjustedViewers(b.num_participants);
+                  case "mc-desc":
+                    return b.usd_market_cap - a.usd_market_cap;
+                  case "mc-asc":
+                    return a.usd_market_cap - b.usd_market_cap;
+                  case "oldest":
+                    return (a.firstLivedAt ?? a.created_timestamp ?? 0) - (b.firstLivedAt ?? b.created_timestamp ?? 0);
+                  case "newest":
+                  default:
+                    return (b.firstLivedAt ?? b.created_timestamp ?? 0) - (a.firstLivedAt ?? a.created_timestamp ?? 0);
+                }
               })
-              .slice(0, 4)
               .map((s) => {
-                        const key = (s.address || s.mint || "") as string;
+                const key = (s.address || s.mint || "") as string;
                 const title = currentTitleByMint[key] || s.name || "Unnamed";
                 const subtitle = s.symbol ? `${s.symbol} | ${s.name}` : s.name;
-                        const fromUser = creatorProfileByMint[key];
-                        const wallet = creatorWalletByMint[key];
+                const fromUser = creatorProfileByMint[key];
+                const wallet = creatorWalletByMint[key];
                 const name = (fromUser?.username || "").trim();
                 const handle = name || (wallet ? wallet.slice(0, 6) : undefined);
                 const verified = verifiedTokens.has(key);
@@ -337,7 +538,7 @@ const ExploreInner = () => {
                 const mpmVal = comp?.mpm ?? 0;
                 const ts = currentStartByMint[key];
                 const startedAgo = ts ? formatTimeAgo(ts) : undefined;
-                        return (
+                return (
                   <StreamCard
                     key={key}
                     href={`https://pump.fun/coin/${s.address || s.mint}`}
@@ -348,6 +549,7 @@ const ExploreInner = () => {
                     verified={verified}
                     followers={followers}
                     socials={socials}
+                    contractAddress={key}
                     description={s.description}
                     livestreamStartedAgo={startedAgo}
                     stats={{
@@ -359,37 +561,40 @@ const ExploreInner = () => {
                       marketCapTrend: mcTrend,
                       prevStreams: prev,
                       mpm: mpmVal,
+                      volume5m: tokenStatMap[key]?.v5m,
+                      volume1h: tokenStatMap[key]?.v1h,
+                      volume24h: tokenStatMap[key]?.v24h,
                     }}
                   >
                     {/* Chat bubble */}
-                        {(() => {
-                    const lm = lastMessages[key];
-                    const loading = chatLoading[key];
-                    const hasMsg = Boolean(lm?.text);
-                    return (
-                      <div
-                            className={`mt-3 flex items-center gap-2 rounded-xl border ${
-                              hasMsg ? "border-white/10 bg-white/5" : "border-white/5 bg-white/[0.03]" } px-3 py-2
-                              text-[12px]`}
-                      >
-                        {loading ? (
-                          <span className="italic text-gray-500">Loading chat…</span>
-                        ) : hasMsg ? (
-                          <>
+                    {(() => {
+                      const lm = lastMessages[key];
+                      const loading = chatLoading[key];
+                      const hasMsg = Boolean(lm?.text);
+                      return (
+                        <div
+                          className={`mt-3 flex items-center gap-2 rounded-xl border ${
+                          hasMsg ? "border-white/10 bg-white/5" : "border-white/5 bg-white/[0.03]" } px-3 py-2
+                          text-[12px]`}
+                        >
+                          {loading ? (
+                            <span className="italic text-gray-500">Loading chat…</span>
+                          ) : hasMsg ? (
+                            <>
                               <span
                                 className="rounded-full bg-custom-pink/20 px-2 py-0.5 font-semibold text-custom-pink"
                               >
-                              {formatSender(lm?.user)}
-                            </span>
-                            <span className="truncate text-gray-200">{lm?.text}</span>
-                          </>
-                        ) : (
+                                {formatSender(lm?.user)}
+                              </span>
+                              <span className="truncate text-gray-200">{lm?.text}</span>
+                            </>
+                          ) : (
                             <span className="flex min-h-[1.375rem] items-center italic text-gray-500">
                               No chat messages yet
                             </span>
-                        )}
-                      </div>
-                    );
+                          )}
+                        </div>
+                      );
                     })()}
                     {/* Timestamps */}
                     <div className="mb-3 mt-3 text-[10px] text-gray-500">
@@ -399,158 +604,61 @@ const ExploreInner = () => {
                             ? `launched ${formatTimeAgo((s.firstLivedAt || s.created_timestamp)!)}`
                             : "No launch time"}
                         </span>
-                        <span>updated {formatUpdatedAgo(liveQuery.dataUpdatedAt || Date.now())}</span>
+                        <span>updated {formatUpdatedAgo(lastUpdated)}</span>
                       </div>
-                        </div>
+                    </div>
                   </StreamCard>
                 );
               })}
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
-      {/* Search + sort controls */}
-      {!isLoading && !error && (
-        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex w-full max-w-sm items-center gap-2">
-            <input
-              type="text"
-              placeholder="Search token…"
-              className="input input-sm flex-1 rounded-lg border border-config-input-border bg-config-input-bg text-sm
-                text-white placeholder-config-placeholder-text focus:border-custom-pink focus:outline-none"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
+      {/* Fixed bottom bar (Explore page only) */}
+      <div
+        className="fixed inset-x-0 bottom-0 z-50 w-full border-t border-white/10 bg-black/70 backdrop-blur
+          supports-[backdrop-filter]:bg-black/50"
+      >
+        <div className="grid h-12 w-full grid-cols-3 items-center px-4">
+          {/* Left: STREAM + market cap (with grey outline) */}
+          <div className="flex min-w-0 items-center justify-start gap-3">
+            <span className="text-xs font-semibold text-white">$STREAM</span>
+            {streamMcQuery.isLoading ? (
+              <span className="text-sm text-gray-400">Loading MC…</span>
+            ) : streamMcQuery.isError ? (
+              <span className="text-sm text-red-400">MC unavailable</span>
+            ) : (
+              <span className="truncate rounded-md border border-white/20 px-2 py-0.5 text-xs text-white">
+                MC {formatNumberCompact(streamMcQuery.data?.marketCapUsd ?? 0, 0)}
+              </span>
+            )}
           </div>
-          <select
-            className="select select-sm w-40 rounded-lg border border-config-input-border bg-config-input-bg text-sm
-              text-white focus:border-custom-pink focus:outline-none"
-            value={sort}
-            onChange={(e) => setSort(e.target.value)}
-          >
-            <option value="newest">Newest</option>
-            <option value="oldest">Oldest</option>
-            <option value="viewers-desc">Viewers ↓</option>
-            <option value="viewers-asc">Viewers ↑</option>
-            <option value="mc-desc">MC ↓</option>
-            <option value="mc-asc">MC ↑</option>
-          </select>
+          {/* Center: perfectly centered totals with dividers */}
+          <div className="col-start-2 flex min-w-0 items-center justify-center gap-4">
+            <div className="flex items-center gap-2">
+              <span className="text-xs uppercase tracking-wide text-gray-400">Active Streams</span>
+              <span className="text-sm font-semibold text-white">{aggregatedLiveCoins.length}</span>
+              {streamsTrend !== 0 && (
+                <span className={streamsTrend > 0 ? "ml-1 text-emerald-400" : "ml-1 text-rose-400"}>
+                  {streamsTrend > 0 ? "↑" : "↓"}
+                </span>
+              )}
+            </div>
+            <div className="h-5 w-px bg-white/10" />
+            <div className="flex items-center gap-2">
+              <span className="text-xs uppercase tracking-wide text-gray-400">Total Viewers</span>
+              <span className="text-sm font-semibold text-white">{formatNumberCompact(totalsNow.totalViewers, 1)}</span>
+              {viewersTrend !== 0 && (
+                <span className={viewersTrend > 0 ? "ml-1 text-emerald-400" : "ml-1 text-rose-400"}>
+                  {viewersTrend > 0 ? "↑" : "↓"}
+                </span>
+              )}
+            </div>
+          </div>
+          {/* Right: empty to keep center perfectly centered */}
+          <div />
         </div>
-      )}
-
-      {/* Main grid */}
-      {!isLoading && !error && (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-          {streams
-            .filter((s) => s.name.toLowerCase().includes(query.toLowerCase()))
-            .slice()
-            .sort((a, b) => {
-              switch (sort) {
-                case "viewers-desc":
-                  return adjustedViewers(b.num_participants) - adjustedViewers(a.num_participants);
-                case "viewers-asc":
-                  return adjustedViewers(a.num_participants) - adjustedViewers(b.num_participants);
-                case "mc-desc":
-                  return b.usd_market_cap - a.usd_market_cap;
-                case "mc-asc":
-                  return a.usd_market_cap - b.usd_market_cap;
-                case "oldest":
-                  return (a.firstLivedAt ?? a.created_timestamp ?? 0) - (b.firstLivedAt ?? b.created_timestamp ?? 0);
-                case "newest":
-                default:
-                  return (b.firstLivedAt ?? b.created_timestamp ?? 0) - (a.firstLivedAt ?? a.created_timestamp ?? 0);
-              }
-            })
-            .map((s) => {
-              const key = (s.address || s.mint || "") as string;
-              const title = currentTitleByMint[key] || s.name || "Unnamed";
-              const subtitle = s.symbol ? `${s.symbol} | ${s.name}` : s.name;
-              const fromUser = creatorProfileByMint[key];
-              const wallet = creatorWalletByMint[key];
-              const name = (fromUser?.username || "").trim();
-              const handle = name || (wallet ? wallet.slice(0, 6) : undefined);
-              const verified = verifiedTokens.has(key);
-              const followers = fromUser?.followers ?? 0;
-              const socials = getSocialLinks(s as any);
-              const comp = scoreDetails[key]?.components;
-              const viewersAdj = adjustedViewers(s.num_participants);
-              const viewersTrend = comp?.viewerGrowth ?? 0;
-              const msgs5m = getCount5m ? getCount5m(key) : Math.max(0, Math.round((comp?.mpm ?? 0) * 5));
-              const msgsTrend = comp?.mpmGrowth ?? 0;
-              const mc = s.usd_market_cap;
-              const mcTrend = comp?.mcChange ?? 0;
-              const prev = previousStreamsByMint[key] ?? 0;
-              const mpmVal = comp?.mpm ?? 0;
-              const ts = currentStartByMint[key];
-              const startedAgo = ts ? formatTimeAgo(ts) : undefined;
-              return (
-                <StreamCard
-                  key={key}
-                href={`https://pump.fun/coin/${s.address || s.mint}`}
-                  thumbnail={s.thumbnail}
-                  title={title}
-                  subtitle={subtitle}
-                  handle={handle}
-                  verified={verified}
-                  followers={followers}
-                  socials={socials}
-                  description={s.description}
-                  livestreamStartedAgo={startedAgo}
-                  stats={{
-                    viewers: viewersAdj,
-                    viewersTrend,
-                    msgs5m,
-                    msgsTrend,
-                    marketCap: mc,
-                    marketCapTrend: mcTrend,
-                    prevStreams: prev,
-                    mpm: mpmVal,
-                  }}
-                >
-                  {/* Chat bubble */}
-                  {(() => {
-                    const lm = lastMessages[key];
-                    const loading = chatLoading[key];
-                    const hasMsg = Boolean(lm?.text);
-                    return (
-                      <div
-                        className={`mt-3 flex items-center gap-2 rounded-xl border ${
-                        hasMsg ? "border-white/10 bg-white/5" : "border-white/5 bg-white/[0.03]" } px-3 py-2
-                        text-[12px]`}
-                      >
-                        {loading ? (
-                          <span className="italic text-gray-500">Loading chat…</span>
-                        ) : hasMsg ? (
-                          <>
-                            <span className="rounded-full bg-custom-pink/20 px-2 py-0.5 font-semibold text-custom-pink">
-                              {formatSender(lm?.user)}
-                        </span>
-                            <span className="truncate text-gray-200">{lm?.text}</span>
-                          </>
-                        ) : (
-                          <span className="flex min-h-[1.375rem] items-center italic text-gray-500">
-                            No chat messages yet
-                        </span>
-                        )}
-                      </div>
-                    );
-                        })()}
-                  {/* Timestamps */}
-                  <div className="mb-3 mt-3 text-[10px] text-gray-500">
-                  <div className="flex items-center justify-between">
-                    <span>
-                      {s.firstLivedAt || s.created_timestamp
-                        ? `launched ${formatTimeAgo((s.firstLivedAt || s.created_timestamp)!)}`
-                        : "No launch time"}
-                    </span>
-                    <span>updated {formatUpdatedAgo(lastUpdated)}</span>
-                  </div>
-                  </div>
-                </StreamCard>
-              );
-            })}
-        </div>
-      )}
-    </div>
+      </div>
+    </>
   );
 };

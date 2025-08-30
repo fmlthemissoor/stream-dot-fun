@@ -1,12 +1,22 @@
 /*
   Trending scorer utilities
   -------------------------
-  This module computes a dynamic “trending” score for live streams/tokens.
-  It consumes periodic snapshots (viewers, chat speed, market cap, etc.),
-  keeps a short rolling history, derives signals (levels and growth),
-  normalizes them against the current cohort via percentiles, applies
-  weights, and finally smooths the score with an EWMA to reduce noise.
+  Purpose: Compute a dynamic 0..1 “trending” score from short-term live signals.
+
+  How it works (MVP):
+  1) Keep a 10-minute rolling history per token (viewers, mpm, market cap, volume)
+  2) Derive level + growth signals (e.g., viewers, viewerGrowth, marketCap, mcChange)
+  3) Normalize each signal by cohort percentiles (adaptive to who’s live now)
+  4) Combine with simple linear weights (favor viewers + market cap)
+  5) EWMA-smooth the score (alpha = 0.3) to reduce flicker
+
+  Output also includes:
+  - `components`: raw values at this tick
+  - `norm`: 0..1 normalized values per metric
+  - `contrib`: weighted contributions per metric (sum ≈ raw score)
 */
+
+import { getBoostFor } from "../constants/boostedTokens";
 
 export interface StreamSnapshot {
   /** Unique stream identifier (token mint/CA). */
@@ -21,6 +31,12 @@ export interface StreamSnapshot {
   messagesPerMinute?: number; // optional chat speed
   /** When the stream went live (ms). */
   startedAtMs?: number; // optional stream start timestamp (ms)
+  /** 5-minute trading volume (USD). */
+  volume5m?: number;
+  /** 1-hour trading volume (USD). */
+  volume1h?: number;
+  /** 24-hour trading volume (USD). */
+  volume24h?: number;
 }
 
 // Signals used to form the final score. Some are levels, some are growth.
@@ -33,12 +49,20 @@ export interface ScoreComponents {
   mpm: number;
   /** Per-minute growth in MPM (adaptive ~5m window). */
   mpmGrowth: number;
+  /** Current market cap (USD). */
+  marketCap: number;
   /** Market cap change per minute over ~5m. */
   mcChange: number;
-  /** Price % change over ~5m (if price available). */
-  priceChange: number;
   /** Recency boost that decays with minutes live. */
   recency: number;
+  /** Current 5-minute volume level (USD). */
+  volume5m: number;
+  /** Volume growth per minute over ~5m window. */
+  volumeGrowth: number;
+  /** Volume acceleration - rate of volume growth change. */
+  volumeAcceleration: number;
+  /** Volume momentum - 5m volume relative to 1h average. */
+  volumeMomentum: number;
   // 5-minute deltas for UI display
   /** Viewers absolute delta over last ~5 minutes. */
   viewerDelta5m: number;
@@ -52,6 +76,10 @@ export interface ScoreComponents {
   mcDelta5m: number;
   /** Market cap percentage delta over last ~5 minutes. */
   mcDeltaPct5m: number; // 0..1
+  /** 5m volume absolute delta over last ~5 minutes. */
+  volumeDelta5m: number;
+  /** 5m volume percentage delta over last ~5 minutes. */
+  volumeDeltaPct5m: number; // 0..1
 }
 
 // A computed score for a stream at the current tick.
@@ -60,7 +88,17 @@ export interface StreamScore {
   /** Final smoothed score in [0..1] after normalization + weights. */
   score: number; // 0..1 after cohort-relative normalization & weights
   components: ScoreComponents;
+  norm: Normalized;
+  contrib: Normalized;
 }
+
+// after ScoreComponents interface definition add NormalizedComponents type alias maybe reusing keys
+export type MetricKey = keyof Pick<
+  ScoreComponents,
+  "viewers" | "viewerGrowth" | "marketCap" | "mcChange" | "volume5m" | "volumeGrowth" | "mpm" | "mpmGrowth"
+>;
+
+export type Normalized = Record<MetricKey, number>;
 
 // Internal history point — stored per stream.
 interface HistoryPoint {
@@ -74,6 +112,12 @@ interface HistoryPoint {
   usdMc?: number;
   /** Price at t (optional). */
   price?: number;
+  /** 5-minute volume (USD) at t. */
+  volume5m?: number;
+  /** 1-hour volume (USD) at t. */
+  volume1h?: number;
+  /** 24-hour volume (USD) at t. */
+  volume24h?: number;
 }
 
 // Internal scorer state per stream.
@@ -200,6 +244,9 @@ export class TrendingScorer {
         mpm: s.messagesPerMinute,
         usdMc: s.usdMarketCap,
         price: s.price,
+        volume5m: s.volume5m,
+        volume1h: s.volume1h,
+        volume24h: s.volume24h,
       });
       // trim old history
       while (st.history.length > 0 && now - st.history[0].t > this.maxHistoryMs) st.history.shift();
@@ -211,9 +258,13 @@ export class TrendingScorer {
     const viewerGrowths: number[] = [];
     const mpms: number[] = [];
     const mpmGrowths: number[] = [];
+    const mcLevels: number[] = [];
     const mcChanges: number[] = [];
-    const priceChanges: number[] = [];
     const recencies: number[] = [];
+    const volume5ms: number[] = [];
+    const volumeGrowths: number[] = [];
+    const volumeAccelerations: number[] = [];
+    const volumeMomentums: number[] = [];
 
     const rawMap = new Map<string, ScoreComponents>();
 
@@ -225,6 +276,7 @@ export class TrendingScorer {
       // Levels
       const vNow = cur.viewers ?? 0;
       const mNow = cur.mpm ?? 0;
+      const mcNow = cur.usdMc ?? 0;
 
       // Adaptive per-minute growth over ~5m (falls back to >=1m when short)
       const vGrowth = deltaPerMinAdaptive(h, now, 5 * 60 * 1000, 60 * 1000, (p) => p.viewers);
@@ -238,37 +290,61 @@ export class TrendingScorer {
       const mDelta5 = absoluteAndPercentDelta(h, now, 5 * 60 * 1000, (p) => p.mpm);
       const mcDelta5 = absoluteAndPercentDelta(h, now, 5 * 60 * 1000, (p) => p.usdMc);
 
-      // % price change over 5 min
-      let priceChg = 0;
-      const priceNow = cur.price;
-      if (Number.isFinite(priceNow)) {
-        for (let i = h.length - 1; i >= 0; i--) {
-          if (now - h[i].t >= 5 * 60 * 1000 && Number.isFinite(h[i].price)) {
-            const past = h[i].price as number;
-            if (past !== 0) priceChg = (priceNow! - past) / Math.abs(past);
-            break;
-          }
-        }
-      }
-
       // Recency: prefer newer streams if available (decays ~20 minutes)
       const minutesLive = s.startedAtMs ? Math.max((now - s.startedAtMs) / 60000, 0) : undefined;
       const recency = minutesLive !== undefined ? Math.exp(-minutesLive / 20) : 0;
+
+      // Volume signals
+      const vol5mNow = cur.volume5m ?? 0;
+      const vol1hNow = cur.volume1h ?? 0;
+
+      // Volume growth per minute over ~5m window
+      const volGrowth = deltaPerMinAdaptive(h, now, 5 * 60 * 1000, 60 * 1000, (p) => p.volume5m);
+
+      // Volume acceleration - change in volume growth rate
+      let volAcceleration = 0;
+      if (h.length >= 3) {
+        const recentGrowth = deltaPerMinAdaptive(h, now, 2.5 * 60 * 1000, 60 * 1000, (p) => p.volume5m);
+        const olderGrowth = deltaPerMinAdaptive(
+          h,
+          now - 2.5 * 60 * 1000,
+          2.5 * 60 * 1000,
+          60 * 1000,
+          (p) => p.volume5m,
+        );
+        volAcceleration = recentGrowth - olderGrowth;
+      }
+
+      // Volume momentum - 5m volume relative to 1h average
+      let volMomentum = 0;
+      if (vol1hNow > 0) {
+        const avg1hVol = vol1hNow / 12; // 1h divided by 12 five-minute periods
+        volMomentum = avg1hVol > 0 ? (vol5mNow - avg1hVol) / avg1hVol : 0;
+      }
+
+      // Volume deltas for UI
+      const volDelta5 = absoluteAndPercentDelta(h, now, 5 * 60 * 1000, (p) => p.volume5m);
 
       const comp: ScoreComponents = {
         viewers: vNow,
         viewerGrowth: vGrowth,
         mpm: mNow,
         mpmGrowth: mGrowth,
+        marketCap: mcNow,
         mcChange: mcDeltaPerMin,
-        priceChange: priceChg,
         recency,
+        volume5m: vol5mNow,
+        volumeGrowth: volGrowth,
+        volumeAcceleration: volAcceleration,
+        volumeMomentum: volMomentum,
         viewerDelta5m: vDelta5.abs,
         viewerDeltaPct5m: vDelta5.pct,
         mpmDelta5m: mDelta5.abs,
         mpmDeltaPct5m: mDelta5.pct,
         mcDelta5m: mcDelta5.abs,
         mcDeltaPct5m: mcDelta5.pct,
+        volumeDelta5m: volDelta5.abs,
+        volumeDeltaPct5m: volDelta5.pct,
       };
       rawMap.set(s.address, comp);
 
@@ -277,9 +353,13 @@ export class TrendingScorer {
       viewerGrowths.push(vGrowth);
       mpms.push(mNow);
       mpmGrowths.push(mGrowth);
+      mcLevels.push(mcNow);
       mcChanges.push(mcDeltaPerMin);
-      priceChanges.push(priceChg);
       recencies.push(recency);
+      volume5ms.push(vol5mNow);
+      volumeGrowths.push(volGrowth);
+      volumeAccelerations.push(volAcceleration);
+      volumeMomentums.push(volMomentum);
     }
 
     // Build percentile mappers for cohort-relative normalization
@@ -287,20 +367,25 @@ export class TrendingScorer {
     const pg = toPercentiles(viewerGrowths);
     const pm = toPercentiles(mpms);
     const pmg = toPercentiles(mpmGrowths);
+    const pml = toPercentiles(mcLevels);
     const pmc = toPercentiles(mcChanges);
-    const ppc = toPercentiles(priceChanges);
     const prc = toPercentiles(recencies);
+    const pvol = toPercentiles(volume5ms);
+    const pvg = toPercentiles(volumeGrowths);
+    const pva = toPercentiles(volumeAccelerations);
+    const pvm = toPercentiles(volumeMomentums);
 
-    // Feature weights (sum ~1)
+    // Simplified weight set for MVP release (sums to 1.00)
     const W = {
-      viewers: 0.3,
-      viewerGrowth: 0.3,
-      mpm: 0.15,
-      mpmGrowth: 0.1,
-      mcChange: 0.075,
-      priceChange: 0.05,
-      recency: 0.025,
-    };
+      viewers: 0.28,
+      viewerGrowth: 0.18,
+      marketCap: 0.15,
+      mcChange: 0.17,
+      volume5m: 0.1,
+      volumeGrowth: 0.07,
+      mpm: 0.03,
+      mpmGrowth: 0.02,
+    } as const;
 
     const scores = new Map<string, StreamScore>();
 
@@ -311,26 +396,48 @@ export class TrendingScorer {
         viewerGrowth: pg(comp.viewerGrowth),
         mpm: pm(comp.mpm),
         mpmGrowth: pmg(comp.mpmGrowth),
+        marketCap: pml(comp.marketCap),
         mcChange: pmc(comp.mcChange),
-        priceChange: ppc(comp.priceChange),
         recency: prc(comp.recency),
+        volume5m: pvol(comp.volume5m),
+        volumeGrowth: pvg(comp.volumeGrowth),
+        volumeAcceleration: pva(comp.volumeAcceleration),
+        volumeMomentum: pvm(comp.volumeMomentum),
       };
 
       // Weighted sum → EWMA smoothing
       const rawScore =
         W.viewers * norm.viewers +
         W.viewerGrowth * norm.viewerGrowth +
-        W.mpm * norm.mpm +
-        W.mpmGrowth * norm.mpmGrowth +
+        W.marketCap * norm.marketCap +
         W.mcChange * norm.mcChange +
-        W.priceChange * norm.priceChange +
-        W.recency * norm.recency;
+        W.volume5m * norm.volume5m +
+        W.volumeGrowth * norm.volumeGrowth +
+        W.mpm * norm.mpm +
+        W.mpmGrowth * norm.mpmGrowth;
 
       const st = this.state.get(s.address)!;
-      st.ewmaScore = ewma(st.ewmaScore, rawScore, this.alpha);
+      st.ewmaScore = ewma(st.ewmaScore, rawScore, this.alpha); // Apply EWMA smoothing
       this.state.set(s.address, st);
 
-      scores.set(s.address, { address: s.address, score: st.ewmaScore, components: comp });
+      // Apply optional boost (additive) defined in constants. The boosted score is clamped to 1.
+      const boost = getBoostFor(s.address);
+      const finalScore = Math.min(st.ewmaScore + boost, 1);
+
+      // Calculate contribution of each metric to the raw score for debugging/transparency
+      const contrib: Normalized = {
+        viewers: W.viewers * norm.viewers,
+        viewerGrowth: W.viewerGrowth * norm.viewerGrowth,
+        marketCap: W.marketCap * norm.marketCap,
+        mcChange: W.mcChange * norm.mcChange,
+        volume5m: W.volume5m * norm.volume5m,
+        volumeGrowth: W.volumeGrowth * norm.volumeGrowth,
+        mpm: W.mpm * norm.mpm,
+        mpmGrowth: W.mpmGrowth * norm.mpmGrowth,
+      };
+
+      // --- Step 6: Store and return the final score and all components ---
+      scores.set(s.address, { address: s.address, score: finalScore, components: comp, norm, contrib });
     }
 
     return scores;
