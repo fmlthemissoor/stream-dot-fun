@@ -7,9 +7,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
  * subscribing to multiple Solana token addresses. Exposes a stable map of
  * stats keyed by mint address with the fields of interest: v5m, v1h, v24h.
  *
- * The hook maintains a single WS connection with heartbeat and simple
- * exponential-backoff reconnects. Callers can pass a changing list of
- * addresses; the hook will resubscribe when the list changes.
+  * Also seeds initial stats by fetching Dexscreener tokens API on load
+ * to avoid waiting for the first GMGN WS message. GMGN updates will
+ * override these seeded values when they arrive.
  */
 
 type TokenStatTuple = [address: string, stats: { v5m?: number; v1h?: number; v24h?: number }];
@@ -33,12 +33,127 @@ export function useGmgnTokenStat(addresses: string[]) {
   const [connectError, setConnectError] = useState<string | null>(null);
   const [statsByAddress, setStatsByAddress] = useState<TokenStatMap>({});
 
+  const isAbortError = (err: unknown) => {
+    const anyErr = err as any;
+    return anyErr?.name === "AbortError" || anyErr?.code === 20;
+  };
+
+  // Track which addresses were successfully seeded from Dexscreener to avoid re-fetch loops
+  const seededFromDexRef = useRef<Set<string>>(new Set());
+
   const buildSubscribePayload = (ids: string[]) =>
     JSON.stringify({
       action: "subscribe",
       channel: "token_stat",
       data: ids.map((addr) => ({ chain: "sol", addresses: addr })),
     });
+
+  // Seed initial stats from Dexscreener for addresses that don't have any stats yet
+  useEffect(() => {
+    if (desired.length === 0) return;
+
+    let cancelled = false;
+    const controller = new AbortController();
+
+    // Dexscreener tokens endpoint supports up to 30 addresses per call
+    const BATCH_SIZE = 30;
+    // Only seed addresses without any stats yet and not already seeded
+    const pending = desired.filter((addr) => {
+      const existing = statsByAddress[addr];
+      const hasStats = existing && (existing.v5m !== undefined || existing.v1h !== undefined || existing.v24h !== undefined);
+      const wasSeeded = seededFromDexRef.current.has(addr);
+      return !hasStats && !wasSeeded;
+    });
+
+    if (pending.length === 0) return;
+
+    const batches: string[][] = [];
+    for (let i = 0; i < pending.length; i += BATCH_SIZE) {
+      batches.push(pending.slice(i, i + BATCH_SIZE));
+    }
+
+    const fetchBatch = async (batch: string[]) => {
+      if (batch.length === 0) return;
+      const url = `https://api.dexscreener.com/tokens/v1/solana/${batch.join(",")}`;
+      const res = await fetch(url, {
+        method: "GET",
+        headers: { accept: "application/json" },
+        signal: controller.signal,
+      });
+      if (!res.ok) throw new Error(`Dexscreener tokens fetch failed: ${res.status}`);
+      const arr = (await res.json()) as any[];
+      if (!Array.isArray(arr)) return;
+
+      // Reduce per baseToken.address; prefer the entry with max volume.h1
+      const bestByAddr = new Map<string, any>();
+      for (const item of arr) {
+        const addr: string | undefined = item?.baseToken?.address;
+        if (!addr) continue;
+        const vol = item?.volume || {};
+        const h1 = typeof vol?.h1 === "number" ? vol.h1 : parseFloat(vol?.h1);
+        const prev = bestByAddr.get(addr);
+        if (!prev || (Number.isFinite(h1) && h1 > (prev._h1 || 0))) {
+          bestByAddr.set(addr, { item, _h1: Number.isFinite(h1) ? h1 : 0 });
+        }
+      }
+
+      const updates: TokenStatTuple[] = [];
+      const seededNow: string[] = [];
+      bestByAddr.forEach(({ item }) => {
+        const addr: string | undefined = item?.baseToken?.address;
+        const vol = item?.volume || {};
+        const v5m = Number.isFinite(vol?.m5) ? vol.m5 : parseFloat(vol?.m5);
+        const v1h = Number.isFinite(vol?.h1) ? vol.h1 : parseFloat(vol?.h1);
+        const v24h = Number.isFinite(vol?.h24) ? vol.h24 : parseFloat(vol?.h24);
+        if (addr && (Number.isFinite(v5m) || Number.isFinite(v1h) || Number.isFinite(v24h))) {
+          updates.push([
+            addr,
+            {
+              v5m: Number.isFinite(v5m) ? (v5m as number) : undefined,
+              v1h: Number.isFinite(v1h) ? (v1h as number) : undefined,
+              v24h: Number.isFinite(v24h) ? (v24h as number) : undefined,
+            },
+          ]);
+          seededNow.push(addr);
+        }
+      });
+
+      if (updates.length && !cancelled) {
+        setStatsByAddress((prev) => {
+          const next: TokenStatMap = { ...prev };
+          for (const [a, s] of updates) next[a] = { ...(next[a] || {}), ...s };
+          return next;
+        });
+        // Mark only addresses that yielded data as seeded; others may be retried later
+        for (const a of seededNow) seededFromDexRef.current.add(a);
+      }
+    };
+
+    (async () => {
+      try {
+        for (const b of batches) {
+          if (cancelled) break;
+          try {
+            await fetchBatch(b);
+          } catch (batchErr) {
+            if (!isAbortError(batchErr)) {
+              console.warn("Dexscreener seed batch failed:", batchErr);
+            }
+          }
+        }
+      } catch (e) {
+        // Non-fatal; GMGN WS will still populate later
+        if (!isAbortError(e)) {
+          console.warn("Dexscreener seed fetch failed:", e);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [desired, statsByAddress]);
 
   // Open WS + subscribe
   useEffect(() => {
