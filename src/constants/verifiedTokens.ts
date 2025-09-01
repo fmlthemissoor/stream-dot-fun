@@ -12,4 +12,5 @@ export const verifiedTokens = new Set<string>([
   "3qNqfhkZk6oWE5CZYEQbdFUmCc3BqL1PsaT99FrUpump", // Patty Ice
   "CkHM4UW9pjgr2zoyrjBpP71Y5yXrX4zeNRvkHha9pump", // DegenDev
   "7L6M32mpkewGWj8bHspoX8QDe9pb3b3S1U33KpFvpump", // Seahorse
+  "HLJzUzWU7eFKDCvuoJ6cQCYxkinE1cXCZjxWJWwWpump", // Do it for the vine
 ]);

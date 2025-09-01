@@ -20,6 +20,7 @@ import { useLiveTokens } from "../hooks/useLiveTokens";
 import { useTokenMetadata } from "../hooks/useTokenMetadata";
 import { formatTimeAgo, formatUpdatedAgo, formatNumberCompact } from "../utils/format";
 import { StreamCard } from "../components/StreamCard";
+import { FiltersModal, type FiltersState } from "../components/FiltersModal";
 import { usePumpFunMultiChat } from "../hooks/usePumpFunMultiChat";
 import { useGmgnTokenStat } from "../hooks/useGmgnTokenStat";
 import { TrendingScorer, type StreamSnapshot, type StreamScore } from "../utils/streamScoring";
@@ -54,10 +55,26 @@ const ExploreInner = () => {
   };
 
   // Adjust viewer counts to align with what we display on cards (UI parity)
-  const adjustedViewers = (n?: number) => Math.max(0, (n ?? 0) - 9);
+  // Logic: 
+  // • If <2 actual participants → show 0  (likely just the system bot)
+  // • If 2–8 participants       → subtract 2 (keep small streams more accurate)
+  // • If ≥9 participants        → subtract 9 (remove system joins + our own viewer)
+  const adjustedViewers = (n?: number) => {
+    const raw = n ?? 0;
+    if (raw < 2) return 0;
+    if (raw <= 8) return raw - 2;
+    return raw - 8;
+  };
 
   // STREAM token (Pump.fun) contract address
   const STREAM_CA = "2EYvskXTncMS11vejJcWHh8fPaCFy6bzDcVnmofEpump";
+  const [streamCaCopied, setStreamCaCopied] = useState(false);
+  const copyStreamCA = async () => {
+    navigator.clipboard.writeText(STREAM_CA).then(() => {
+      setStreamCaCopied(true);
+      setTimeout(() => setStreamCaCopied(false), 1000);
+    });
+  };
 
   // STREAM market cap query (refresh every 5 minutes)
   const streamMcQuery = useQuery({
@@ -93,6 +110,46 @@ const ExploreInner = () => {
   const [error, setError] = useState<string | null>(null);
   // Current sorting method for the streams grid (viewers-desc, market-cap-desc, etc.)
   const [sort, setSort] = useState<string>("viewers-desc"); // default sort
+  const [sortOpen, setSortOpen] = useState(false);
+  const sortRef = useRef<HTMLDivElement | null>(null);
+  const filtersBtnRef = useRef<HTMLButtonElement | null>(null);
+  const sortBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [sortMenuWidth, setSortMenuWidth] = useState<number>(0);
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (!sortRef.current) return;
+      if (!sortRef.current.contains(e.target as Node)) setSortOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    const measure = () => {
+      const w2 = sortBtnRef.current?.offsetWidth ?? 0; // match sort button only
+      if (w2 > 0) setSortMenuWidth(w2);
+    };
+    const onResize = () => requestAnimationFrame(measure);
+    window.addEventListener("resize", onResize);
+    // Initial measure after layout
+    requestAnimationFrame(measure);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
+
+  // Re-measure when controls mount (after loading completes)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const ready = !isLoading && !error;
+    if (!ready) return;
+    const measure = () => {
+      const w2 = sortBtnRef.current?.offsetWidth ?? 0;
+      if (w2 > 0) setSortMenuWidth(w2);
+    };
+    // double raf to ensure fonts/styles applied
+    requestAnimationFrame(() => requestAnimationFrame(measure));
+  }, [isLoading, error]);
+  // Filters modal state
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filters, setFilters] = useState<FiltersState>({});
   // Search query text for filtering streams by name/ticker
   const [query, setQuery] = useState<string>("");
 
@@ -464,7 +521,7 @@ const ExploreInner = () => {
           </div>
         )}
 
-        {/* Search + sort controls */}
+        {/* Search + sort + filters controls */}
         {!isLoading && !error && (
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex w-full max-w-sm items-center gap-2">
@@ -477,20 +534,81 @@ const ExploreInner = () => {
                 onChange={(e) => setQuery(e.target.value)}
               />
             </div>
-            <select
-              className="select select-sm h-9 w-40 rounded-lg border border-config-input-border bg-config-input-bg text-sm
-                text-white focus:border-custom-pink focus:outline-none"
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-            >
-              <option value="trending">Trending</option>
-              <option value="viewers-desc">Viewers (High to Low)</option>
-              <option value="viewers-asc">Viewers (Low to High)</option>
-              <option value="mc-desc">Market Cap (High to Low)</option>
-              <option value="mc-asc">Market Cap (Low to High)</option>
-              <option value="newest">Newest First</option>
-              <option value="oldest">Oldest First</option>
-            </select>
+            <div className="flex items-center gap-2" ref={sortRef}>
+              <button
+                className="h-9 rounded-lg border border-config-input-border bg-config-input-bg px-3 text-sm text-white focus:border-custom-pink focus:outline-none"
+                ref={filtersBtnRef}
+                onClick={() => setFiltersOpen(true)}
+                aria-label="Open filters"
+                title="Filters"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
+                  <path fillRule="evenodd" d="M3.75 5.25A.75.75 0 014.5 4.5h15a.75.75 0 01.53 1.28l-5.28 5.28v5.19a.75.75 0 01-1.28.53l-2.25-2.25a.75.75 0 01-.22-.53V11.06L4.03 5.78a.75.75 0 01-.28-.53z" clipRule="evenodd" />
+                </svg>
+              </button>
+              <div className="relative">
+                <button
+                  className="h-9 w-48 justify-between rounded-lg border border-config-input-border bg-config-input-bg px-3 text-left text-sm text-white focus:border-custom-pink focus:outline-none flex items-center gap-2"
+                  ref={sortBtnRef}
+                  onClick={() => setSortOpen((v) => !v)}
+                  aria-haspopup="listbox"
+                  aria-expanded={sortOpen}
+                >
+                  <span className="truncate">
+                    {(() => {
+                      const labels: Record<string, string> = {
+                        trending: "Trending",
+                        "viewers-desc": "Viewers ↓",
+                        "viewers-asc": "Viewers ↑",
+                        "mc-desc": "Market Cap ↓",
+                        "mc-asc": "Market Cap ↑",
+                        "msgs5m-desc": "Msgs 5m ↓",
+                        "mpm-desc": "MPM ↓",
+                        newest: "Newest First",
+                        oldest: "Oldest First",
+                      };
+                      return labels[sort] ?? "Sort";
+                    })()}
+                  </span>
+                  <svg className={`h-4 w-4 transition-transform ${sortOpen ? "rotate-180" : ""}`} viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z" clipRule="evenodd" />
+                  </svg>
+                </button>
+                {sortOpen && (
+                  <ul
+                    className="absolute right-0 z-50 mt-1 max-h-72 overflow-auto rounded-lg border border-config-input-border bg-black p-1 text-sm text-white shadow-xl"
+                    style={{ width: sortMenuWidth ? `${sortMenuWidth}px` : undefined }}
+                    role="listbox"
+                    tabIndex={-1}
+                  >
+                    {[
+                      ["trending", "Trending"],
+                      ["viewers-desc", "Viewers ↓"],
+                      ["viewers-asc", "Viewers ↑"],
+                      ["mc-desc", "Market Cap ↓"],
+                      ["mc-asc", "Market Cap ↑"],
+                      ["msgs5m-desc", "Msgs 5m ↓"],
+                      ["mpm-desc", "MPM ↓"],
+                      ["newest", "Newest First"],
+                      ["oldest", "Oldest First"],
+                    ].map(([val, label]) => (
+                      <li
+                        key={val as string}
+                        role="option"
+                        aria-selected={sort === (val as string)}
+                        className={`cursor-pointer rounded-md px-3 py-2 hover:bg-white/10 ${sort === val ? "bg-white/10" : ""}`}
+                        onClick={() => {
+                          setSort(val as string);
+                          setSortOpen(false);
+                        }}
+                      >
+                        {label as string}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
           </div>
         )}
 
@@ -498,26 +616,92 @@ const ExploreInner = () => {
         {!isLoading && !error && (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
             {streams
-              .filter((s) => s.name.toLowerCase().includes(query.toLowerCase()))
+              .filter((s) => {
+                const q = query.trim().toLowerCase();
+                if (!q) return true;
+                const key = (s.address || s.mint || "") as string;
+                const title = (currentTitleByMint[key] || "").toLowerCase();
+                const symbol = (s.symbol || "").toLowerCase();
+                const name = (s.name || "").toLowerCase();
+                const wallet = (creatorWalletByMint[key] || "").toLowerCase();
+                const username = ((creatorProfileByMint[key]?.username as string) || "").toLowerCase();
+                return [title, symbol, name, wallet, username].some((t) => t.includes(q));
+              })
+              // Apply numeric filters
+              .filter((s) => {
+                const key = (s.address || s.mint || "") as string;
+                const comp = scoreDetails[key]?.components;
+                const stats = {
+                  viewers: Math.max(0, (s.num_participants ?? 0) - 9),
+                  marketCap: s.usd_market_cap,
+                  msgs5m: Math.max(0, Math.round((comp?.mpm ?? 0) * 5)),
+                  mpm: comp?.mpm ?? 0,
+                  volume5m: tokenStatMap[key]?.v5m ?? 0,
+                  volume1h: tokenStatMap[key]?.v1h ?? 0,
+                  volume24h: tokenStatMap[key]?.v24h ?? 0,
+                  prevStreams: previousStreamsByMint[key] ?? 0,
+                  viewerGrowth: comp?.viewerGrowth ?? 0,
+                  mpmGrowth: comp?.mpmGrowth ?? 0,
+                  mcChange: comp?.mcChange ?? 0,
+                } as const;
+                const within = (val: number, r?: { min?: number; max?: number }) => {
+                  if (!r) return true;
+                  if (r.min !== undefined && val < r.min) return false;
+                  if (r.max !== undefined && val > r.max) return false;
+                  return true;
+                };
+                // Socials / verified flags
+                const verified = verifiedTokens.has(key);
+                const socials = getSocialLinks(s as any);
+                const hasSocial = Boolean(socials.website || socials.telegram || socials.x);
+
+                return (
+                  within(stats.viewers, filters.viewers) &&
+                  within(stats.marketCap, filters.marketCap) &&
+                  within(stats.msgs5m, filters.msgs5m) &&
+                  within(stats.mpm, filters.mpm) &&
+                  within(stats.volume5m, filters.volume5m) &&
+                  within(stats.volume1h, filters.volume1h) &&
+                  within(stats.volume24h, filters.volume24h) &&
+                  within(stats.prevStreams, filters.prevStreams) &&
+                  within(stats.viewerGrowth, filters.viewerGrowth) &&
+                  within(stats.mpmGrowth, filters.mpmGrowth) &&
+                  (!filters.requireVerified || verified) &&
+                  (!filters.requireHasSocial || hasSocial)
+                );
+              })
               .slice()
               .sort((a, b) => {
-                switch (sort) {
-                  case "trending":
-                    return (scoreDetails[b.address || b.mint || ""]?.score ?? 0) - (scoreDetails[a.address || a.mint || ""]?.score ?? 0);
-                  case "viewers-desc":
-                    return adjustedViewers(b.num_participants) - adjustedViewers(a.num_participants);
-                  case "viewers-asc":
-                    return adjustedViewers(a.num_participants) - adjustedViewers(b.num_participants);
-                  case "mc-desc":
-                    return b.usd_market_cap - a.usd_market_cap;
-                  case "mc-asc":
-                    return a.usd_market_cap - b.usd_market_cap;
-                  case "oldest":
-                    return (a.firstLivedAt ?? a.created_timestamp ?? 0) - (b.firstLivedAt ?? b.created_timestamp ?? 0);
-                  case "newest":
-                  default:
-                    return (b.firstLivedAt ?? b.created_timestamp ?? 0) - (a.firstLivedAt ?? a.created_timestamp ?? 0);
-                }
+                const ka = a.address || a.mint || "";
+                const kb = b.address || b.mint || "";
+                const get = (addr: string, metric: string) => {
+                  const stream = streams.find((s) => (s.address || s.mint) === addr);
+                  switch (metric) {
+                    case "trending":
+                      return scoreDetails[addr]?.score ?? 0;
+                    case "viewers":
+                      return adjustedViewers(stream?.num_participants);
+                    case "mc":
+                      return stream?.usd_market_cap ?? 0;
+                    case "msgs5m":
+                      return getCount5m ? getCount5m(addr) : Math.max(0, Math.round((scoreDetails[addr]?.components.mpm ?? 0) * 5));
+                    case "mpm":
+                      return scoreDetails[addr]?.components.mpm ?? 0;
+                    case "newest":
+                    case "oldest":
+                      return stream?.firstLivedAt ?? stream?.created_timestamp ?? 0;
+                    default:
+                      return 0;
+                  }
+                };
+
+                const [metric, dir] = sort.split("-");
+                // "newest" is a special case of "oldest" but descending
+                const sortDir = sort === "newest" ? "desc" : dir;
+                const valA = get(ka, metric);
+                const valB = get(kb, metric);
+
+                return sortDir === "asc" ? valA - valB : valB - valA;
               })
               .map((s) => {
                 const key = (s.address || s.mint || "") as string;
@@ -631,9 +815,26 @@ const ExploreInner = () => {
             ) : streamMcQuery.isError ? (
               <span className="text-sm text-red-400">MC unavailable</span>
             ) : (
-              <span className="truncate rounded-md border border-white/20 px-2 py-0.5 text-xs text-white">
-                MC {formatNumberCompact(streamMcQuery.data?.marketCapUsd ?? 0, 0)}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="truncate rounded-md border border-white/20 px-2 py-0.5 text-xs text-white">
+                  MC {formatNumberCompact(streamMcQuery.data?.marketCapUsd ?? 0, 0)}
+                </span>
+                <button
+                  onClick={copyStreamCA}
+                  title="Copy CA"
+                  aria-label="Copy STREAM contract address"
+                  className="inline-flex h-5 items-center justify-center p-1 font-mono text-[10px] text-white hover:text-white/90"
+                >
+                  {streamCaCopied ? (
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" className="h-3.5 w-3.5 text-emerald-300" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <title>Copied</title>
+                      <path d="M5 10l3 3 7-7" />
+                    </svg>
+                  ) : (
+                    "CA"
+                  )}
+                </button>
+              </div>
             )}
           </div>
           {/* Center: perfectly centered totals with dividers */}
@@ -662,6 +863,14 @@ const ExploreInner = () => {
           <div />
         </div>
       </div>
+      {/* Filters modal */}
+      <FiltersModal
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        state={filters}
+        onChange={setFilters}
+        onApply={() => setFiltersOpen(false)}
+      />
     </>
   );
 };
