@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const API_URL = import.meta.env.VITE_API_URL || "https://api.streamdotfun.com/v1";
+import { API_URL } from "../constants/api";
 
 export const validateBetaToken = async (token: string): Promise<boolean> => {
   try {

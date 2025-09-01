@@ -1,12 +1,12 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 
-const BASE_URL = "/pumpapi/coins/currently-live?limit=48&sort=currently_live&order=DESC&includeNsfw=true";
+import { API_URL } from "../constants/api";
 
 export function useLiveTokens() {
   return useInfiniteQuery({
     queryKey: ["live-coins"],
     queryFn: async ({ pageParam = 0 }) => {
-      const res = await fetch(`${BASE_URL}&offset=${pageParam}`, {
+      const res = await fetch(`${API_URL}/token-info/live-tokens?offset=${pageParam}`, {
         headers: { accept: "application/json" },
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

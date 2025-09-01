@@ -25,6 +25,7 @@ import { usePumpFunMultiChat } from "../hooks/usePumpFunMultiChat";
 import { useGmgnTokenStat } from "../hooks/useGmgnTokenStat";
 import { TrendingScorer, type StreamSnapshot, type StreamScore } from "../utils/streamScoring";
 import { verifiedTokens } from "../constants/verifiedTokens";
+import { API_URL } from "../constants/api";
 
 // Live token shape returned by Pump.fun (subset used by this page)
 interface LiveCoin {
@@ -55,7 +56,7 @@ const ExploreInner = () => {
   };
 
   // Adjust viewer counts to align with what we display on cards (UI parity)
-  // Logic: 
+  // Logic:
   // • If <2 actual participants → show 0  (likely just the system bot)
   // • If 2–8 participants       → subtract 2 (keep small streams more accurate)
   // • If ≥9 participants        → subtract 9 (remove system joins + our own viewer)
@@ -80,8 +81,9 @@ const ExploreInner = () => {
   const streamMcQuery = useQuery({
     queryKey: ["stream-mc", STREAM_CA],
     queryFn: async () => {
-      const base = import.meta.env.DEV ? "/pumpapi" : "https://frontend-api-v3.pump.fun";
-      const res = await fetch(`${base}/coins/${STREAM_CA}`, { headers: { accept: "application/json" } });
+      const res = await fetch(`${API_URL}/token-info/by-mint/${STREAM_CA}`, {
+        headers: { accept: "application/json" },
+      });
       if (!res.ok) throw new Error("Failed to fetch STREAM coin data");
       const data: any = await res.json();
       const mc: number = typeof data?.usd_market_cap === "number" ? data.usd_market_cap : 0;
@@ -226,8 +228,7 @@ const ExploreInner = () => {
     queries: uniqueWallets.map((wallet) => ({
       queryKey: ["pump-user", wallet],
       queryFn: async () => {
-        const base = import.meta.env.DEV ? "/pumpapi" : "https://frontend-api-v3.pump.fun";
-        const res = await fetch(`${base}/users/${wallet}`);
+        const res = await fetch(`${API_URL}/token-info/user-profile/${wallet}`);
         if (!res.ok) throw new Error("failed to fetch pump user");
         return res.json();
       },
@@ -283,8 +284,7 @@ const ExploreInner = () => {
     queries: mintsNeedingClips.map((mint) => ({
       queryKey: ["clips-count", mint],
       queryFn: async () => {
-        const base = import.meta.env.DEV ? "/livestream" : "https://livestream-api.pump.fun";
-        const url = `${base}/clips/${encodeURIComponent(mint)}/counts`;
+        const url = `${API_URL}/token-info/clips-count/${encodeURIComponent(mint)}`;
         const res = await fetch(url, { credentials: "omit" });
         if (!res.ok) throw new Error("failed to fetch clips count");
         const data = await res.json();
@@ -536,19 +536,26 @@ const ExploreInner = () => {
             </div>
             <div className="flex items-center gap-2" ref={sortRef}>
               <button
-                className="h-9 rounded-lg border border-config-input-border bg-config-input-bg px-3 text-sm text-white focus:border-custom-pink focus:outline-none"
+                className="h-9 rounded-lg border border-config-input-border bg-config-input-bg px-3 text-sm text-white
+                  focus:border-custom-pink focus:outline-none"
                 ref={filtersBtnRef}
                 onClick={() => setFiltersOpen(true)}
                 aria-label="Open filters"
                 title="Filters"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
-                  <path fillRule="evenodd" d="M3.75 5.25A.75.75 0 014.5 4.5h15a.75.75 0 01.53 1.28l-5.28 5.28v5.19a.75.75 0 01-1.28.53l-2.25-2.25a.75.75 0 01-.22-.53V11.06L4.03 5.78a.75.75 0 01-.28-.53z" clipRule="evenodd" />
+                  <path
+                    fillRule="evenodd"
+                    d="M3.75 5.25A.75.75 0 014.5 4.5h15a.75.75 0 01.53 1.28l-5.28 5.28v5.19a.75.75 0 01-1.28.53l-2.25-2.25a.75.75 0 01-.22-.53V11.06L4.03 5.78a.75.75 0 01-.28-.53z"
+                    clipRule="evenodd"
+                  />
                 </svg>
               </button>
               <div className="relative">
                 <button
-                  className="h-9 w-48 justify-between rounded-lg border border-config-input-border bg-config-input-bg px-3 text-left text-sm text-white focus:border-custom-pink focus:outline-none flex items-center gap-2"
+                  className="flex h-9 w-48 items-center justify-between gap-2 rounded-lg border
+                    border-config-input-border bg-config-input-bg px-3 text-left text-sm text-white
+                    focus:border-custom-pink focus:outline-none"
                   ref={sortBtnRef}
                   onClick={() => setSortOpen((v) => !v)}
                   aria-haspopup="listbox"
@@ -570,13 +577,22 @@ const ExploreInner = () => {
                       return labels[sort] ?? "Sort";
                     })()}
                   </span>
-                  <svg className={`h-4 w-4 transition-transform ${sortOpen ? "rotate-180" : ""}`} viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z" clipRule="evenodd" />
+                  <svg
+                    className={`h-4 w-4 transition-transform ${sortOpen ? "rotate-180" : ""}`}
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                  >
+                    <path
+                      fillRule="evenodd"
+                      d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"
+                      clipRule="evenodd"
+                    />
                   </svg>
                 </button>
                 {sortOpen && (
                   <ul
-                    className="absolute right-0 z-50 mt-1 max-h-72 overflow-auto rounded-lg border border-config-input-border bg-black p-1 text-sm text-white shadow-xl"
+                    className="absolute right-0 z-50 mt-1 max-h-72 overflow-auto rounded-lg border
+                      border-config-input-border bg-black p-1 text-sm text-white shadow-xl"
                     style={{ width: sortMenuWidth ? `${sortMenuWidth}px` : undefined }}
                     role="listbox"
                     tabIndex={-1}
@@ -596,7 +612,8 @@ const ExploreInner = () => {
                         key={val as string}
                         role="option"
                         aria-selected={sort === (val as string)}
-                        className={`cursor-pointer rounded-md px-3 py-2 hover:bg-white/10 ${sort === val ? "bg-white/10" : ""}`}
+                        className={`cursor-pointer rounded-md px-3 py-2 hover:bg-white/10
+                        ${sort === val ? "bg-white/10" : ""}`}
                         onClick={() => {
                           setSort(val as string);
                           setSortOpen(false);
@@ -684,7 +701,9 @@ const ExploreInner = () => {
                     case "mc":
                       return stream?.usd_market_cap ?? 0;
                     case "msgs5m":
-                      return getCount5m ? getCount5m(addr) : Math.max(0, Math.round((scoreDetails[addr]?.components.mpm ?? 0) * 5));
+                      return getCount5m
+                        ? getCount5m(addr)
+                        : Math.max(0, Math.round((scoreDetails[addr]?.components.mpm ?? 0) * 5));
                     case "mpm":
                       return scoreDetails[addr]?.components.mpm ?? 0;
                     case "newest":
@@ -817,16 +836,26 @@ const ExploreInner = () => {
             ) : (
               <div className="flex items-center gap-2">
                 <span className="truncate rounded-md border border-white/20 px-2 py-0.5 text-xs text-white">
-                  MC {formatNumberCompact(streamMcQuery.data?.marketCapUsd ?? 0, 0)}
+                  MC {formatNumberCompact(streamMcQuery.data?.marketCapUsd ?? 0, 1)}
                 </span>
                 <button
                   onClick={copyStreamCA}
                   title="Copy CA"
                   aria-label="Copy STREAM contract address"
-                  className="inline-flex h-5 items-center justify-center p-1 font-mono text-[10px] text-white hover:text-white/90"
+                  className="inline-flex h-5 items-center justify-center p-1 font-mono text-[10px] text-white
+                    hover:text-white/90"
                 >
                   {streamCaCopied ? (
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" className="h-3.5 w-3.5 text-emerald-300" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 20 20"
+                      className="h-3.5 w-3.5 text-emerald-300"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
                       <title>Copied</title>
                       <path d="M5 10l3 3 7-7" />
                     </svg>

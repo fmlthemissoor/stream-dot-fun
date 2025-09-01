@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import traceback
 from contextlib import asynccontextmanager
@@ -9,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .routes import auth, chat, donation, donation_link, token_info
+from .services.multi_chat_connection_manager import manager as multi_chat_manager
 from .settings import get_settings
 
 load_dotenv()
@@ -32,24 +34,23 @@ async def lifespan(app: FastAPI):
     """Handle application startup and shutdown."""
     # Startup
     logger.info("🚀 Starting up application...")
+    asyncio.create_task(multi_chat_manager.run_pump_client())
     yield
     # Shutdown
     logger.info("🛑 Shutting down application...")
     logger.info("✅ Application shutdown complete!")
 
 
-app = FastAPI(
-    root_path="/v1",
+# --- REST API Sub-Application ---
+# This app will handle all your normal API routes and has its own middleware.
+api_app = FastAPI(
     openapi_url="/openapi.json" if is_dev else None,
     docs_url="/docs" if is_dev else None,
     redoc_url="/redoc" if is_dev else None,
-    lifespan=lifespan,
 )
 
-# Enable CORS for your widget
-allowed_origins = settings.ALLOWED_ORIGINS.split(",")
-allowed_origins = [origin.strip() for origin in allowed_origins if origin.strip()]
-app.add_middleware(
+allowed_origins = [o.strip() for o in settings.ALLOWED_ORIGINS.split(",") if o.strip()]
+api_app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
     allow_credentials=True,
@@ -57,14 +58,24 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Routers
-app.include_router(donation_link.router)
-app.include_router(token_info.router)
-app.include_router(donation.router)
-app.include_router(auth.router)
-app.include_router(chat.router)
+api_app.include_router(donation_link.router)
+api_app.include_router(token_info.router)
+api_app.include_router(donation.router)
+api_app.include_router(auth.router)
+api_app.include_router(chat.router)
 
 
+# --- Top-Level Application ---
+# This is the main app Uvicorn will run. It acts as a router to the sub-apps.
+app = FastAPI(lifespan=lifespan)
+
+# Mount the sub-apps. The most specific path comes first.
+# The WebSocket app is now completely separate from the API's CORS middleware.
+app.mount("/v1/multi-chat", multi_chat_manager.app)
+app.mount("/v1", api_app)
+
+
+# --- Exception Handlers and Health Check (on the top-level app) ---
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
     logger.warning(f"HTTPException: {exc.status_code} - {exc.detail}")
@@ -82,10 +93,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     logger.critical(f"Unexpected error: {str(exc)}")
-    logger.critical(
-        "Traceback: %s",
-        "".join(traceback.format_exception(type(exc), exc, exc.__traceback__)),
-    )
+    logger.critical("Traceback: %s", "".join(traceback.format_exception(type(exc), exc, exc.__traceback__)))
 
     return JSONResponse(status_code=500, content={"message": "Internal server error"})
 

@@ -5,7 +5,7 @@ import httpx
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from ..services.pump_api import get_pump_token_info
+from ..services.pump_api import get_clips_count, get_live_tokens, get_pump_token_info, get_pump_user_info
 from ..services.token_info import TokenInfoService, _get_created_tokens, get_token_info_service
 
 logger = logging.getLogger(__name__)
@@ -39,6 +39,30 @@ async def get_pump_token_info_route(mint_address: str) -> Any:
     Fetches token information from pump.fun API.
     """
     return await get_pump_token_info(mint_address)
+
+
+@router.get("/live-tokens", response_model=Any)
+async def get_live_tokens_route(offset: int = 0) -> Any:
+    """
+    Fetches live tokens from pump.fun API.
+    """
+    return await get_live_tokens(offset)
+
+
+@router.get("/user-profile/{wallet_address}", response_model=Any)
+async def get_user_profile_route(wallet_address: str) -> Any:
+    """
+    Fetches user profile from pump.fun API.
+    """
+    return await get_pump_user_info(wallet_address)
+
+
+@router.get("/clips-count/{mint_address}", response_model=Any)
+async def get_clips_count_route(mint_address: str) -> Any:
+    """
+    Fetches clips count from pump.fun API.
+    """
+    return await get_clips_count(mint_address)
 
 
 @router.get("/token-supply/{token_address}", response_model=Any)

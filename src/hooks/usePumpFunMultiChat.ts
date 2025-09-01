@@ -27,6 +27,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { API_URL } from "../constants/api";
 
 // We use dynamic import to avoid bundling for SSR-like environments
 // and to keep types optional. socket.io-client is installed at runtime.
@@ -86,10 +87,13 @@ function inferPreviewFromPayload(payload: PumpMessage | null | undefined): PumpF
   return null;
 }
 
-// In browser dev, proxy via Vite to bypass CORS/origin; in prod use the real host
-const IS_LOCAL = typeof window !== "undefined" && location.hostname === "localhost";
-const WS_BASE = IS_LOCAL ? location.origin.replace(/^http/, "ws") : "wss://livechat.pump.fun";
-const WS_PATH = IS_LOCAL ? "/pumpws" : "/socket.io";
+// Construct the WebSocket URL and path correctly based on the API endpoint
+const wsUrl = new URL(API_URL);
+
+// Get the base of the URL (e.g., "ws://localhost:8000")
+const WS_ORIGIN = wsUrl.origin.replace(/^http/, "ws");
+// Construct the full path to the socket.io endpoint on the server
+const WS_PATH = `${wsUrl.pathname}/multi-chat/socket.io/`.replace(/\/+/g, "/");
 
 // The hook takes the desired room ids and ensures they are joined on a single socket.
 // Returns maps keyed by roomId for last message, loading flags, and a connection status.
@@ -147,7 +151,7 @@ export function usePumpFunMultiChat(roomIds: string[]) {
       if (!socketLib) socketLib = await import("socket.io-client");
       if (didCancel) return;
       const { io } = socketLib!;
-      sharedSocket = io(WS_BASE, {
+      sharedSocket = io(WS_ORIGIN, {
         path: WS_PATH,
         transports: ["websocket"],
         reconnection: true,
