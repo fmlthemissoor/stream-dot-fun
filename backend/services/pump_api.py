@@ -103,3 +103,28 @@ async def get_clips_count(mint_address: str) -> Any:
         except json.JSONDecodeError:
             logger.warning(f"Could not decode JSON for clips count {mint_address}. Response body: {resp.text}")
             return {}
+
+
+async def get_livestream_meta(mint_address: str) -> Any:
+    """
+    Fetches livestream metadata from pump.fun API.
+    """
+    url = "https://livestream-api.pump.fun/livestream"
+    params = {"mintId": mint_address}
+    async with httpx.AsyncClient() as client:
+        try:
+            resp = await client.get(url, params=params)
+            resp.raise_for_status()
+        except httpx.HTTPStatusError as e:
+            logger.error(f"pump.fun API returned error for livestream meta on {mint_address}: {e.response.status_code}")
+            raise HTTPException(status_code=e.response.status_code, detail=e.response.text) from e
+        except httpx.RequestError as e:
+            logger.error(f"An error occurred while requesting pump.fun API for livestream meta on {mint_address}: {e}")
+            raise HTTPException(status_code=500, detail=f"An error occurred while requesting {e.request.url!r}.") from e
+
+        try:
+            logger.info(f"Successfully fetched livestream meta for {mint_address} from pump.fun.")
+            return resp.json()
+        except json.JSONDecodeError:
+            logger.warning(f"Could not decode JSON for livestream meta {mint_address}. Response body: {resp.text}")
+            return {}

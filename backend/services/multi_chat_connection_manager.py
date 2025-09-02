@@ -64,9 +64,9 @@ class MultiChatConnectionManager:
             self._pump_connected.clear()
 
         @self.pump_client.on("*")
-        async def catch_all(event, data):
-            logger.debug(f"Relaying event '{event}' from pump.fun to frontend clients")
-            await self.server.emit(event, data)
+        async def catch_all(event, *args):
+            logger.debug(f"Relaying event '{event}' from pump.fun to frontend clients with args: {args}")
+            await self.server.emit(event, *args)
 
     def register_frontend_handlers(self):
         @self.server.event
