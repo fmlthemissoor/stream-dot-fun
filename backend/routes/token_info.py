@@ -3,16 +3,11 @@ from typing import Any
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
+from httpx import AsyncClient
 from pydantic import BaseModel
 
-from ..services.dexscreener_api import get_dexscreener_market_cap
-from ..services.pump_api import (
-    get_clips_count,
-    get_live_tokens,
-    get_livestream_meta,
-    get_pump_token_info,
-    get_pump_user_info,
-)
+from ..dependencies import get_http_client
+from ..services import dexscreener_api, pump_api
 from ..services.token_info import TokenInfoService, _get_created_tokens, get_token_info_service
 
 logger = logging.getLogger(__name__)
@@ -41,43 +36,43 @@ async def get_created_tokens(wallet_address: str) -> Any:
 
 
 @router.get("/by-mint/{mint_address}", response_model=Any)
-async def get_pump_token_info_route(mint_address: str) -> Any:
+async def get_token_info(mint_address: str, client: AsyncClient = Depends(get_http_client)) -> Any:
     """
     Fetches token information from pump.fun API.
     """
-    return await get_pump_token_info(mint_address)
+    return await pump_api.get_pump_token_info(mint_address, client)
 
 
 @router.get("/live-tokens", response_model=Any)
-async def get_live_tokens_route(offset: int = 0) -> Any:
+async def get_live_tokens(offset: int = 0, client: AsyncClient = Depends(get_http_client)) -> Any:
     """
     Fetches live tokens from pump.fun API.
     """
-    return await get_live_tokens(offset)
+    return await pump_api.get_live_tokens(offset, client)
 
 
 @router.get("/user-profile/{wallet_address}", response_model=Any)
-async def get_user_profile_route(wallet_address: str) -> Any:
+async def get_user_profile(wallet_address: str, client: AsyncClient = Depends(get_http_client)) -> Any:
     """
     Fetches user profile from pump.fun API.
     """
-    return await get_pump_user_info(wallet_address)
+    return await pump_api.get_pump_user_info(wallet_address, client)
 
 
 @router.get("/clips-count/{mint_address}", response_model=Any)
-async def get_clips_count_route(mint_address: str) -> Any:
+async def get_clips_count(mint_address: str, client: AsyncClient = Depends(get_http_client)) -> Any:
     """
     Fetches clips count from pump.fun API.
     """
-    return await get_clips_count(mint_address)
+    return await pump_api.get_clips_count(mint_address, client)
 
 
 @router.get("/livestream-meta/{mint_address}", response_model=Any)
-async def get_livestream_meta_route(mint_address: str) -> Any:
+async def get_livestream_meta(mint_address: str, client: AsyncClient = Depends(get_http_client)) -> Any:
     """
     Fetches livestream metadata from pump.fun API.
     """
-    return await get_livestream_meta(mint_address)
+    return await pump_api.get_livestream_meta(mint_address, client)
 
 
 @router.get("/stream/market-cap", response_model=Any)
@@ -86,7 +81,7 @@ async def get_stream_market_cap() -> Any:
     Fetches STREAM token market cap from dexscreener.
     """
     stream_token_address = "2EYvskXTncMS11vejJcWHh8fPaCFy6bzDcVnmofEpump"
-    market_cap = await get_dexscreener_market_cap(stream_token_address)
+    market_cap = await dexscreener_api.get_dexscreener_market_cap(stream_token_address)
     if market_cap is None:
         raise HTTPException(status_code=404, detail="Market cap not found for STREAM token.")
     return {"marketCap": market_cap}

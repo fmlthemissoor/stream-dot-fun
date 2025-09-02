@@ -3,11 +3,13 @@ import logging
 import traceback
 from contextlib import asynccontextmanager
 
+import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from httpx import AsyncClient
 
 from .routes import auth, chat, donation, donation_link, token_info
 from .services.multi_chat_connection_manager import manager as multi_chat_manager
@@ -28,16 +30,37 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# A shared client instance with a longer timeout that will be
+# initialized and closed by the main application's lifespan events.
+client: AsyncClient | None = None
+
+
+def startup_pump_api_client():
+    """
+    Initializes the HTTP client for pump.fun API.
+    This function is intended to be called during application startup.
+    """
+    global client
+    if client is None:
+        client = AsyncClient(timeout=httpx.Timeout(15.0, connect=15.0))
+        logger.info("Pump API client initialized.")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Handle application startup and shutdown."""
     # Startup
     logger.info("🚀 Starting up application...")
+    http_client = AsyncClient(timeout=httpx.Timeout(15.0, connect=15.0))
+    # Attach the client to the state of both the main app and the sub-app
+    app.state.http_client = http_client
+    api_app.state.http_client = http_client
     asyncio.create_task(multi_chat_manager.run_pump_client())
     yield
     # Shutdown
     logger.info("🛑 Shutting down application...")
+    if hasattr(app.state, "http_client"):
+        await app.state.http_client.aclose()
     logger.info("✅ Application shutdown complete!")
 
 

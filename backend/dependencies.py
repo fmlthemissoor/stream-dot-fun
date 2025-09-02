@@ -1,7 +1,8 @@
 import logging
 from typing import Annotated
 
-from fastapi import Depends, Header, HTTPException, status
+import httpx
+from fastapi import Depends, Header, HTTPException, Request, status
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from .db.session import get_async_session
@@ -13,6 +14,23 @@ from .settings import get_settings
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
+
+# A shared client instance with a longer timeout that will be
+# initialized and closed by the main application's lifespan events.
+client: httpx.AsyncClient | None = None
+
+
+async def startup_pump_api_client():
+    """
+    Initializes the HTTP client for the pump API.
+    This function is typically called during application startup.
+    """
+    global client
+    if client is None:
+        client = httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=15.0))
+        logger.info("HTTP client initialized successfully.")
+    else:
+        logger.info("HTTP client is already initialized.")
 
 
 async def check_beta_access_token(beta_access_token: Annotated[str | None, Header(alias="beta-access-token")] = None):
@@ -62,6 +80,10 @@ async def check_whitelisted_donation_link_token(link_in: DonationLinkCreate):
     Dependency to check if the token from a donation link request is whitelisted.
     """
     _check_whitelisted_token(link_in.streamer_token_mint)
+
+
+async def get_http_client(request: Request) -> httpx.AsyncClient:
+    return request.app.state.http_client
 
 
 def get_donation_repository(session: AsyncSession = Depends(get_async_session)) -> DonationRepository:

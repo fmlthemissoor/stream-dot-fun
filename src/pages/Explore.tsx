@@ -15,12 +15,13 @@
   - The bottom fixed bar displays high-level totals and STREAM market cap.
 */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { useLiveTokens } from "../hooks/useLiveTokens";
 import { useTokenMetadata } from "../hooks/useTokenMetadata";
-import { formatTimeAgo, formatUpdatedAgo, formatNumberCompact } from "../utils/format";
+import { formatTimeAgo, formatUpdatedAgo } from "../utils/format";
 import { StreamCard } from "../components/StreamCard";
 import { FiltersModal, type FiltersState } from "../components/FiltersModal";
+import { ExploreFooter } from "../components/ExploreFooter";
 import { usePumpFunMultiChat } from "../hooks/usePumpFunMultiChat";
 import { useGmgnTokenStat } from "../hooks/useGmgnTokenStat";
 import { TrendingScorer, type StreamSnapshot, type StreamScore } from "../utils/streamScoring";
@@ -66,33 +67,6 @@ const ExploreInner = () => {
     if (raw <= 8) return raw - 2;
     return raw - 8;
   };
-
-  // STREAM token (Pump.fun) contract address
-  const STREAM_CA = "2EYvskXTncMS11vejJcWHh8fPaCFy6bzDcVnmofEpump";
-  const [streamCaCopied, setStreamCaCopied] = useState(false);
-  const copyStreamCA = async () => {
-    navigator.clipboard.writeText(STREAM_CA).then(() => {
-      setStreamCaCopied(true);
-      setTimeout(() => setStreamCaCopied(false), 1000);
-    });
-  };
-
-  // STREAM market cap query (refresh every 5 minutes)
-  const streamMcQuery = useQuery({
-    queryKey: ["stream-mc", STREAM_CA],
-    queryFn: async () => {
-      const res = await fetch(`${API_URL}/token-info/stream/market-cap`, {
-        headers: { accept: "application/json" },
-      });
-      if (!res.ok) throw new Error("Failed to fetch STREAM coin data");
-      const data: any = await res.json();
-      const mc: number = typeof data?.marketCap === "number" ? data.marketCap : 0;
-      return { marketCapUsd: mc } as const;
-    },
-    refetchInterval: 300_000,
-    staleTime: 300_000,
-    refetchOnWindowFocus: false,
-  });
 
   // Pull social links from LIVE fetch (shape normalization)
   const getSocialLinks = (coin: any): { website?: string; x?: string; telegram?: string } => {
@@ -812,77 +786,13 @@ const ExploreInner = () => {
       </div>
 
       {/* Fixed bottom bar (Explore page only) */}
-      <div
-        className="fixed inset-x-0 bottom-0 z-50 w-full border-t border-white/10 bg-black/70 backdrop-blur
-          supports-[backdrop-filter]:bg-black/50"
-      >
-        <div className="grid h-12 w-full grid-cols-3 items-center px-4">
-          {/* Left: STREAM + market cap (with grey outline) */}
-          <div className="flex min-w-0 items-center justify-start gap-3">
-            <span className="text-xs font-semibold text-white">$STREAM</span>
-            {streamMcQuery.isLoading ? (
-              <span className="text-sm text-gray-400">Loading MC…</span>
-            ) : streamMcQuery.isError ? (
-              <span className="text-sm text-red-400">MC unavailable</span>
-            ) : (
-              <div className="flex items-center gap-2">
-                <span className="truncate rounded-md border border-white/20 px-2 py-0.5 text-xs text-white">
-                  MC {formatNumberCompact(streamMcQuery.data?.marketCapUsd ?? 0, 1)}
-                </span>
-                <button
-                  onClick={copyStreamCA}
-                  title="Copy CA"
-                  aria-label="Copy STREAM contract address"
-                  className="inline-flex h-5 items-center justify-center p-1 font-mono text-[10px] text-white
-                    hover:text-white/90"
-                >
-                  {streamCaCopied ? (
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 20 20"
-                      className="h-3.5 w-3.5 text-emerald-300"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <title>Copied</title>
-                      <path d="M5 10l3 3 7-7" />
-                    </svg>
-                  ) : (
-                    "CA"
-                  )}
-                </button>
-              </div>
-            )}
-          </div>
-          {/* Center: perfectly centered totals with dividers */}
-          <div className="col-start-2 flex min-w-0 items-center justify-center gap-4">
-            <div className="flex items-center gap-2">
-              <span className="text-xs uppercase tracking-wide text-gray-400">Active Streams</span>
-              <span className="text-sm font-semibold text-white">{aggregatedLiveCoins.length}</span>
-              {streamsTrend !== 0 && (
-                <span className={streamsTrend > 0 ? "ml-1 text-emerald-400" : "ml-1 text-rose-400"}>
-                  {streamsTrend > 0 ? "↑" : "↓"}
-                </span>
-              )}
-            </div>
-            <div className="h-5 w-px bg-white/10" />
-            <div className="flex items-center gap-2">
-              <span className="text-xs uppercase tracking-wide text-gray-400">Total Viewers</span>
-              <span className="text-sm font-semibold text-white">{formatNumberCompact(totalsNow.totalViewers, 1)}</span>
-              {viewersTrend !== 0 && (
-                <span className={viewersTrend > 0 ? "ml-1 text-emerald-400" : "ml-1 text-rose-400"}>
-                  {viewersTrend > 0 ? "↑" : "↓"}
-                </span>
-              )}
-            </div>
-          </div>
-          {/* Right: empty to keep center perfectly centered */}
-          <div />
-        </div>
-      </div>
+      <ExploreFooter
+        activeStreams={aggregatedLiveCoins.length}
+        streamsTrend={streamsTrend}
+        totalViewers={totalsNow.totalViewers}
+        viewersTrend={viewersTrend}
+      />
+
       {/* Filters modal */}
       <FiltersModal
         open={filtersOpen}
