@@ -81,12 +81,12 @@ const ExploreInner = () => {
   const streamMcQuery = useQuery({
     queryKey: ["stream-mc", STREAM_CA],
     queryFn: async () => {
-      const res = await fetch(`${API_URL}/token-info/by-mint/${STREAM_CA}`, {
+      const res = await fetch(`${API_URL}/token-info/stream/market-cap`, {
         headers: { accept: "application/json" },
       });
       if (!res.ok) throw new Error("Failed to fetch STREAM coin data");
       const data: any = await res.json();
-      const mc: number = typeof data?.usd_market_cap === "number" ? data.usd_market_cap : 0;
+      const mc: number = typeof data?.marketCap === "number" ? data.marketCap : 0;
       return { marketCapUsd: mc } as const;
     },
     refetchInterval: 300_000,

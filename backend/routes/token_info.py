@@ -2,9 +2,10 @@ import logging
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from ..services.dexscreener_api import get_dexscreener_market_cap
 from ..services.pump_api import (
     get_clips_count,
     get_live_tokens,
@@ -77,6 +78,18 @@ async def get_livestream_meta_route(mint_address: str) -> Any:
     Fetches livestream metadata from pump.fun API.
     """
     return await get_livestream_meta(mint_address)
+
+
+@router.get("/stream/market-cap", response_model=Any)
+async def get_stream_market_cap() -> Any:
+    """
+    Fetches STREAM token market cap from dexscreener.
+    """
+    stream_token_address = "2EYvskXTncMS11vejJcWHh8fPaCFy6bzDcVnmofEpump"
+    market_cap = await get_dexscreener_market_cap(stream_token_address)
+    if market_cap is None:
+        raise HTTPException(status_code=404, detail="Market cap not found for STREAM token.")
+    return {"marketCap": market_cap}
 
 
 @router.get("/token-supply/{token_address}", response_model=Any)

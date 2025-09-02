@@ -27,7 +27,7 @@ async def get_pump_token_info(mint_address: str) -> Any:
             raise HTTPException(status_code=e.response.status_code, detail=e.response.text) from e
 
         except httpx.RequestError as e:
-            logger.error(f"An error occurred while requesting pump.fun API for {mint_address}: {e}")
+            logger.error(f"An error occurred while requesting pump.fun API for {mint_address}: {repr(e)}")
             raise HTTPException(status_code=500, detail=f"An error occurred while requesting {e.request.url!r}.") from e
 
 
@@ -53,7 +53,7 @@ async def get_live_tokens(offset: int = 0) -> Any:
             logger.error(f"pump.fun API returned error for live tokens: {e.response.status_code}")
             raise HTTPException(status_code=e.response.status_code, detail=e.response.text) from e
         except httpx.RequestError as e:
-            logger.error(f"An error occurred while requesting live tokens from pump.fun API: {e}")
+            logger.error(f"An error occurred while requesting live tokens from pump.fun API: {repr(e)}")
             raise HTTPException(status_code=500, detail=f"An error occurred while requesting {e.request.url!r}.") from e
 
 
@@ -70,7 +70,7 @@ async def get_pump_user_info(wallet_address: str) -> Any:
             logger.error(f"pump.fun API returned error for {wallet_address}: {e.response.status_code}")
             raise HTTPException(status_code=e.response.status_code, detail=e.response.text) from e
         except httpx.RequestError as e:
-            logger.error(f"An error occurred while requesting pump.fun API for {wallet_address}: {e}")
+            logger.error(f"An error occurred while requesting pump.fun API for {wallet_address}: {repr(e)}")
             raise HTTPException(status_code=500, detail=f"An error occurred while requesting {e.request.url!r}.") from e
 
         try:
@@ -94,7 +94,7 @@ async def get_clips_count(mint_address: str) -> Any:
             logger.error(f"pump.fun API returned error for clips count on {mint_address}: {e.response.status_code}")
             raise HTTPException(status_code=e.response.status_code, detail=e.response.text) from e
         except httpx.RequestError as e:
-            logger.error(f"An error occurred while requesting pump.fun API for clips count on {mint_address}: {e}")
+            logger.error(f"An error occurred while requesting pump.fun API for clips count on {mint_address}: {repr(e)}")
             raise HTTPException(status_code=500, detail=f"An error occurred while requesting {e.request.url!r}.") from e
 
         try:
@@ -119,7 +119,7 @@ async def get_livestream_meta(mint_address: str) -> Any:
             logger.error(f"pump.fun API returned error for livestream meta on {mint_address}: {e.response.status_code}")
             raise HTTPException(status_code=e.response.status_code, detail=e.response.text) from e
         except httpx.RequestError as e:
-            logger.error(f"An error occurred while requesting pump.fun API for livestream meta on {mint_address}: {e}")
+            logger.error(f"An error occurred while requesting pump.fun API for livestream meta on {mint_address}: {repr(e)}")
             raise HTTPException(status_code=500, detail=f"An error occurred while requesting {e.request.url!r}.") from e
 
         try:
