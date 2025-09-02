@@ -169,7 +169,7 @@ export const BurnGoals = () => {
     setInitialAmountBurnedHelpText("Fetching current burn amount...");
 
     try {
-      const response = await fetch(`https://api.streamdotfun.com/v1/token-info/token-supply/${tokenAddress}`);
+      const response = await fetch(`https://api.streamdotfun.com/v1/v1/token-info/token-supply/${tokenAddress}`);
       const data = await response.json();
       if (response.ok && data.result && data.result.value && typeof data.result.value.uiAmountString !== "undefined") {
         const currentSupply = parseFloat(data.result.value.uiAmountString);
