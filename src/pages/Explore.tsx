@@ -302,20 +302,11 @@ const ExploreInner = () => {
     newClipsQueries.forEach((q) => {
       if (q.isSuccess && q.data) {
         const { mint, data } = q.data as any;
-        let total: number | undefined;
-        // New endpoint prefers the `visible` field
-        if (typeof data?.visible === "number") total = data.visible;
-        else if (typeof data?.counts?.visible === "number") total = data.counts.visible;
-        if (typeof data?.counts?.total === "number") total = data.counts.total;
-        else if (typeof data?.count?.total === "number") total = data.count.total;
-        else if (typeof data?.total === "number") total = data.total;
-        else if (typeof data?.count === "number") total = data.count;
-        else if (Array.isArray(data?.clips) && typeof data?.pagination?.total === "number")
-          total = data.pagination.total;
-        else if (Array.isArray(data)) total = data.length;
-        if (typeof total === "number") updates[mint] = { count: total, lastStart: currentStartByMint[mint] };
+        const total = typeof data?.visible === "number" ? data.visible : 0;
+        updates[mint] = { count: total, lastStart: currentStartByMint[mint] };
       }
     });
+
     if (Object.keys(updates).length) {
       setClipCounts((prev) => ({ ...prev, ...updates }));
     }
