@@ -24,7 +24,7 @@ export const DonationWidget = () => {
 
   const { token, relayUrl, colorPreset, applyBackgroundOpacity } = useMemo(() => {
     const token = searchParams.get("token");
-    let relayUrl = searchParams.get("relayUrl") || "wss://api.streamdotfun.com/v1";
+    let relayUrl = searchParams.get("relayUrl") || "wss://api.streamdotfun.com/v1/v1";
     if (relayUrl.startsWith("http")) {
       relayUrl = relayUrl.replace(/^http/, "ws");
     }

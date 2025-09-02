@@ -152,7 +152,7 @@
       // --- WebSocket and URL Params ---
       const params = new URLSearchParams(window.location.search);
       const token = params.get("token");
-      let relayUrl = params.get("relayUrl") || "wss://api.streamdotfun.com/v1";
+      let relayUrl = params.get("relayUrl") || "wss://api.streamdotfun.com/v1/v1";
       const colorPresetQuery = params.get("colorPreset") || "light";
       const activeColorPreset = colorPresets.find((p) => p.id === colorPresetQuery) || colorPresets[2];
 

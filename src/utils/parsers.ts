@@ -136,7 +136,7 @@ export const parseChatWidgetConfig = (
     return { error: true, config: null };
   }
 
-  const relayUrl = searchParams.get("relayUrl") || "wss://api.streamdotfun.com/v1";
+  const relayUrl = searchParams.get("relayUrl") || "wss://api.streamdotfun.com/v1/v1";
 
   const blacklistParam = searchParams.get("blacklist");
   const blacklist = blacklistParam ? blacklistParam.toLowerCase().split(",") : [];

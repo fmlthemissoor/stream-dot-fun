@@ -5,7 +5,6 @@
   outlined verification badge to the left. Keeps single-line layout
   and supports a surrounding tooltip in parent when needed.
 */
-import React from "react";
 
 export function HandleWithBadge({
   handle,
