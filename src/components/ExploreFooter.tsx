@@ -59,7 +59,7 @@ export const ExploreFooter = ({ activeStreams, streamsTrend, totalViewers, viewe
           <div className="h-5 w-px bg-white/10" />
           <div className="flex items-center gap-3">
             <span className="text-xs uppercase tracking-wide text-gray-400">Total Viewers</span>
-            <span className="text-sm font-semibold text-white">{formatNumberCompact(totalViewers, 1)}</span>
+            <span className="text-sm font-semibold text-white">{totalViewers}</span>
             {viewersTrend !== 0 && (
               <span className={viewersTrend > 0 ? "ml-1 text-emerald-400" : "ml-1 text-rose-400"}>
                 {viewersTrend > 0 ? "↑" : "↓"}

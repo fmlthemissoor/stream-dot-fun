@@ -56,18 +56,6 @@ const ExploreInner = () => {
     return firstWord.slice(0, 3);
   };
 
-  // Adjust viewer counts to align with what we display on cards (UI parity)
-  // Logic:
-  // • If <2 actual participants → show 0  (likely just the system bot)
-  // • If 2–8 participants       → subtract 2 (keep small streams more accurate)
-  // • If ≥9 participants        → subtract 9 (remove system joins + our own viewer)
-  const adjustedViewers = (n?: number) => {
-    const raw = n ?? 0;
-    if (raw < 2) return 0;
-    if (raw <= 8) return raw - 2;
-    return raw - 8;
-  };
-
   // Pull social links from LIVE fetch (shape normalization)
   const getSocialLinks = (coin: any): { website?: string; x?: string; telegram?: string } => {
     return {
@@ -312,10 +300,7 @@ const ExploreInner = () => {
   // Current totals from aggregated data
   const totalsNow = useMemo(() => {
     const activeStreams = aggregatedLiveCoins.length;
-    const totalViewers = aggregatedLiveCoins.reduce(
-      (sum: number, c: any) => sum + adjustedViewers(c?.num_participants),
-      0,
-    );
+    const totalViewers = aggregatedLiveCoins.reduce((sum: number, c: any) => sum + (c.num_participants ?? 0), 0);
     return { activeStreams, totalViewers } as const;
   }, [aggregatedLiveCoins]);
 
@@ -441,7 +426,7 @@ const ExploreInner = () => {
                   const followers = fromUser?.followers ?? 0;
                   const socials = getSocialLinks(s as any);
                   const comp = scoreDetails[key]?.components;
-                  const viewersAdj = adjustedViewers(s.num_participants);
+                  const viewersAdj = s.num_participants ?? 0;
                   const viewersTrend = comp?.viewerGrowth ?? 0;
                   const msgs5m = getCount5m ? getCount5m(key) : Math.max(0, Math.round((comp?.mpm ?? 0) * 5));
                   const msgsTrend = comp?.mpmGrowth ?? 0;
@@ -662,7 +647,7 @@ const ExploreInner = () => {
                     case "trending":
                       return scoreDetails[addr]?.score ?? 0;
                     case "viewers":
-                      return adjustedViewers(stream?.num_participants);
+                      return stream?.num_participants ?? 0;
                     case "mc":
                       return stream?.usd_market_cap ?? 0;
                     case "msgs5m":
@@ -699,7 +684,7 @@ const ExploreInner = () => {
                 const followers = fromUser?.followers ?? 0;
                 const socials = getSocialLinks(s as any);
                 const comp = scoreDetails[key]?.components;
-                const viewersAdj = adjustedViewers(s.num_participants);
+                const viewersAdj = s.num_participants ?? 0;
                 const viewersTrend = comp?.viewerGrowth ?? 0;
                 const msgs5m = getCount5m ? getCount5m(key) : Math.max(0, Math.round((comp?.mpm ?? 0) * 5));
                 const msgsTrend = comp?.mpmGrowth ?? 0;
