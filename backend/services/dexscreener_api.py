@@ -2,10 +2,12 @@ import json
 import logging
 
 import httpx
+from async_lru import alru_cache
 
 logger = logging.getLogger(__name__)
 
 
+@alru_cache(ttl=60 * 5)
 async def get_dexscreener_market_cap(mint_address: str) -> float | None:
     """
     Fetches token market cap from dexscreener API.

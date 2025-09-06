@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import axios from "axios";
 
 /**
  * useGmgnTokenStat
@@ -36,7 +35,7 @@ export function useGmgnTokenStat(addresses: string[]) {
 
   const isAbortError = (err: unknown) => {
     const anyErr = err as any;
-    return axios.isCancel(err) || anyErr?.name === "AbortError" || anyErr?.code === 20;
+    return anyErr?.name === "AbortError" || anyErr?.code === 20;
   };
 
   // Track which addresses were successfully seeded from Dexscreener to avoid re-fetch loops
@@ -77,13 +76,13 @@ export function useGmgnTokenStat(addresses: string[]) {
     const fetchBatch = async (batch: string[]) => {
       if (batch.length === 0) return;
       const url = `https://api.dexscreener.com/tokens/v1/solana/${batch.join(",")}`;
-      // axios throws for non-2xx responses by default, so we don't need to check res.ok
-      const response = await axios.get(url, {
+      const res = await fetch(url, {
+        method: "GET",
         headers: { accept: "application/json" },
         signal: controller.signal,
       });
-
-      const arr = response.data as any[];
+      if (!res.ok) throw new Error(`Dexscreener tokens fetch failed: ${res.status}`);
+      const arr = (await res.json()) as any[];
       if (!Array.isArray(arr)) return;
 
       // Reduce per baseToken.address; prefer the entry with max volume.h1
