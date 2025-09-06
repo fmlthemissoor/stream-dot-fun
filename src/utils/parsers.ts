@@ -1,3 +1,4 @@
+import { API_URL } from "../constants/api";
 import { audioPresets, type AudioPresetName } from "../constants/audio";
 import { buyBotColorPresets, marketCapColorPresets, type ColorPresetName } from "../constants/color";
 import { GIF_URL_SET } from "../constants/gifs";
@@ -136,7 +137,7 @@ export const parseChatWidgetConfig = (
     return { error: true, config: null };
   }
 
-  const relayUrl = searchParams.get("relayUrl") || "wss://api.streamdotfun.com/v1/v1";
+  const relayUrl = searchParams.get("relayUrl") || API_URL.replace("http", "ws");
 
   const blacklistParam = searchParams.get("blacklist");
   const blacklist = blacklistParam ? blacklistParam.toLowerCase().split(",") : [];

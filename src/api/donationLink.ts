@@ -1,6 +1,5 @@
-import axios from "axios";
-import { getAuthHeaders, handleApiError } from "../utils/api";
-import { API_URL } from "../constants/api";
+import { AxiosError } from "axios";
+import apiClient from "./client";
 
 export interface DonationLinkData {
   link_name: string;
@@ -20,28 +19,16 @@ export interface DonationLinkUpdateData {
  * Creates a new donation link.
  */
 export const createDonationLink = async (data: DonationLinkData) => {
-  try {
-    const response = await axios.post(`${API_URL}/donation-links/`, data, {
-      headers: getAuthHeaders(),
-    });
-    return response.data;
-  } catch (error) {
-    handleApiError(error);
-  }
+  const response = await apiClient.post("/donation-links/", data);
+  return response.data;
 };
 
 /**
  * Updates the link name for an existing donation link.
  */
 export const updateDonationLink = async (tokenMint: string, data: DonationLinkUpdateData) => {
-  try {
-    const response = await axios.patch(`${API_URL}/donation-links/${tokenMint}`, data, {
-      headers: getAuthHeaders(),
-    });
-    return response.data;
-  } catch (error) {
-    handleApiError(error);
-  }
+  const response = await apiClient.patch(`/donation-links/${tokenMint}`, data);
+  return response.data;
 };
 
 /**
@@ -49,14 +36,14 @@ export const updateDonationLink = async (tokenMint: string, data: DonationLinkUp
  */
 export const getDonationLinkByName = async (linkName: string): Promise<DonationLinkData | null> => {
   try {
-    const response = await axios.get(`${API_URL}/donation-links/${linkName}`);
+    const response = await apiClient.get<DonationLinkData>(`/donation-links/${linkName}`);
     return response.data;
   } catch (error) {
-    if (axios.isAxiosError(error) && error.response?.status === 404) {
+    if (error instanceof AxiosError && error.response?.status === 404) {
       return null;
     }
-    handleApiError(error);
-    return null; // Should not be reached
+    // Re-throw other errors to be handled by the interceptor or caller
+    throw error;
   }
 };
 
@@ -65,14 +52,13 @@ export const getDonationLinkByName = async (linkName: string): Promise<DonationL
  */
 export const getDonationLinkByMint = async (tokenMint: string): Promise<DonationLinkData | null> => {
   try {
-    const response = await axios.get(`${API_URL}/donation-links/by-mint/${tokenMint}`);
+    const response = await apiClient.get<DonationLinkData>(`/donation-links/by-mint/${tokenMint}`);
     return response.data;
   } catch (error) {
-    if (axios.isAxiosError(error) && error.response?.status === 404) {
+    if (error instanceof AxiosError && error.response?.status === 404) {
       return null;
     }
-    handleApiError(error);
-    return null; // Should not be reached
+    throw error;
   }
 };
 
@@ -80,25 +66,14 @@ export const getDonationLinkByMint = async (tokenMint: string): Promise<Donation
  * Fetches all donation links created by a specific wallet.
  */
 export const getDonationLinksByWallet = async (walletAddress: string): Promise<DonationLinkData[]> => {
-  try {
-    const response = await axios.get(`${API_URL}/donation-links/by-wallet/${walletAddress}`);
-    return response.data;
-  } catch (error) {
-    handleApiError(error);
-    return []; // Return empty array on error
-  }
+  const response = await apiClient.get(`/donation-links/by-wallet/${walletAddress}`);
+  return response.data;
 };
 
 /**
  * Checks if a donation link name is already taken.
  */
 export const checkLinkNameAvailability = async (linkName: string): Promise<{ exists: boolean }> => {
-  try {
-    const response = await axios.get(`${API_URL}/donation-links/check-link/${linkName}`);
-    return response.data;
-  } catch (error) {
-    handleApiError(error);
-    // This part should not be reached if handleApiError throws, but needed for type safety
-    return { exists: true }; // Assume exists on error to be safe
-  }
+  const response = await apiClient.get(`/donation-links/check-link/${linkName}`);
+  return response.data;
 };

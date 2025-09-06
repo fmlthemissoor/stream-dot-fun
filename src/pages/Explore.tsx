@@ -26,7 +26,7 @@ import { usePumpFunMultiChat } from "../hooks/usePumpFunMultiChat";
 import { useGmgnTokenStat } from "../hooks/useGmgnTokenStat";
 import { TrendingScorer, type StreamSnapshot, type StreamScore } from "../utils/streamScoring";
 import { verifiedTokens } from "../constants/verifiedTokens";
-import { API_URL } from "../constants/api";
+import apiClient from "../api/client";
 
 // Live token shape returned by Pump.fun (subset used by this page)
 interface LiveCoin {
@@ -190,9 +190,8 @@ const ExploreInner = () => {
     queries: uniqueWallets.map((wallet) => ({
       queryKey: ["pump-user", wallet],
       queryFn: async () => {
-        const res = await fetch(`${API_URL}/token-info/user-profile/${wallet}`);
-        if (!res.ok) throw new Error("failed to fetch pump user");
-        return res.json();
+        const response = await apiClient.get(`/token-info/user-profile/${wallet}`);
+        return response.data;
       },
       staleTime: Infinity,
       gcTime: 10 * 60_000,
@@ -246,11 +245,9 @@ const ExploreInner = () => {
     queries: mintsNeedingClips.map((mint) => ({
       queryKey: ["clips-count", mint],
       queryFn: async () => {
-        const url = `${API_URL}/token-info/clips-count/${encodeURIComponent(mint)}`;
-        const res = await fetch(url, { credentials: "omit" });
-        if (!res.ok) throw new Error("failed to fetch clips count");
-        const data = await res.json();
-        return { mint, data };
+        const url = `/token-info/clips-count/${encodeURIComponent(mint)}`;
+        const response = await apiClient.get(url);
+        return { mint, data: response.data };
       },
       enabled: Boolean(mint),
       staleTime: Infinity,

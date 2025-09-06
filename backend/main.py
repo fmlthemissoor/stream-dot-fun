@@ -94,8 +94,9 @@ app = FastAPI(lifespan=lifespan)
 
 # Mount the sub-apps. The most specific path comes first.
 # The WebSocket app is now completely separate from the API's CORS middleware.
-app.mount("/v1/multi-chat", multi_chat_manager.app)
-app.mount("/v1", api_app)
+# Traefik will handle the public-facing '/v1' prefix, so the sub-apps are mounted at the root.
+app.mount("/multi-chat", multi_chat_manager.app)
+app.mount("/", api_app)
 
 
 # --- Exception Handlers and Health Check (on the top-level app) ---

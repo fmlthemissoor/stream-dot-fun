@@ -1,6 +1,5 @@
 import axios from "axios";
-
-import { API_URL } from "../constants/api";
+import apiClient from "./client";
 
 export interface Asset {
   id: string;
@@ -90,39 +89,18 @@ export const getAssetsByCreator = async (creatorAddress: string): Promise<Asset[
 
 // TODO: add caching?
 export const getOldAssetsByCreator = async (walletAddress: string): Promise<Asset[]> => {
-  const url = `${API_URL}/token-info/by-wallet/${walletAddress}`;
   console.log(`Fetching token info from the backend for wallet address ${walletAddress}`);
 
-  try {
-    const response = await axios.get(url);
-
-    return response.data.data.tokens.map((token: any) => ({
-      id: token.token_address,
-      name: token.symbol,
-    }));
-  } catch (error) {
-    if (axios.isAxiosError(error) && error.response) {
-      console.error("Backend proxy API Error:", error.response.data);
-      throw error.response.data;
-    }
-    console.error("An unexpected error occurred while fetching from backend proxy API.", error);
-    throw new Error("Failed to fetch assets from backend proxy API.");
-  }
+  const response = await apiClient.get(`/token-info/by-wallet/${walletAddress}`);
+  return response.data.data.tokens.map((token: any) => ({
+    id: token.token_address,
+    name: token.symbol,
+  }));
 };
 
 export const getPumpTokenInfo = async (mintAddress: string): Promise<any> => {
-  const url = `${API_URL}/token-info/by-mint/${mintAddress}`;
   console.log(`Fetching pump.fun token info from the backend for mint address ${mintAddress}`);
 
-  try {
-    const response = await axios.get(url);
-    return response.data;
-  } catch (error) {
-    if (axios.isAxiosError(error) && error.response) {
-      console.error("Backend proxy API Error fetching pump.fun data:", error.response.data);
-      throw error.response.data;
-    }
-    console.error("An unexpected error occurred while fetching pump.fun data from backend proxy API.", error);
-    throw new Error("Failed to fetch pump.fun data from backend proxy API.");
-  }
+  const response = await apiClient.get(`/token-info/by-mint/${mintAddress}`);
+  return response.data;
 };

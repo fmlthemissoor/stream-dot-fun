@@ -1,16 +1,12 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-
-import { API_URL } from "../constants/api";
+import apiClient from "../api/client";
 
 export function useLiveTokens() {
   return useInfiniteQuery({
     queryKey: ["live-coins"],
     queryFn: async ({ pageParam = 0 }) => {
-      const res = await fetch(`${API_URL}/token-info/live-tokens?offset=${pageParam}`, {
-        headers: { accept: "application/json" },
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
+      const response = await apiClient.get(`/token-info/live-tokens?offset=${pageParam}`);
+      const json = response.data;
       const batch: any[] = Array.isArray(json) ? json : json.coins || [];
       return {
         batch,

@@ -1,7 +1,6 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 
 import "./App.css";
-import { BetaAuthWall } from "./components/auth/BetaAuthWall";
 import { SolanaWalletProvider } from "./components/wallet/SolanaWalletProvider";
 import { WithNavbar } from "./components/WithNavbar";
 import { WithConfigureLayout } from "./components/WithConfigureLayout";
@@ -38,14 +37,7 @@ const AppContent = () => {
           <Route path="/configure/chat" element={<Chat />} />
           <Route path="/configure/burn" element={<BurnGoals />} />
           <Route path="/configure/subathon" element={<Subathon />} />
-          <Route
-            path="/configure/donations"
-            element={
-              <BetaAuthWall>
-                <ConfigureDonateMe />
-              </BetaAuthWall>
-            }
-          />
+          <Route path="/configure/donations" element={<ConfigureDonateMe />} />
           <Route path="/donate-me" element={<DonateMe />} />
           <Route path="/donate-me/:linkName" element={<DonateMe />} />
         </Route>

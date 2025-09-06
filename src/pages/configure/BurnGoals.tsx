@@ -5,6 +5,7 @@ import { WidgetUrlSection } from "../../components/configure/WidgetUrlSection";
 import { TokenBurnColorPresetName, tokenBurnColorPresets } from "../../constants/color";
 import { formatNumber } from "../../utils/currency";
 import { checkboxCheckedSvg, checkboxEmptySvg } from "../../constants/svg";
+import apiClient from "../../api/client";
 
 const tokenBurnColorPresetOptions = Object.entries(tokenBurnColorPresets).map(([id, preset]) => ({
   id: id as TokenBurnColorPresetName,
@@ -169,9 +170,9 @@ export const BurnGoals = () => {
     setInitialAmountBurnedHelpText("Fetching current burn amount...");
 
     try {
-      const response = await fetch(`https://api.streamdotfun.com/v1/v1/token-info/token-supply/${tokenAddress}`);
-      const data = await response.json();
-      if (response.ok && data.result && data.result.value && typeof data.result.value.uiAmountString !== "undefined") {
+      const response = await apiClient.get(`/token-info/token-supply/${tokenAddress}`);
+      const data = response.data;
+      if (data.result && data.result.value && typeof data.result.value.uiAmountString !== "undefined") {
         const currentSupply = parseFloat(data.result.value.uiAmountString);
         const initialSupply = 1_000_000_000;
         const currentBurnAmount = initialSupply - currentSupply;

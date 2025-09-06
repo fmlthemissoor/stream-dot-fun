@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import axios from "axios";
 
 /**
  * useGmgnTokenStat
@@ -7,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
  * subscribing to multiple Solana token addresses. Exposes a stable map of
  * stats keyed by mint address with the fields of interest: v5m, v1h, v24h.
  *
-  * Also seeds initial stats by fetching Dexscreener tokens API on load
+ * Also seeds initial stats by fetching Dexscreener tokens API on load
  * to avoid waiting for the first GMGN WS message. GMGN updates will
  * override these seeded values when they arrive.
  */
@@ -35,7 +36,7 @@ export function useGmgnTokenStat(addresses: string[]) {
 
   const isAbortError = (err: unknown) => {
     const anyErr = err as any;
-    return anyErr?.name === "AbortError" || anyErr?.code === 20;
+    return axios.isCancel(err) || anyErr?.name === "AbortError" || anyErr?.code === 20;
   };
 
   // Track which addresses were successfully seeded from Dexscreener to avoid re-fetch loops
@@ -60,7 +61,8 @@ export function useGmgnTokenStat(addresses: string[]) {
     // Only seed addresses without any stats yet and not already seeded
     const pending = desired.filter((addr) => {
       const existing = statsByAddress[addr];
-      const hasStats = existing && (existing.v5m !== undefined || existing.v1h !== undefined || existing.v24h !== undefined);
+      const hasStats =
+        existing && (existing.v5m !== undefined || existing.v1h !== undefined || existing.v24h !== undefined);
       const wasSeeded = seededFromDexRef.current.has(addr);
       return !hasStats && !wasSeeded;
     });
@@ -75,13 +77,13 @@ export function useGmgnTokenStat(addresses: string[]) {
     const fetchBatch = async (batch: string[]) => {
       if (batch.length === 0) return;
       const url = `https://api.dexscreener.com/tokens/v1/solana/${batch.join(",")}`;
-      const res = await fetch(url, {
-        method: "GET",
+      // axios throws for non-2xx responses by default, so we don't need to check res.ok
+      const response = await axios.get(url, {
         headers: { accept: "application/json" },
         signal: controller.signal,
       });
-      if (!res.ok) throw new Error(`Dexscreener tokens fetch failed: ${res.status}`);
-      const arr = (await res.json()) as any[];
+
+      const arr = response.data as any[];
       if (!Array.isArray(arr)) return;
 
       // Reduce per baseToken.address; prefer the entry with max volume.h1

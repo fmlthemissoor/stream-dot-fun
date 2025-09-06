@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { formatNumberCompact } from "../utils/format";
-import { API_URL } from "../constants/api";
+import apiClient from "../api/client";
 
 interface ExploreFooterProps {
   activeStreams: number;
@@ -23,13 +23,9 @@ export const ExploreFooter = ({ activeStreams, streamsTrend, totalViewers, viewe
   const streamMcQuery: UseQueryResult<{ marketCapUsd: number }, Error> = useQuery({
     queryKey: ["stream-mc", STREAM_CA],
     queryFn: async () => {
-      const res = await fetch(`${API_URL}/token-info/stream/market-cap`, {
-        headers: { accept: "application/json" },
-      });
-      if (!res.ok) throw new Error("Failed to fetch STREAM coin data");
-      const data: any = await res.json();
-      const mc: number = typeof data?.marketCap === "number" ? data.marketCap : 0;
-      return { marketCapUsd: mc } as const;
+      const response = await apiClient.get<{ marketCap: number }>("/token-info/stream/market-cap");
+      const mc: number = response.data?.marketCap ?? 0;
+      return { marketCapUsd: mc };
     },
     refetchInterval: 300_000,
     staleTime: 300_000,
