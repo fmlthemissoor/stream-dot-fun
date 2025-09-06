@@ -293,11 +293,7 @@ export const ConfigureDonateMe = () => {
       console.error("Failed to save donation link:", error);
       let errorMessage = "An unexpected error occurred during save.";
       if (error?.message) {
-        if (error.message.includes("not enabled for this token during the beta period")) {
-          errorMessage = "This token is not whitelisted for the beta. Please contact support.";
-        } else {
-          errorMessage = error.message;
-        }
+        errorMessage = error.message;
       }
       setSaveError(errorMessage);
       return false;
@@ -420,7 +416,8 @@ export const ConfigureDonateMe = () => {
                   placeholder-config-placeholder-text disabled:cursor-default disabled:border-config-input-border
                   disabled:bg-gray-700/50 disabled:text-gray-400 disabled:placeholder-gray-500"
                 value={devWallet}
-                disabled
+                onChange={(e) => setDevWallet(e.target.value)}
+                // disabled
               />
             </div>
 

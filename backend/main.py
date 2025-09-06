@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from httpx import AsyncClient
 
-from .routes import auth, chat, donation, donation_link, token_info
+from .routes import chat, donation, donation_link, token_info
 from .services.multi_chat_connection_manager import manager as multi_chat_manager
 from .settings import get_settings
 
@@ -84,7 +84,6 @@ api_app.add_middleware(
 api_app.include_router(donation_link.router)
 api_app.include_router(token_info.router)
 api_app.include_router(donation.router)
-api_app.include_router(auth.router)
 api_app.include_router(chat.router)
 
 

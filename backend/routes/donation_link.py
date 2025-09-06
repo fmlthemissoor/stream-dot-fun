@@ -1,8 +1,9 @@
 import logging
 
 from fastapi import APIRouter, Depends
+from httpx import AsyncClient
 
-from ..dependencies import check_whitelisted_donation_link_token
+from ..dependencies import get_http_client
 from ..schemas.donation_link import DonationLinkCreate, DonationLinkUpdate
 from ..services.token_info import TokenInfoService, get_token_info_service
 from ..settings import get_settings
@@ -14,9 +15,12 @@ router = APIRouter(prefix="/donation-links", tags=["Donation Links"])
 logger = logging.getLogger(__name__)
 
 
-@router.post("/", response_model=DonationLinkCreate, dependencies=[Depends(check_whitelisted_donation_link_token)])
+@router.post("/", response_model=DonationLinkCreate)
 async def create_donation_link(
-    *, link_in: DonationLinkCreate, service: TokenInfoService = Depends(get_token_info_service)
+    *,
+    link_in: DonationLinkCreate,
+    service: TokenInfoService = Depends(get_token_info_service),
+    client: AsyncClient = Depends(get_http_client),
 ):
     """Create a new donation link."""
 
@@ -25,6 +29,7 @@ async def create_donation_link(
         streamer_wallet=link_in.streamer_wallet,
         streamer_token_mint=link_in.streamer_token_mint,
         streamer_token_name=link_in.streamer_token_name,
+        client=client,
         min_donation_amount=link_in.min_donation_amount,
     )
 

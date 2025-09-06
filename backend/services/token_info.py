@@ -8,6 +8,7 @@ import redis.asyncio as redis
 import tls_client
 from fastapi import Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
+from httpx import AsyncClient
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from ..constants.numeric import MIN_SOL_AMOUNT
@@ -173,6 +174,7 @@ class TokenInfoService:
         streamer_wallet: str,
         streamer_token_mint: str,
         streamer_token_name: str,
+        client: AsyncClient,
         min_donation_amount: float | None = None,
     ) -> TokenInfo:
         """Create a new token info entry if the link_name is not taken."""
@@ -185,7 +187,7 @@ class TokenInfoService:
 
         # Verify the streamer_wallet is the actual creator of the token
         try:
-            token_info = await get_pump_token_info(streamer_token_mint)
+            token_info = await get_pump_token_info(streamer_token_mint, client)
             if not isinstance(token_info, dict) or token_info.get("creator") != streamer_wallet:
                 raise HTTPException(
                     status_code=403,
