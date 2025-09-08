@@ -15,13 +15,14 @@ from ..constants.numeric import MIN_SOL_AMOUNT
 from ..db.session import get_async_session
 from ..models.token_info import TokenInfo
 from ..repositories.token_info import TokenInfoRepository
+from ..settings import get_settings
 from .pump_api import get_pump_token_info
 
 logger = logging.getLogger(__name__)
 
+settings = get_settings()
 
-REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
-redis_client = redis.from_url(REDIS_URL)
+redis_client = redis.from_url(settings.REDIS_URL)
 
 
 async def get_cf_cookies_from_redis() -> dict[str, str]:

@@ -1,7 +1,9 @@
+import json
 import logging
 from typing import Any
 
 import httpx
+import redis.asyncio as redis
 from fastapi import APIRouter, Depends, HTTPException
 from httpx import AsyncClient
 from pydantic import BaseModel
@@ -9,8 +11,14 @@ from pydantic import BaseModel
 from ..dependencies import get_http_client
 from ..services import dexscreener_api, pump_api
 from ..services.token_info import TokenInfoService, _get_created_tokens, get_token_info_service
+from ..settings import get_settings
 
 logger = logging.getLogger(__name__)
+
+settings = get_settings()
+
+redis_client = redis.from_url(settings.REDIS_URL)
+
 
 # TODO: clean up these routes
 router = APIRouter(prefix="/token-info", tags=["Token Info"])
@@ -44,11 +52,22 @@ async def get_token_info(mint_address: str, client: AsyncClient = Depends(get_ht
 
 
 @router.get("/live-tokens", response_model=Any)
-async def get_live_tokens(offset: int = 0, client: AsyncClient = Depends(get_http_client)) -> Any:
+async def get_live_tokens() -> Any:
     """
-    Fetches live tokens from pump.fun API.
+    Fetches the entire list of live tokens from Redis cache.
     """
-    return await pump_api.get_live_tokens(offset, client)
+    cache_key = "live_tokens"
+    try:
+        cached_tokens_json = await redis_client.get(cache_key)
+        if cached_tokens_json:
+            # Return the entire list of tokens
+            return json.loads(cached_tokens_json)
+        else:
+            logger.warning("Live tokens cache is empty.")
+            return []
+    except Exception as e:
+        logger.error(f"Error reading from Redis cache: {e}")
+        return []
 
 
 @router.get("/user-profile/{wallet_address}", response_model=Any)

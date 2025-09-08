@@ -122,14 +122,13 @@ const ExploreInner = () => {
   const [scoreDetails, setScoreDetails] = useState<Record<string, StreamScore>>({});
 
   // Join all live chats (single socket) – unique, stable-sorted room ids
-  const allRoomIds = useMemo(() => {
+  const liveMints = useMemo(() => {
     const ids = Array.from(new Set(streams.map((s) => (s.address || s.mint || "") as string).filter(Boolean)));
     ids.sort();
     return ids;
   }, [streams]);
 
   // Fetch per-mint livestream metadata (title, creator, started timestamp)
-  const liveMints = useMemo(() => allRoomIds, [allRoomIds]);
   const livestreamMetaQueries = useTokenMetadata(liveMints);
 
   // Gets stream start time, converts it and maps to that token's mint
@@ -230,7 +229,7 @@ const ExploreInner = () => {
     }, [liveMints, creatorWalletByMint, profileByWallet]);
 
   // Chat socket (multi-room): last message previews + exact 5m counts + smoothed MPM
-  const { lastMessages, isLoading: chatLoading, getMpm, getCount5m } = usePumpFunMultiChat(allRoomIds);
+  const { lastMessages, isLoading: chatLoading, getMpm, getCount5m } = usePumpFunMultiChat(liveMints);
 
   // clipCounts cache with restart-awareness (streamStartTimestamp)
   const [clipCounts, setClipCounts] = useState<Record<string, { count: number; lastStart: number | undefined }>>({});
@@ -286,20 +285,20 @@ const ExploreInner = () => {
   // GMGN WebSocket data for real-time volume updates
   const { statsByAddress: tokenStatMap } = useGmgnTokenStat(allLiveAddresses);
 
-  // Live list query (polling) + auto-load all pages once
+  // Live list query (polling)
   const liveQuery = useLiveTokens();
 
   // Aggregated live coins across all loaded pages (for totals)
-  const aggregatedLiveCoins: any[] = useMemo(() => {
-    return liveQuery.data ? (liveQuery.data.pages as any[]).flatMap((p: any) => p.batch) : [];
+  const liveCoins: any[] = useMemo(() => {
+    return liveQuery.data || [];
   }, [liveQuery.data]);
 
   // Current totals from aggregated data
   const totalsNow = useMemo(() => {
-    const activeStreams = aggregatedLiveCoins.length;
-    const totalViewers = aggregatedLiveCoins.reduce((sum: number, c: any) => sum + (c.num_participants ?? 0), 0);
+    const activeStreams = liveCoins.length;
+    const totalViewers = liveCoins.reduce((sum: number, c: any) => sum + (c.num_participants ?? 0), 0);
     return { activeStreams, totalViewers } as const;
-  }, [aggregatedLiveCoins]);
+  }, [liveCoins]);
 
   // Keep a rolling 70-minute history of totals for 1h trend comparison
   const totalsHistoryRef = useRef<{ ts: number; activeStreams: number; totalViewers: number }[]>([]);
@@ -336,18 +335,10 @@ const ExploreInner = () => {
     const sign = (n: number) => (n > 0 ? 1 : n < 0 ? -1 : 0);
     return { streamsTrend: sign(streamsDelta), viewersTrend: sign(viewersDelta) } as const;
   }, [totalsNow, liveQuery.dataUpdatedAt]);
-  useEffect(() => {
-    if (!liveQuery.data) return;
-    const pages = liveQuery.data.pages;
-    const last = pages[pages.length - 1];
-    if (last && last.nextOffset !== undefined && !liveQuery.isFetchingNextPage) {
-      void liveQuery.fetchNextPage();
-    }
-  }, [liveQuery.data, liveQuery.isFetchingNextPage]);
 
   // Update scorer with the latest snapshots and refresh UI state
   useEffect(() => {
-    const aggregated: any[] = liveQuery.data ? liveQuery.data.pages.flatMap((p: any) => p.batch) : [];
+    const aggregated: any[] = liveQuery.data || [];
     setIsLoading(liveQuery.status === "pending");
     if (aggregated.length === 0) return;
     const now = Date.now();
@@ -769,7 +760,7 @@ const ExploreInner = () => {
 
       {/* Fixed bottom bar (Explore page only) */}
       <ExploreFooter
-        activeStreams={aggregatedLiveCoins.length}
+        activeStreams={liveCoins.length}
         streamsTrend={streamsTrend}
         totalViewers={totalsNow.totalViewers}
         viewersTrend={viewersTrend}

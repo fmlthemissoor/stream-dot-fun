@@ -1,15 +1,18 @@
 import asyncio
 import json
 import logging
-import os
 import time
 
 import redis.asyncio as redis
 from playwright.async_api import async_playwright
 from playwright_stealth import Stealth
 
+from backend.settings import get_settings
+
 # Configure logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
+
+settings = get_settings()
 
 COOKIE_KEY = "cf_cookies"
 COOKIE_TTL_SECONDS = 60 * 60  # 1 hour
@@ -50,8 +53,7 @@ async def main():
     """
     Main worker loop to refresh and store Cloudflare cookies in Redis.
     """
-    redis_url = os.getenv("REDIS_URL", "redis://redis:6379/0")
-    redis_client = redis.from_url(redis_url)
+    redis_client = redis.from_url(settings.REDIS_URL)
 
     while True:
         try:

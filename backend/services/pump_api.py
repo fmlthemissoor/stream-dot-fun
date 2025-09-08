@@ -30,31 +30,6 @@ async def get_pump_token_info(mint_address: str, client: httpx.AsyncClient) -> A
         raise HTTPException(status_code=500, detail=f"An error occurred while requesting {e.request.url!r}.") from e
 
 
-async def get_live_tokens(offset: int, client: httpx.AsyncClient) -> Any:
-    """
-    Fetches live tokens from pump.fun API.
-    """
-    base_url = "https://frontend-api-v3.pump.fun/coins/currently-live"
-    params = {
-        "limit": "48",
-        "sort": "currently_live",
-        "order": "DESC",
-        "includeNsfw": "true",
-        "offset": str(offset),
-    }
-    try:
-        resp = await client.get(base_url, params=params)
-        resp.raise_for_status()
-        logger.info(f"Successfully fetched live tokens with offset {offset} from pump.fun.")
-        return resp.json()
-    except httpx.HTTPStatusError as e:
-        logger.error(f"pump.fun API returned error for live tokens: {e.response.status_code}")
-        raise HTTPException(status_code=e.response.status_code, detail=e.response.text) from e
-    except httpx.RequestError as e:
-        logger.error(f"An error occurred while requesting live tokens from pump.fun API: {repr(e)}")
-        raise HTTPException(status_code=500, detail=f"An error occurred while requesting {e.request.url!r}.") from e
-
-
 @alru_cache(ttl=60 * 5)  # Cache for 5 minutes
 async def get_pump_user_info(wallet_address: str, client: httpx.AsyncClient) -> Any:
     """

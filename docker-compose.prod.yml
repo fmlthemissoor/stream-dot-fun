@@ -148,6 +148,23 @@ services:
     labels:
       - "com.centurylinklabs.watchtower.enable=true"
 
+  stream-data-worker:
+    image: ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-stream-data-worker:prod
+    container_name: stream-data-worker
+    env_file:
+      - .env
+    environment:
+      - PYTHONDONTWRITEBYTECODE=1
+      - PYTHONUNBUFFERED=1
+      - REDIS_URL=redis://redis:6379/0
+      - POSTGRES_PASSWORD_FILE=/run/secrets/db-password
+      - DATABASE_URL=postgresql://postgres:<password>@db:5432/streamdotfun-postgres
+    restart: always
+    depends_on:
+      - redis
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+
 volumes:
   postgres_data:
   letsencrypt:
