@@ -25,6 +25,42 @@ interface ChatCardProps {
   hasReceivedInitialMessages: boolean;
 }
 
+// ChatCard.tsx — add near the top (after imports)
+
+const PINATA_ORIGIN = "https://pump.mypinata.cloud";
+
+const resolveIpfsAvatarUrl = (url?: string, size: "large" | "small" = "large"): string | undefined => {
+  if (!url) return undefined;
+
+  // Pick a sensible width; match your UI sizes.
+  const width = size === "large" ? 96 : 40;
+  const dpr = Math.min(Math.max(Math.round(window.devicePixelRatio || 1), 1), 3);
+
+  const addParams = (base: string) => `${base}?img-width=${width}&img-dpr=${dpr}&img-onerror=redirect`;
+
+  // ipfs://CID[/path]
+  if (url.startsWith("ipfs://")) {
+    const rest = url.slice("ipfs://".length).replace(/^ipfs\//, "");
+    return addParams(`${PINATA_ORIGIN}/ipfs/${rest}`);
+  }
+
+  // .../ipfs/CID[/path][?...]
+  const idx = url.indexOf("/ipfs/");
+  if (idx !== -1) {
+    const after = url.slice(idx + "/ipfs/".length);
+    const cidPath = after.split("?")[0];
+    return addParams(`${PINATA_ORIGIN}/ipfs/${cidPath}`);
+  }
+
+  // Already pinata? ensure params exist/override width/dpr
+  if (url.startsWith(PINATA_ORIGIN)) {
+    return addParams(url.split("?")[0]);
+  }
+
+  // Non-IPFS http(s) image—leave as-is
+  return url;
+};
+
 const MessageWithMentions = ({ text }: { text: string }) => {
   const mentionRegex = /^@(\w+)/;
   const match = text.match(mentionRegex);
@@ -66,17 +102,27 @@ const Avatar = ({
   username: string;
   size: "large" | "small";
 }) => {
+  const [src, setSrc] = useState<string | undefined>(() => resolveIpfsAvatarUrl(profile_image, size));
   const [hasError, setHasError] = useState(!profile_image);
 
   useEffect(() => {
     setHasError(!profile_image);
-  }, [profile_image]);
+    setSrc(resolveIpfsAvatarUrl(profile_image, size));
+  }, [profile_image, size]);
 
-  if (hasError) {
+  if (hasError || !src) {
     return <FallbackAvatar username={username} size={size} />;
   }
 
-  return <img src={profile_image} alt={username} className={`avatar ${size}`} onError={() => setHasError(true)} />;
+  return (
+    <img
+      src={src}
+      crossOrigin="anonymous"
+      alt={username}
+      className={`avatar ${size}`}
+      onError={() => setHasError(true)}
+    />
+  );
 };
 
 const ChatMessage = ({

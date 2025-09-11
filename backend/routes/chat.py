@@ -97,3 +97,9 @@ async def chat_ws(websocket: WebSocket, token: str):
         send_task.cancel()
         receive_task.cancel()
         await chat_manager.unsubscribe(room_id, queue)
+
+
+@router.post("/restart/{room_id}")
+async def restart_room(room_id: str):
+    await chat_manager.restart_room(room_id)
+    return {"status": "ok", "room": room_id, "action": "restarted"}

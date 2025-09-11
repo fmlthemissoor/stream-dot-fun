@@ -547,6 +547,35 @@ class PumpChatManager:
         batch = self._extract_messages(resp)
         return _normalize_oldest_first(batch)[-MAX_PER_ROOM:]
 
+    async def restart_room(self, room_id: str):
+        """
+        Force a leave+rejoin cycle for a room.
+        Useful if upstream gets stuck. Safe to call with or without subscribers.
+        """
+        rs = self.rooms.setdefault(room_id, RoomState(room_id=room_id))
+
+        # Cancel idle timer during manual restart
+        if rs.idle_task and not rs.idle_task.done():
+            rs.idle_task.cancel()
+            rs.idle_task = None
+
+        async with rs.lock:
+            # Leave if currently joined
+            if rs.joined:
+                self.logger.info("Restart: leaving room %s", room_id)
+                await self._leave_room_locked(rs)
+
+            # Rejoin (will also refill cache + start reconcile loop)
+            self.logger.info("Restart: (re)joining room %s", room_id)
+            await self._ensure_connected()
+            await self._join_room_locked(rs)
+
+            # After we refill cache, push a fresh window to all subscribers, if any.
+            window = await self.cache.get_all(room_id)
+
+        # Publish outside the lock
+        await self._publish(room_id, {"type": "chatWiped", "data": window})
+
 
 # Singleton manager
 manager = PumpChatManager()
