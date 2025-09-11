@@ -386,6 +386,7 @@ class PumpChatManager:
                 batch = self._extract_messages(resp)
                 if not batch:
                     break
+
                 batch = _normalize_oldest_first(batch)
                 msgs.extend(batch)
                 remaining = MAX_PER_ROOM - len(msgs)
@@ -393,6 +394,7 @@ class PumpChatManager:
                 before = oldest.get("timestamp") or oldest.get("id")
                 if not before:
                     break
+
         except Exception as e:
             self.logger.warning(f"getMessageHistory failed for {rs.room_id}: {e}")
 
@@ -575,6 +577,12 @@ class PumpChatManager:
 
         # Publish outside the lock
         await self._publish(room_id, {"type": "chatWiped", "data": window})
+
+    def list_subscribed_tokens(self) -> list[str]:
+        """
+        Just the tokens (roomIds) that currently have subscribers.
+        """
+        return [token for token, rs in self.rooms.items() if len(rs.subscribers) > 0]
 
 
 # Singleton manager
