@@ -3,6 +3,7 @@ import { IFramePortal } from "../iframe/IFramePortal";
 import chatWidgetStyles from "./chat-widget.css?raw";
 
 export interface ChatMessageData {
+  id: string;
   username: string;
   message: string;
   profile_image?: string;

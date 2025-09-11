@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from httpx import AsyncClient
 
 from .routes import chat, donation, donation_link, token_info
+from .services.chat_connection_manager import manager as chat_manager
 from .services.multi_chat_connection_manager import manager as multi_chat_manager
 from .settings import get_settings
 
@@ -22,12 +23,12 @@ is_dev = settings.ENVIRONMENT == "dev"
 
 # Configure logging
 logging.basicConfig(
-    # TODO: remove this
-    # level=logging.DEBUG if is_dev else logging.INFO,
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     datefmt="%Y-%m-%d %H:%M:%S",
 )
+# Silence httpx logs, which are quite verbose
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 # A shared client instance with a longer timeout that will be
@@ -55,8 +56,14 @@ async def lifespan(app: FastAPI):
     # Attach the client to the state of both the main app and the sub-app
     app.state.http_client = http_client
     api_app.state.http_client = http_client
+
+    # Start the upstream Pump chat client
+    asyncio.create_task(chat_manager.run())
+
     asyncio.create_task(multi_chat_manager.run_pump_client())
+
     yield
+
     # Shutdown
     logger.info("🛑 Shutting down application...")
     if hasattr(app.state, "http_client"):

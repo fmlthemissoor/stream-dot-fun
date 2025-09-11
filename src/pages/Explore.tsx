@@ -426,7 +426,7 @@ const ExploreInner = () => {
                   const startedAgo = ts ? formatTimeAgo(ts) : undefined;
                   return (
                     <StreamCard
-                      key={key}
+                      key={`trending-${key}`}
                       href={`https://pump.fun/coin/${s.address || s.mint}`}
                       thumbnail={s.thumbnail}
                       title={title}
