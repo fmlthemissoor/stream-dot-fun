@@ -58,7 +58,7 @@ export const SocialIcons: React.FC<{ links: SocialLinks; contractAddress?: strin
     {
       label: "Axiom",
       icon: "/images/icon_axiom.png",
-      href: contractAddress ? `https://axiom.xyz/token/${contractAddress}` : undefined,
+      href: contractAddress ? `https://axiom.trade/t/${contractAddress}/@streamfun` : undefined,
       noInvert: true,
       small: true,
     },
