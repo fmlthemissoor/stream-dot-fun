@@ -1,10 +1,10 @@
 import asyncio
-import json
 import logging
-import re
+import uuid
+from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, HTTPException, Query, WebSocket, WebSocketDisconnect
 
 from ..services.chat_connection_manager import manager as chat_manager
 from ..settings import get_settings
@@ -23,6 +23,8 @@ def _map_msg(m: dict[str, Any]) -> dict[str, Any]:
         "profile_image": m.get("profile_image") or m.get("profileImage"),
         "replyPreview": m.get("replyPreview"),
         "timestamp": m.get("timestamp") or "",
+        "audio": m.get("audio"),
+        "author_token_balance": m.get("author_token_balance"),
     }
 
 
@@ -40,6 +42,34 @@ async def restart_room(room_id: str):
     return {"status": "ok", "room": room_id, "action": "restarted"}
 
 
+@router.get("/test-tts")
+async def test_tts_message(room_id: str = Query(...), message: str = Query(...)):
+    """
+    A temporary endpoint for testing TTS messages.
+    Simulates a `newMessage` event as if it came from the upstream chat service.
+    """
+    if not room_id or not message:
+        raise HTTPException(status_code=400, detail="room_id and message query parameters are required.")
+
+    # Construct a fake message payload that looks like the real thing
+    fake_message = {
+        "id": str(uuid.uuid4()),
+        "roomId": room_id,
+        "username": "tts-tester",
+        "message": message,
+        "profile_image": "https://placehold.co/100x100/png",
+        "replyPreview": None,
+        "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "userAddress": "tts-tester-address",
+    }
+
+    # Use the manager's internal handler to process this fake message
+    # This will trigger the TTS generation and broadcast to clients
+    await chat_manager._on_new_message(fake_message)
+
+    return {"status": "ok", "action": "test message sent", "payload": fake_message}
+
+
 @router.websocket("/{token}")
 async def chat_ws(websocket: WebSocket, token: str):
     # For now, token == room_id. If you later validate/translate token → room_id, do it here.
@@ -48,8 +78,11 @@ async def chat_ws(websocket: WebSocket, token: str):
 
     queue: asyncio.Queue = await chat_manager.subscribe(room_id)
 
-    async def forward_messages_task():
-        """Forwards messages from the pub/sub queue to the client."""
+    try:
+        # Initial payload from cache (if the room just joined, cache was refilled best-effort)
+        initial = await chat_manager.get_cached_messages(room_id)
+        await websocket.send_json({"type": "initialMessages", "data": [_map_msg(m) for m in initial]})
+
         while True:
             event = await queue.get()
             etype = event.get("type")
@@ -64,36 +97,9 @@ async def chat_ws(websocket: WebSocket, token: str):
                 # Unknown/diagnostic event — ignore rather than break clients
                 logger.debug("Ignoring unknown event type: %s", etype)
 
-    async def receive_messages_task():
-        """Receives messages from the client (e.g., pings) to keep connection alive."""
-        while True:
-            try:
-                # We don't need to do anything with the data, just receive it.
-                # This will raise WebSocketDisconnect if the client closes.
-                await websocket.receive_text()
-            except WebSocketDisconnect:
-                logger.info("WebSocketDisconnect detected while receiving. Client likely closed connection.")
-                break  # Exit the loop, which will cause the task to finish.
-
-    send_task = asyncio.create_task(forward_messages_task())
-    receive_task = asyncio.create_task(receive_messages_task())
-
-    try:
-        # Initial payload from cache (if the room just joined, cache was refilled best-effort)
-        initial = await chat_manager.get_cached_messages(room_id)
-        await websocket.send_json({"type": "initialMessages", "data": [_map_msg(m) for m in initial]})
-
-        done, pending = await asyncio.wait([send_task, receive_task], return_when=asyncio.FIRST_COMPLETED)
-        for task in pending:
-            task.cancel()
-        for task in done:
-            task.result()  # re-raise if any exception occurred
-
     except WebSocketDisconnect:
         logger.info("Client disconnected from chat room %s", room_id)
     except Exception as e:
         logger.exception("WS handler error in room %s: %s", room_id, e)
     finally:
-        send_task.cancel()
-        receive_task.cancel()
         await chat_manager.unsubscribe(room_id, queue)

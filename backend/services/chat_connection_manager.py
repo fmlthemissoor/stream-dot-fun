@@ -4,6 +4,7 @@ import logging
 import os
 import time
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -12,6 +13,8 @@ import ujson
 from dateutil import parser as dtparser
 from redis.asyncio import Redis
 
+from ..services.audio import AudioService
+from ..services.token_info import get_token_balance_for_owner
 from ..settings import get_settings
 
 settings = get_settings()
@@ -33,32 +36,29 @@ COOKIES_HEADER = getattr(settings, "PUMP_LIVECHAT_COOKIES", os.environ.get("PUMP
 # ---------- tiny time helpers ----------
 
 
-def _now_ms() -> int:
-    return int(time.time() * 1000)
-
-
-def _parse_iso(ts: str | None):
+def parse_iso(ts: str | None) -> datetime | None:
     if not ts:
         return None
+
     try:
         return dtparser.isoparse(ts)
     except Exception:
         return None
 
 
-def _ts_to_epoch_ms(ts: str | None) -> int:
-    dt = _parse_iso(ts)
+def ts_to_epoch_ms(ts: str | None) -> int:
+    dt = parse_iso(ts)
     if dt is None:
         return 0
-    if dt.tzinfo is None:
-        from zoneinfo import ZoneInfo as _ZI
 
-        dt = dt.replace(tzinfo=_ZI("UTC"))
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=ZoneInfo("UTC"))
+
     return int(dt.timestamp() * 1000)
 
 
-def _normalize_oldest_first(msgs: list[dict]) -> list[dict]:
-    return sorted(msgs, key=lambda m: (_ts_to_epoch_ms(m.get("timestamp")), m.get("id") or ""))
+def normalize_oldest_first(msgs: list[dict]) -> list[dict]:
+    return sorted(msgs, key=lambda m: (ts_to_epoch_ms(m.get("timestamp")), m.get("id") or ""))
 
 
 # ---------- Redis cache ----------
@@ -67,8 +67,8 @@ def _normalize_oldest_first(msgs: list[dict]) -> list[dict]:
 class RedisChatCache:
     """
     Keys per room:
-      ZSET chat:{room}:idx  -> members=messageId, score=timestamp_ms (ascending)
-      HASH chat:{room}:msg  -> field=messageId, value=json payload
+      ZSET chat:{room}:idx -> members=messageId, score=timestamp_ms (ascending)
+      HASH chat:{room}:msg -> field=messageId, value=json payload
     We always keep the newest 50.
     """
 
@@ -90,13 +90,13 @@ class RedisChatCache:
     async def replace_all(self, room_id: str, msgs: list[dict]):
         if not self.redis:
             raise RuntimeError("Redis not connected")
-        msgs = _normalize_oldest_first(msgs)[-MAX_PER_ROOM:]
+        msgs = normalize_oldest_first(msgs)[-MAX_PER_ROOM:]
         k_idx, k_msg = self._k_idx(room_id), self._k_msg(room_id)
         p = self.redis.pipeline(transaction=True)
         p.delete(k_idx)
         p.delete(k_msg)
         if msgs:
-            zmap = {m["id"]: _ts_to_epoch_ms(m.get("timestamp")) for m in msgs if m.get("id")}
+            zmap = {m["id"]: ts_to_epoch_ms(m.get("timestamp")) for m in msgs if m.get("id")}
             hmap = {m["id"]: json.dumps(m, separators=(",", ":"), ensure_ascii=False) for m in msgs if m.get("id")}
             if zmap:
                 p.zadd(k_idx, zmap)
@@ -111,7 +111,7 @@ class RedisChatCache:
         if not mid:
             return
         k_idx, k_msg = self._k_idx(room_id), self._k_msg(room_id)
-        score = _ts_to_epoch_ms(msg.get("timestamp"))
+        score = ts_to_epoch_ms(msg.get("timestamp"))
         p = self.redis.pipeline(transaction=True)
         p.hset(k_msg, mid, json.dumps(msg, separators=(",", ":"), ensure_ascii=False))
         p.zadd(k_idx, {mid: score})
@@ -177,7 +177,7 @@ class RedisChatCache:
                 out.append(json.loads(raw))
             except Exception:
                 continue
-        return _normalize_oldest_first(out)
+        return normalize_oldest_first(out)
 
     async def purge(self, room_id: str):
         if not self.redis:
@@ -228,12 +228,17 @@ class PumpChatManager:
         self.connected_evt = asyncio.Event()
         self.rooms: dict[str, RoomState] = {}
         self.cache = RedisChatCache(REDIS_URL, self.logger)
+        self.audio_service = AudioService()
+        self.processing_queue: asyncio.Queue[dict] = asyncio.Queue()
 
     # ---- lifecycle ----
 
     async def run(self):
         # Redis first
         await self.cache.connect()
+
+        # Start the sequential message processor task
+        processor_task = asyncio.create_task(self._message_processor())
 
         headers = {
             "Origin": "https://pump.fun",
@@ -243,7 +248,7 @@ class PumpChatManager:
         if COOKIES_HEADER:
             headers["Cookie"] = COOKIES_HEADER
 
-        auth = {"origin": "https://pump.fun", "timestamp": _now_ms(), "token": None}
+        auth = {"origin": "https://pump.fun", "timestamp": int(time.time() * 1000), "token": None}
 
         # Connect and stay
         await self.sio.connect(
@@ -253,7 +258,15 @@ class PumpChatManager:
             socketio_path=SOCKETIO_PATH,
             auth=auth,
         )
-        await self.sio.wait()
+        try:
+            await self.sio.wait()
+        finally:
+            # When the server shuts down, sio.wait() is cancelled.
+            # We must also cancel our processor task to allow a clean exit.
+            self.logger.info("Shutting down message processor...")
+            processor_task.cancel()
+            # Wait for the task to acknowledge cancellation
+            await asyncio.gather(processor_task, return_exceptions=True)
 
     # ---- public API used by routes ----
 
@@ -317,17 +330,55 @@ class PumpChatManager:
         room_id = msg.get("roomId")
         if not room_id:
             return
-        self.logger.debug(f"Received newMessage for room {room_id}")
+        # Put message onto the queue for sequential processing.
+        # This handler is now extremely fast and non-blocking.
+        self.processing_queue.put_nowait(msg)
 
-        rs = self.rooms.get(room_id)
-        if rs:
-            async with rs.lock:
-                await self.cache.add(room_id, msg)
-        else:
-            # best-effort if room state not present
-            await self.cache.add(room_id, msg)
+    async def _message_processor(self):
+        """
+        A single worker that processes messages from the queue one by one,
+        ensuring strict order and preventing concurrent processing.
+        """
+        self.logger.info("Message processor worker started.")
+        try:
+            while True:
+                msg = await self.processing_queue.get()
+                room_id = msg.get("roomId")
+                author_address = msg.get("userAddress")
 
-        await self._publish(room_id, {"type": "newMessage", "data": msg})
+                try:
+                    # --- All processing for a single message happens here ---
+                    # 1. Fetch author's token balance (this is the new check)
+                    balance = None
+                    if author_address and room_id:
+                        balance = await get_token_balance_for_owner(author_address, room_id)
+                    self.logger.info(f"Author {author_address} has {balance} tokens")
+
+                    msg["author_token_balance"] = balance
+
+                    # 2. TTS logic
+                    message_text = msg.get("message")
+                    if isinstance(message_text, str) and message_text.startswith("!tts "):
+                        text_to_speak = message_text[5:].strip()
+                        if text_to_speak:
+                            self.logger.info(f"Generating TTS for message in room {room_id}")
+                            audio_data = await self.audio_service.generate_audio_base64_async(text_to_speak)
+                            if audio_data:
+                                msg["audio"] = audio_data
+
+                    # 3. Add to cache
+                    await self.cache.add(room_id, msg)
+
+                    # 4. Publish the final, processed message to the frontend
+                    await self._publish(room_id, {"type": "newMessage", "data": msg})
+
+                except Exception as e:
+                    self.logger.error(f"Error processing message for room {room_id}: {e}", exc_info=True)
+                finally:
+                    self.processing_queue.task_done()
+
+        except asyncio.CancelledError:
+            self.logger.info("Message processor worker stopped.")
 
     async def _on_message_deleted(self, data: dict):
         try:
@@ -387,7 +438,7 @@ class PumpChatManager:
                 if not batch:
                     break
 
-                batch = _normalize_oldest_first(batch)
+                batch = normalize_oldest_first(batch)
                 msgs.extend(batch)
                 remaining = MAX_PER_ROOM - len(msgs)
                 oldest = batch[0]
@@ -547,7 +598,7 @@ class PumpChatManager:
         req = {"roomId": room_id, "before": None, "limit": 20}
         resp = await self.sio.call("getMessageHistory", req, timeout=30)
         batch = self._extract_messages(resp)
-        return _normalize_oldest_first(batch)[-MAX_PER_ROOM:]
+        return normalize_oldest_first(batch)[-MAX_PER_ROOM:]
 
     async def restart_room(self, room_id: str):
         """

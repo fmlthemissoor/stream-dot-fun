@@ -16,6 +16,60 @@ const usernameColors = [
   "username-color-7",
 ];
 
+const audioQueue = new (class AudioQueue {
+  private queue: string[] = [];
+  private isPlaying = false;
+
+  add(audioData: string) {
+    this.queue.push(audioData);
+    this.process();
+  }
+
+  private process() {
+    if (this.isPlaying || this.queue.length === 0) {
+      return;
+    }
+    this.isPlaying = true;
+    const audioData = this.queue.shift();
+    if (audioData) {
+      this.playAudio(audioData).finally(() => {
+        this.isPlaying = false;
+        this.process();
+      });
+    } else {
+      this.isPlaying = false;
+    }
+  }
+
+  private playAudio(base64AudioData: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+      try {
+        const byteCharacters = atob(base64AudioData);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+          byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        const blob = new Blob([byteArray], { type: "audio/mpeg" });
+
+        const audio = new Audio(URL.createObjectURL(blob));
+        audio.onended = () => resolve();
+        audio.onerror = (e) => {
+          logError("Error playing audio:", e);
+          reject(e);
+        };
+        audio.play().catch((error) => {
+          logError("Error playing audio:", error);
+          reject(error);
+        });
+      } catch (error) {
+        logError("Error processing audio data:", error);
+        reject(error);
+      }
+    });
+  }
+})();
+
 const getTimestamp = () => {
   const now = new Date();
   const year = now.getFullYear();
@@ -54,7 +108,6 @@ const isMessageBlacklisted = (message: { message: string; replyPreview?: string 
 export const ChatWidget = () => {
   const [searchParams] = useSearchParams();
   const ws = useRef<WebSocket | null>(null);
-  const pingInterval = useRef<ReturnType<typeof setInterval> | null>(null);
   const reconnectAttempts = useRef(0);
   const userColorMap = useRef<Record<string, string>>({});
   const nextColorIndex = useRef(0);
@@ -90,14 +143,6 @@ export const ChatWidget = () => {
         log("Connected to relay server");
         setIsConnected(true);
         reconnectAttempts.current = 0;
-
-        // Start sending pings to the backend
-        if (pingInterval.current) clearInterval(pingInterval.current);
-        pingInterval.current = setInterval(() => {
-          if (ws.current && ws.current.readyState === WebSocket.OPEN) {
-            ws.current.send(JSON.stringify({ type: "ping" }));
-          }
-        }, 30000); // Send a ping every 30 seconds
       };
 
       ws.current.onmessage = (event) => {
@@ -110,7 +155,12 @@ export const ChatWidget = () => {
           const processMessages = (msgs: any[]): ChatMessageData[] =>
             msgs
               .filter((msg) => !isMessageBlacklisted(msg, config.blacklist))
-              .map((msg) => ({ ...msg, colorClass: getColorForUser(msg.username) }));
+              .map((msg) => {
+                if (msg.audio) {
+                  audioQueue.add(msg.audio);
+                }
+                return { ...msg, colorClass: getColorForUser(msg.username) };
+              });
 
           if (payload.type === "initialMessages") {
             const initial = processMessages(payload.data || []);
@@ -121,6 +171,7 @@ export const ChatWidget = () => {
             messageIdSet.current = new Set(initial.map((m) => m.id));
           } else if (payload.type === "newMessage") {
             const incoming = processMessages([payload.data]).filter(Boolean);
+            console.log("Incoming messages:", incoming);
             if (incoming.length > 0) {
               const msg = incoming[0];
               if (!messageIdSet.current.has(msg.id)) {
@@ -156,12 +207,6 @@ export const ChatWidget = () => {
         log(`WS closed. Code: ${event.code}, Reason: ${event.reason}`);
         setIsConnected(false);
 
-        // Stop sending pings when connection closes
-        if (pingInterval.current) {
-          clearInterval(pingInterval.current);
-          pingInterval.current = null;
-        }
-
         if (!ws.current) return;
 
         if (reconnectAttempts.current < MAX_RECONNECT_ATTEMPTS) {
@@ -182,12 +227,6 @@ export const ChatWidget = () => {
     }
     return () => {
       window.removeEventListener("load", connect);
-
-      // Stop pings on component unmount
-      if (pingInterval.current) {
-        clearInterval(pingInterval.current);
-        pingInterval.current = null;
-      }
 
       if (ws.current) {
         ws.current.onclose = null;

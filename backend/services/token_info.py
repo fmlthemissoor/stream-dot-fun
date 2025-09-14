@@ -1,9 +1,9 @@
 import json
 import logging
-import os
 from typing import Any
 from urllib.parse import urlencode
 
+import httpx
 import redis.asyncio as redis
 import tls_client
 from fastapi import Depends, HTTPException
@@ -24,6 +24,8 @@ settings = get_settings()
 
 redis_client = redis.from_url(settings.REDIS_URL)
 
+# TODO: fix this file lol
+
 
 async def get_cf_cookies_from_redis() -> dict[str, str]:
     cookies_json = await redis_client.get("cf_cookies")
@@ -33,6 +35,55 @@ async def get_cf_cookies_from_redis() -> dict[str, str]:
             detail="Service is warming up, please try again in a few moments.",
         )
     return json.loads(cookies_json)
+
+
+async def get_token_balance_for_owner(owner_address: str, mint_address: str) -> float:
+    """
+    Fetches the token balance for a specific owner and mint using a direct RPC call.
+    Returns the raw token amount (integer) or 0 on error.
+    """
+    payload = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "getTokenAccountsByOwner",
+        "params": [
+            owner_address,
+            {"mint": mint_address},
+            {"encoding": "jsonParsed"},
+        ],
+    }
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(settings.SOLANA_RPC_URL, json=payload, timeout=10)
+            response.raise_for_status()
+            data = response.json()
+
+        accounts = data.get("result", {}).get("value", [])
+        if not accounts:
+            return 0.0  # No token account means a balance of 0
+
+        # Sum up balance from all accounts found (usually just one)
+        total_balance = 0.0
+        for account_info in accounts:
+            balance_str = (
+                account_info.get("account", {})
+                .get("data", {})
+                .get("parsed", {})
+                .get("info", {})
+                .get("tokenAmount", {})
+                .get("amount")
+            )
+            if balance_str and balance_str.isdigit():
+                total_balance += int(balance_str)
+
+        return total_balance / 1e6
+
+    except httpx.HTTPStatusError as e:
+        logger.error(f"HTTP error fetching token balance for {owner_address}: {e.response.text}")
+        return 0.0
+    except Exception as e:
+        logger.error(f"Failed to get token balance for {owner_address}: {e}")
+        return 0.0
 
 
 # ── headers shared by every request to gmgn.ai ────────────────

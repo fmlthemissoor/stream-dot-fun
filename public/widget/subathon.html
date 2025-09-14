@@ -110,7 +110,10 @@
       let tokenToSubscribe = "";
       let secondsPerSolBuy = 0;
       let secondsPerSolSell = 0;
-      let minBuy = 0;
+      let minTransactionValue = 0;
+      let hasInitialized = false;
+      const processedTxSigs = new Set();
+      const MAX_PROCESSED_SIGS = 1000;
 
       const subathonColorPresets = {
         light: { titleText: "#FFFFFF", timerText: "#cbf8d8" },
@@ -156,6 +159,48 @@
         }, 1000);
       }
 
+      function initialize() {
+        if (hasInitialized) return;
+        hasInitialized = true;
+
+        const params = new URLSearchParams(window.location.search);
+        tokenToSubscribe = params.get("token");
+        const initialHours = parseInt(params.get("initialHours") || "0", 10);
+        const initialMinutes = parseInt(params.get("initialMinutes") || "0", 10);
+        const initialSeconds = parseInt(params.get("initialSeconds") || "0", 10);
+        secondsPerSolBuy = parseFloat(params.get("secondsPerSolBuy"));
+        minTransactionValue = parseFloat(params.get("minBuy") || "0");
+        secondsPerSolSell = parseFloat(params.get("secondsPerSolSell") || "0");
+
+        if (!tokenToSubscribe) return displayError("Token address missing in URL.");
+        if (isNaN(initialHours) || isNaN(initialMinutes) || isNaN(initialSeconds))
+          return displayError("Invalid initial time in URL.");
+        if (isNaN(secondsPerSolBuy) || secondsPerSolBuy < 0) return displayError("Invalid seconds per SOL in URL.");
+        if (isNaN(minTransactionValue) || minTransactionValue < 0)
+          return displayError("Invalid minimum transaction value in URL.");
+        if (isNaN(secondsPerSolSell) || secondsPerSolSell < 0)
+          return displayError("Invalid seconds per SOL for sells in URL.");
+
+        if (timerInfoBuyDisplayElement && secondsPerSolBuy > 0) {
+          timerInfoBuyDisplayElement.textContent = `+${secondsPerSolBuy}s per 1 SOL buy`;
+        }
+        if (timerInfoSellDisplayElement && secondsPerSolSell > 0) {
+          timerInfoSellDisplayElement.textContent = `-${secondsPerSolSell}s per 1 SOL sell`;
+        }
+
+        totalSeconds = initialHours * 3600 + initialMinutes * 60 + initialSeconds;
+
+        let colorPresetParam = params.get("colorPreset");
+        if (!colorPresetParam || !["light", "dark", "bright"].includes(colorPresetParam)) {
+          colorPresetParam = "light";
+        }
+        const bgOpacityParam = params.get("bgOpacity") === "true";
+        applyWidgetStyles(colorPresetParam, bgOpacityParam);
+
+        updateTimerDisplay();
+        startTimer();
+      }
+
       let ws;
       let reconnectAttempts = 0;
       const maxReconnectAttempts = 10;
@@ -182,41 +227,12 @@
         errorMessageDiv.style.display = "none";
         reconnectAttempts = 0; // Reset on successful connection
 
-        const params = new URLSearchParams(window.location.search);
-        tokenToSubscribe = params.get("token");
-        const initialHours = parseInt(params.get("initialHours") || "0", 10);
-        const initialMinutes = parseInt(params.get("initialMinutes") || "0", 10);
-        const initialSeconds = parseInt(params.get("initialSeconds") || "0", 10);
-        secondsPerSolBuy = parseFloat(params.get("secondsPerSolBuy"));
-        minBuy = parseFloat(params.get("minBuy") || "0");
-        secondsPerSolSell = parseFloat(params.get("secondsPerSolSell") || "0");
+        initialize();
 
-        if (!tokenToSubscribe) return displayError("Token address missing in URL.");
-        if (isNaN(initialHours) || isNaN(initialMinutes) || isNaN(initialSeconds))
-          return displayError("Invalid initial time in URL.");
-        if (isNaN(secondsPerSolBuy) || secondsPerSolBuy < 0) return displayError("Invalid seconds per SOL in URL.");
-        if (isNaN(minBuy) || minBuy < 0) return displayError("Invalid minimum buy in URL.");
-        if (isNaN(secondsPerSolSell) || secondsPerSolSell < 0)
-          return displayError("Invalid seconds per SOL for sells in URL.");
-
-        if (timerInfoBuyDisplayElement && secondsPerSolBuy > 0) {
-          timerInfoBuyDisplayElement.textContent = `+${secondsPerSolBuy}s per 1 SOL buy`;
+        if (!tokenToSubscribe) {
+          // Error is displayed in initialize(), just stop here.
+          return;
         }
-        if (timerInfoSellDisplayElement && secondsPerSolSell > 0) {
-          timerInfoSellDisplayElement.textContent = `-${secondsPerSolSell}s per 1 SOL sell`;
-        }
-
-        totalSeconds = initialHours * 3600 + initialMinutes * 60 + initialSeconds;
-
-        let colorPresetParam = params.get("colorPreset");
-        if (!colorPresetParam || !["light", "dark", "bright"].includes(colorPresetParam)) {
-          colorPresetParam = "light";
-        }
-        const bgOpacityParam = params.get("bgOpacity") === "true";
-        applyWidgetStyles(colorPresetParam, bgOpacityParam);
-
-        updateTimerDisplay();
-        startTimer();
 
         console.log(`Subscribing to token: ${tokenToSubscribe}`);
         ws.send(
@@ -243,22 +259,34 @@
 
           if (message.channel === "token_activity" && message.data) {
             for (const tx of message.data) {
+              if (tx.h && processedTxSigs.has(tx.h)) {
+                continue;
+              }
+
               if (!(tx.e === "buy" || tx.e === "sell") || (tx.ts && tx.ts.includes("sandwich_bot"))) {
                 continue;
               }
 
+              if (tx.h) {
+                processedTxSigs.add(tx.h);
+                if (processedTxSigs.size > MAX_PROCESSED_SIGS) {
+                  const oldestSig = processedTxSigs.values().next().value;
+                  processedTxSigs.delete(oldestSig);
+                }
+              }
+
               const solAmount = parseFloat(tx.qa);
-              if (isNaN(solAmount) || solAmount <= 0 || solAmount < minBuy) {
+              if (isNaN(solAmount) || solAmount <= 0 || solAmount < minTransactionValue) {
                 continue;
               }
 
               if (tx.e === "buy") {
                 const secondsToAdd = solAmount * secondsPerSolBuy;
-                console.log(tx.e, solAmount, secondsToAdd);
+                // console.log(tx.e, solAmount, secondsToAdd);
                 totalSeconds += secondsToAdd;
               } else if (tx.e === "sell" && secondsPerSolSell > 0) {
                 const secondsToRemove = solAmount * secondsPerSolSell;
-                console.log(tx.e, solAmount, secondsToRemove);
+                // console.log(tx.e, solAmount, secondsToRemove);
                 totalSeconds -= secondsToRemove;
               }
 
