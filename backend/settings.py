@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     # Deepgram API configuration
     DEEPGRAM_API_KEY: str
 
+    BETA_ACCESS_TOKEN: str | None = None
+
     class Config:
         env_file = ".env"
 

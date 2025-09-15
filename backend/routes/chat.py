@@ -55,7 +55,7 @@ async def test_tts_message(room_id: str = Query(...), message: str = Query(...))
     fake_message = {
         "id": str(uuid.uuid4()),
         "roomId": room_id,
-        "username": "tts-tester",
+        "username": "83dFw4",
         "message": message,
         "profile_image": "https://placehold.co/100x100/png",
         "replyPreview": None,
@@ -71,7 +71,7 @@ async def test_tts_message(room_id: str = Query(...), message: str = Query(...))
 
 
 @router.websocket("/{token}")
-async def chat_ws(websocket: WebSocket, token: str):
+async def chat_ws(websocket: WebSocket, token: str) -> None:
     # For now, token == room_id. If you later validate/translate token → room_id, do it here.
     room_id = token
     await websocket.accept()

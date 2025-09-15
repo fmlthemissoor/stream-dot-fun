@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from httpx import AsyncClient
 
-from .routes import chat, donation, donation_link, token_info
+from .routes import auth, chat, donation, donation_link, token_info
 from .services.chat_connection_manager import manager as chat_manager
 from .services.multi_chat_connection_manager import manager as multi_chat_manager
 from .settings import get_settings
@@ -58,14 +58,15 @@ async def lifespan(app: FastAPI):
     api_app.state.http_client = http_client
 
     # Start the upstream Pump chat client
-    asyncio.create_task(chat_manager.run())
-
-    asyncio.create_task(multi_chat_manager.run_pump_client())
+    chat_manager_task = asyncio.create_task(chat_manager.run())
+    multi_chat_manager_task = asyncio.create_task(multi_chat_manager.run_pump_client())
 
     yield
 
     # Shutdown
     logger.info("🛑 Shutting down application...")
+    chat_manager_task.cancel()
+    multi_chat_manager_task.cancel()
     if hasattr(app.state, "http_client"):
         await app.state.http_client.aclose()
     logger.info("✅ Application shutdown complete!")
@@ -88,6 +89,7 @@ api_app.add_middleware(
     allow_headers=["*"],
 )
 
+api_app.include_router(auth.router)
 api_app.include_router(donation_link.router)
 api_app.include_router(token_info.router)
 api_app.include_router(donation.router)

@@ -250,23 +250,34 @@ class PumpChatManager:
 
         auth = {"origin": "https://pump.fun", "timestamp": int(time.time() * 1000), "token": None}
 
-        # Connect and stay
-        await self.sio.connect(
-            WS_BASE_URL,
-            headers=headers,
-            transports=["websocket"],
-            socketio_path=SOCKETIO_PATH,
-            auth=auth,
-        )
         try:
+            # Connect and stay
+            await self.sio.connect(
+                WS_BASE_URL,
+                headers=headers,
+                transports=["websocket"],
+                socketio_path=SOCKETIO_PATH,
+                auth=auth,
+            )
             await self.sio.wait()
+        except asyncio.CancelledError:
+            self.logger.info("PumpChatManager task cancelled.")
+            raise
+        except Exception as e:
+            self.logger.error(f"PumpChatManager failed: {e}", exc_info=True)
         finally:
             # When the server shuts down, sio.wait() is cancelled.
             # We must also cancel our processor task to allow a clean exit.
             self.logger.info("Shutting down message processor...")
             processor_task.cancel()
-            # Wait for the task to acknowledge cancellation
-            await asyncio.gather(processor_task, return_exceptions=True)
+            try:
+                await asyncio.gather(processor_task, return_exceptions=True)
+            except asyncio.CancelledError:
+                pass  # The gather itself can be cancelled on forceful shutdown
+
+            if self.sio.connected:
+                await self.sio.disconnect()
+            self.logger.info("PumpChatManager shutdown complete.")
 
     # ---- public API used by routes ----
 
@@ -274,6 +285,7 @@ class PumpChatManager:
         q: asyncio.Queue = asyncio.Queue()
         rs = self.rooms.setdefault(room_id, RoomState(room_id=room_id))
         self.logger.info(f"Subscribing to room {room_id}. Current subscribers: {len(rs.subscribers)}")
+
         # Cancel any pending idle leave
         if rs.idle_task and not rs.idle_task.done():
             rs.idle_task.cancel()
@@ -334,7 +346,7 @@ class PumpChatManager:
         # This handler is now extremely fast and non-blocking.
         self.processing_queue.put_nowait(msg)
 
-    async def _message_processor(self):
+    async def _message_processor(self) -> None:
         """
         A single worker that processes messages from the queue one by one,
         ensuring strict order and preventing concurrent processing.
@@ -344,32 +356,27 @@ class PumpChatManager:
             while True:
                 msg = await self.processing_queue.get()
                 room_id = msg.get("roomId")
-                author_address = msg.get("userAddress")
+                if not room_id:
+                    self.processing_queue.task_done()
+                    continue
 
                 try:
                     # --- All processing for a single message happens here ---
-                    # 1. Fetch author's token balance (this is the new check)
-                    balance = None
-                    if author_address and room_id:
-                        balance = await get_token_balance_for_owner(author_address, room_id)
-                    self.logger.info(f"Author {author_address} has {balance} tokens")
-
-                    msg["author_token_balance"] = balance
-
-                    # 2. TTS logic
+                    # 1. TTS logic
                     message_text = msg.get("message")
                     if isinstance(message_text, str) and message_text.startswith("!tts "):
+                        author_address: str | None = msg.get("userAddress")
+                        balance = await get_token_balance_for_owner(author_address, room_id) if author_address else 0.0
+                        msg["author_token_balance"] = balance
+
                         text_to_speak = message_text[5:].strip()
                         if text_to_speak:
-                            self.logger.info(f"Generating TTS for message in room {room_id}")
-                            audio_data = await self.audio_service.generate_audio_base64_async(text_to_speak)
-                            if audio_data:
-                                msg["audio"] = audio_data
+                            msg["audio"] = await self.audio_service.generate_audio_base64_async(text_to_speak)
 
-                    # 3. Add to cache
+                    # 2. Add to cache
                     await self.cache.add(room_id, msg)
 
-                    # 4. Publish the final, processed message to the frontend
+                    # 3. Publish the final, processed message to the frontend
                     await self._publish(room_id, {"type": "newMessage", "data": msg})
 
                 except Exception as e:

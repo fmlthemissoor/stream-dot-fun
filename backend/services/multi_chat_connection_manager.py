@@ -43,9 +43,14 @@ class MultiChatConnectionManager:
                 auth={"origin": "https://pump.fun", "timestamp": int(datetime.now(tz=timezone.utc).timestamp() * 1000)},
             )
             await self.pump_client.wait()
+        except asyncio.CancelledError:
+            logger.info("Pump.fun client task cancelled.")
+            raise
         except Exception as e:
             logger.error(f"Failed to connect to pump.fun: {e}")
         finally:
+            if self.pump_client.connected:
+                await self.pump_client.disconnect()
             logger.info("Pump.fun client task finished.")
             self._pump_connected.clear()
 

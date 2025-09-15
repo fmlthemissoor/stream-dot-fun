@@ -156,8 +156,11 @@ export const ChatWidget = () => {
             msgs
               .filter((msg) => !isMessageBlacklisted(msg, config.blacklist))
               .map((msg) => {
-                if (msg.audio) {
-                  audioQueue.add(msg.audio);
+                if (msg.audio && config.ttsEnabled) {
+                  const balance = msg.author_token_balance || 0;
+                  if (balance >= config.minTokenAmount) {
+                    audioQueue.add(msg.audio);
+                  }
                 }
                 return { ...msg, colorClass: getColorForUser(msg.username) };
               });
@@ -240,7 +243,9 @@ export const ChatWidget = () => {
     return (
       <IFramePortal styles="">
         <div id="widgetErrorMessage" style={{ display: "block" }}>
-          Something is wrong with your widget setup. Please check the token parameter.
+          Something is wrong, check your widget link.
+          <br />
+          Check documentation at https://streamdotfun.gitbook.io/streamdotfun
         </div>
       </IFramePortal>
     );
