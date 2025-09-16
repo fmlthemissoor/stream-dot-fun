@@ -74,6 +74,11 @@ class RedisChatCache:
         self.redis = Redis.from_url(self.url, decode_responses=True)
         await self.redis.ping()
 
+    async def disconnect(self):
+        if self.redis:
+            await self.redis.aclose()
+            self.redis = None
+
     def _k_idx(self, room_id: str) -> str:
         return f"chat:{room_id}:idx"
 
@@ -162,10 +167,12 @@ class RedisChatCache:
     async def get_all(self, room_id: str) -> list[dict]:
         if not self.redis:
             raise RuntimeError("Redis not connected")
+
         k_idx, k_msg = self._k_idx(room_id), self._k_msg(room_id)
         ids = await self.redis.zrange(k_idx, 0, -1)
         if not ids:
             return []
+
         raws = await self.redis.hmget(k_msg, ids)
         out: list[dict] = []
         for raw in raws:
@@ -175,6 +182,7 @@ class RedisChatCache:
                 out.append(json.loads(raw))
             except Exception:
                 continue
+
         return normalize_oldest_first(out)
 
     async def purge(self, room_id: str):
@@ -293,6 +301,10 @@ class PumpChatManager:
             logger.info("Disconnecting from upstream...")
             if self.sio.connected:
                 await self.sio.disconnect()
+
+            logger.info("Disconnecting from Redis...")
+            await self.cache.disconnect()
+
             logger.info("PumpChatManager shutdown complete.")
 
     # ---- public API used by routes ----
@@ -357,7 +369,7 @@ class PumpChatManager:
             # Leave if currently joined
             if rs.joined:
                 logger.info("Restart: leaving room %s", room_id)
-                await self.leave_room(rs)
+                await self.leave_room(rs, purge_cache=False)
 
             # Rejoin (will also refill cache + start reconcile loop)
             logger.info("Restart: (re)joining room %s", room_id)
@@ -537,7 +549,7 @@ class PumpChatManager:
             rs.stale_room_task.cancel()
         rs.stale_room_task = asyncio.create_task(self.start_stale_room_timer(rs))
 
-    async def leave_room(self, rs: RoomState):
+    async def leave_room(self, rs: RoomState, purge_cache: bool = True):
         # called with rs.lock
         try:
             await self.sio.emit("leaveRoom", {"roomId": rs.room_id})
@@ -556,13 +568,15 @@ class PumpChatManager:
 
         rs.joined = False
 
-        # Purge cache to avoid storing old chats indefinitely
-        try:
-            await self.cache.purge(rs.room_id)
-        except Exception as e:
-            logger.warning(f"cache purge failed for {rs.room_id}: {e}")
-
-        logger.info(f"Left room {rs.room_id} and purged cache.")
+        if purge_cache:
+            # Purge cache to avoid storing old chats indefinitely
+            try:
+                await self.cache.purge(rs.room_id)
+            except Exception as e:
+                logger.warning(f"cache purge failed for {rs.room_id}: {e}")
+            logger.info(f"Left room {rs.room_id} and purged cache.")
+        else:
+            logger.info(f"Left room {rs.room_id} without purging cache.")
 
     async def start_idle_reaper(self, rs: RoomState):
         logger.info(f"Idle reaper started for room {rs.room_id}, timeout={IDLE_TIMEOUT_SECONDS}s.")
