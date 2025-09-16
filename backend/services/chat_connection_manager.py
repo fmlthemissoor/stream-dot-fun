@@ -1,7 +1,6 @@
 import asyncio
 import json
 import logging
-import os
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -13,24 +12,19 @@ import ujson
 from dateutil import parser as dtparser
 from redis.asyncio import Redis
 
+from ..schemas.chat import ChatEventType
 from ..services.audio import AudioService
 from ..services.token_info import get_token_balance_for_owner
 from ..settings import get_settings
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
-WS_BASE_URL = "https://livechat.pump.fun"
-SOCKETIO_PATH = "socket.io"
-DEFAULT_USER_AGENT = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-)
 
 MAX_PER_ROOM = 50
 IDLE_TIMEOUT_SECONDS = int(getattr(settings, "CHAT_IDLE_TIMEOUT_SECONDS", 600))  # 10m default
-RECONCILE_SECONDS = int(getattr(settings, "CHAT_RECONCILE_SECONDS", 30))
-TIMEZONE = ZoneInfo(getattr(settings, "TIMEZONE", "Europe/Vilnius"))
-REDIS_URL = settings.REDIS_URL
-COOKIES_HEADER = getattr(settings, "PUMP_LIVECHAT_COOKIES", os.environ.get("PUMP_LIVECHAT_COOKIES", "")).strip()
+MESSAGE_POLLING_INTERVAL_SECONDS = int(getattr(settings, "CHAT_MESSAGE_POLLING_INTERVAL_SECONDS", 30))
+STALE_ROOM_THRESHOLD_SECONDS = 30
 
 
 # ---------- tiny time helpers ----------
@@ -72,10 +66,9 @@ class RedisChatCache:
     We always keep the newest 50.
     """
 
-    def __init__(self, url: str, logger: logging.Logger):
+    def __init__(self, url: str) -> None:
         self.url = url
         self.redis: Redis | None = None
-        self.logger = logger
 
     async def connect(self):
         self.redis = Redis.from_url(self.url, decode_responses=True)
@@ -90,6 +83,7 @@ class RedisChatCache:
     async def replace_all(self, room_id: str, msgs: list[dict]):
         if not self.redis:
             raise RuntimeError("Redis not connected")
+
         msgs = normalize_oldest_first(msgs)[-MAX_PER_ROOM:]
         k_idx, k_msg = self._k_idx(room_id), self._k_msg(room_id)
         p = self.redis.pipeline(transaction=True)
@@ -107,9 +101,11 @@ class RedisChatCache:
     async def add(self, room_id: str, msg: dict):
         if not self.redis:
             raise RuntimeError("Redis not connected")
+
         mid = msg.get("id")
         if not mid:
             return
+
         k_idx, k_msg = self._k_idx(room_id), self._k_msg(room_id)
         score = ts_to_epoch_ms(msg.get("timestamp"))
         p = self.redis.pipeline(transaction=True)
@@ -130,6 +126,7 @@ class RedisChatCache:
     async def delete_message(self, room_id: str, message_id: str):
         if not self.redis:
             raise RuntimeError("Redis not connected")
+
         k_idx, k_msg = self._k_idx(room_id), self._k_msg(room_id)
         p = self.redis.pipeline(transaction=True)
         p.zrem(k_idx, message_id)
@@ -139,6 +136,7 @@ class RedisChatCache:
     async def wipe_user(self, room_id: str, user_address: str) -> int:
         if not self.redis:
             raise RuntimeError("Redis not connected")
+
         k_idx, k_msg = self._k_idx(room_id), self._k_msg(room_id)
         ids = await self.redis.zrange(k_idx, 0, -1)
         if not ids:
@@ -182,6 +180,7 @@ class RedisChatCache:
     async def purge(self, room_id: str):
         if not self.redis:
             raise RuntimeError("Redis not connected")
+
         k_idx, k_msg = self._k_idx(room_id), self._k_msg(room_id)
         p = self.redis.pipeline(transaction=True)
         p.delete(k_idx)
@@ -199,7 +198,8 @@ class RoomState:
     joined: bool = False
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     idle_task: asyncio.Task | None = None
-    reconcile_task: asyncio.Task | None = None
+    message_polling_task: asyncio.Task | None = None
+    stale_room_task: asyncio.Task | None = None
 
 
 # ---------- manager ----------
@@ -207,7 +207,6 @@ class RoomState:
 
 class PumpChatManager:
     def __init__(self) -> None:
-        self.logger = logging.getLogger("pump-chat-manager")
         self.sio = socketio.AsyncClient(
             reconnection=True,
             reconnection_attempts=0,
@@ -227,7 +226,7 @@ class PumpChatManager:
 
         self.connected_evt = asyncio.Event()
         self.rooms: dict[str, RoomState] = {}
-        self.cache = RedisChatCache(REDIS_URL, self.logger)
+        self.cache = RedisChatCache(settings.REDIS_URL)
         self.audio_service = AudioService()
         self.processing_queue: asyncio.Queue[dict] = asyncio.Queue()
 
@@ -238,120 +237,170 @@ class PumpChatManager:
         await self.cache.connect()
 
         # Start the sequential message processor task
-        processor_task = asyncio.create_task(self._message_processor())
+        processor_task = asyncio.create_task(self.message_processor())
 
         headers = {
             "Origin": "https://pump.fun",
             "Referer": "https://pump.fun/",
-            "User-Agent": DEFAULT_USER_AGENT,
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+            ),
         }
-        if COOKIES_HEADER:
-            headers["Cookie"] = COOKIES_HEADER
-
-        auth = {"origin": "https://pump.fun", "timestamp": int(time.time() * 1000), "token": None}
 
         try:
-            # Connect and stay
-            await self.sio.connect(
-                WS_BASE_URL,
-                headers=headers,
-                transports=["websocket"],
-                socketio_path=SOCKETIO_PATH,
-                auth=auth,
-            )
-            await self.sio.wait()
+            while True:
+                try:
+                    # Auth payload must be recreated each time to get a fresh timestamp
+                    auth = {"origin": "https://pump.fun", "timestamp": int(time.time() * 1000), "token": None}
+
+                    logger.info("Attempting to connect to upstream chat server...")
+                    await self.sio.connect(
+                        "https://livechat.pump.fun",
+                        headers=headers,
+                        transports=["websocket"],
+                        socketio_path="socket.io",
+                        auth=auth,
+                    )
+                    logger.info("Upstream connection successful. Waiting for events...")
+                    await self.sio.wait()
+
+                except socketio.exceptions.ConnectionError as e:
+                    logger.error(f"Upstream connection failed: {e}.")
+                except Exception as e:
+                    # Catch other potential exceptions during connect/wait
+                    logger.error(f"An unexpected error occurred in the connection loop: {e}", exc_info=True)
+
+                # This block runs after a disconnect or a connection error
+                logger.warning("Upstream connection lost. Will attempt to reconnect in 15 seconds.")
+                if self.sio.connected:
+                    await self.sio.disconnect()
+                await asyncio.sleep(15)
+
         except asyncio.CancelledError:
-            self.logger.info("PumpChatManager task cancelled.")
+            logger.info("PumpChatManager run task cancelled.")
+            # The main `finally` block below will handle cleanup.
             raise
-        except Exception as e:
-            self.logger.error(f"PumpChatManager failed: {e}", exc_info=True)
+
         finally:
-            # When the server shuts down, sio.wait() is cancelled.
-            # We must also cancel our processor task to allow a clean exit.
-            self.logger.info("Shutting down message processor...")
+            # This block runs on graceful shutdown (CancelledError)
+            logger.info("Shutting down message processor...")
             processor_task.cancel()
             try:
                 await asyncio.gather(processor_task, return_exceptions=True)
             except asyncio.CancelledError:
                 pass  # The gather itself can be cancelled on forceful shutdown
 
+            logger.info("Disconnecting from upstream...")
             if self.sio.connected:
                 await self.sio.disconnect()
-            self.logger.info("PumpChatManager shutdown complete.")
+            logger.info("PumpChatManager shutdown complete.")
 
     # ---- public API used by routes ----
 
     async def subscribe(self, room_id: str) -> asyncio.Queue:
-        q: asyncio.Queue = asyncio.Queue()
         rs = self.rooms.setdefault(room_id, RoomState(room_id=room_id))
-        self.logger.info(f"Subscribing to room {room_id}. Current subscribers: {len(rs.subscribers)}")
 
         # Cancel any pending idle leave
         if rs.idle_task and not rs.idle_task.done():
             rs.idle_task.cancel()
             rs.idle_task = None
 
+        q: asyncio.Queue = asyncio.Queue()
         async with rs.lock:
             rs.subscribers.add(q)
-            self.logger.info(f"Subscribed to room {room_id}. Total subscribers: {len(rs.subscribers)}")
+            logger.info(f"Subscribed to room {room_id}. Total subscribers: {len(rs.subscribers)}")
+
             # First subscriber? Join + initial fill if not joined
             if not rs.joined:
-                await self._ensure_connected()
-                await self._join_room_locked(rs)
+                await self.ensure_connected()
+                await self.join_room(rs)
+
         return q
 
     async def unsubscribe(self, room_id: str, q: asyncio.Queue):
         rs = self.rooms.get(room_id)
         if not rs:
             return
+
         async with rs.lock:
             if q in rs.subscribers:
                 rs.subscribers.remove(q)
-                self.logger.info(f"Unsubscribed from room {room_id}. Remaining subscribers: {len(rs.subscribers)}")
+                logger.info(f"Unsubscribed from room {room_id}. Remaining subscribers: {len(rs.subscribers)}")
+
             # If no subscribers, start idle timer
             if not rs.subscribers and rs.joined and not rs.idle_task:
-                self.logger.info(f"No subscribers for {room_id}, starting idle reaper.")
-                rs.idle_task = asyncio.create_task(self._idle_reaper(rs))
+                logger.info(f"No subscribers for {room_id}, starting idle reaper.")
+                rs.idle_task = asyncio.create_task(self.start_idle_reaper(rs))
 
     async def get_cached_messages(self, room_id: str) -> list[dict]:
         return await self.cache.get_all(room_id)
 
+    def list_subscribed_tokens(self) -> list[str]:
+        """
+        Just the tokens (roomIds) that currently have subscribers.
+        """
+        return [token for token, rs in self.rooms.items() if len(rs.subscribers) > 0]
+
+    async def restart_room(self, room_id: str):
+        """
+        Force a leave+rejoin cycle for a room.
+        Useful if upstream gets stuck. Safe to call with or without subscribers.
+        """
+        rs = self.rooms.setdefault(room_id, RoomState(room_id=room_id))
+
+        # Cancel idle timer during manual restart
+        if rs.idle_task and not rs.idle_task.done():
+            rs.idle_task.cancel()
+            rs.idle_task = None
+
+        async with rs.lock:
+            # Leave if currently joined
+            if rs.joined:
+                logger.info("Restart: leaving room %s", room_id)
+                await self.leave_room(rs)
+
+            # Rejoin (will also refill cache + start reconcile loop)
+            logger.info("Restart: (re)joining room %s", room_id)
+            await self.ensure_connected()
+            await self.join_room(rs)
+
+            # After we refill cache, push a fresh window to all subscribers, if any.
+            window = await self.cache.get_all(room_id)
+
+        # Publish outside the lock
+        await self._publish(room_id, {"type": ChatEventType.CHAT_WIPED, "data": window})
+
     # ---- socket handlers ----
 
     async def _on_connect(self):
-        self.logger.info("Upstream connected.")
+        logger.info("Upstream connected.")
         self.connected_evt.set()
 
     async def _on_disconnect(self):
-        self.logger.warning("Upstream disconnected. Will attempt to reconnect automatically.")
+        logger.warning("Upstream disconnected. Will attempt to reconnect automatically.")
         self.connected_evt.clear()
         # We keep room states; socketio will reconnect.
 
     async def _on_connect_error(self, data):
-        self.logger.error(f"Connect error: {data}")
+        logger.error(f"Connect error: {data}")
 
     async def _on_set_cookie(self, data):
-        try:
-            name = data.get("name")
-            value = data.get("value")
-            self.logger.info(f"Server setCookie: {name}={value}")
-        except Exception:
-            self.logger.info(f"setCookie: {data}")
+        pass
 
     async def _on_new_message(self, msg: dict):
-        room_id = msg.get("roomId")
-        if not room_id:
+        if not msg.get("roomId"):
             return
+
         # Put message onto the queue for sequential processing.
         # This handler is now extremely fast and non-blocking.
         self.processing_queue.put_nowait(msg)
 
-    async def _message_processor(self) -> None:
+    async def message_processor(self) -> None:
         """
         A single worker that processes messages from the queue one by one,
         ensuring strict order and preventing concurrent processing.
         """
-        self.logger.info("Message processor worker started.")
+        logger.info("Message processor worker started.")
         try:
             while True:
                 msg = await self.processing_queue.get()
@@ -359,6 +408,13 @@ class PumpChatManager:
                 if not room_id:
                     self.processing_queue.task_done()
                     continue
+
+                # Reset the stale room timer for this room
+                rs = self.rooms.get(room_id)
+                if rs and rs.joined:
+                    if rs.stale_room_task and not rs.stale_room_task.done():
+                        rs.stale_room_task.cancel()
+                    rs.stale_room_task = asyncio.create_task(self.start_stale_room_timer(rs))
 
                 try:
                     # --- All processing for a single message happens here ---
@@ -377,61 +433,69 @@ class PumpChatManager:
                     await self.cache.add(room_id, msg)
 
                     # 3. Publish the final, processed message to the frontend
-                    await self._publish(room_id, {"type": "newMessage", "data": msg})
+                    await self._publish(room_id, {"type": ChatEventType.NEW_MESSAGE, "data": msg})
 
                 except Exception as e:
-                    self.logger.error(f"Error processing message for room {room_id}: {e}", exc_info=True)
+                    logger.error(f"Error processing message for room {room_id}: {e}", exc_info=True)
+
                 finally:
                     self.processing_queue.task_done()
 
         except asyncio.CancelledError:
-            self.logger.info("Message processor worker stopped.")
+            logger.info("Message processor worker stopped.")
 
     async def _on_message_deleted(self, data: dict):
         try:
-            mid = data.get("messageId")
+            message_id = data.get("messageId")
             room_id = data.get("roomId")
-            if mid and room_id:
-                self.logger.info(f"Received messageDeleted for room {room_id}, msgId={mid}")
-                rs = self.rooms.get(room_id)
-                if rs:
-                    async with rs.lock:
-                        await self.cache.delete_message(room_id, mid)
-                else:
-                    await self.cache.delete_message(room_id, mid)
-                await self._publish(room_id, {"type": "messageDeleted", "data": {"messageId": mid}})
+            if not message_id or not room_id:
+                return
+
+            logger.info(f"Received messageDeleted for room {room_id}, msgId={message_id}")
+            rs = self.rooms.get(room_id)
+            if rs:
+                async with rs.lock:
+                    await self.cache.delete_message(room_id, message_id)
+            else:
+                await self.cache.delete_message(room_id, message_id)
+
+            await self._publish(room_id, {"type": ChatEventType.MESSAGE_DELETED, "data": {"messageId": message_id}})
+
         except Exception as e:
-            self.logger.warning(f"messageDeleted handler error: {e}")
+            logger.warning(f"messageDeleted handler error: {e}")
 
     async def _on_user_messages_wiped(self, data: dict):
         try:
             user_addr = data.get("userAddress")
             room_id = data.get("roomId")
-            if user_addr and room_id:
-                self.logger.info(f"Received userMessagesWiped for room {room_id}, user={user_addr}")
-                rs = self.rooms.get(room_id)
-                if rs:
-                    async with rs.lock:
-                        n = await self.cache.wipe_user(room_id, user_addr)
-                        window = await self.cache.get_all(room_id)
-                else:
+            if not user_addr or not room_id:
+                return
+
+            logger.info(f"Received userMessagesWiped for room {room_id}, user={user_addr}")
+            rs = self.rooms.get(room_id)
+            if rs:
+                async with rs.lock:
                     n = await self.cache.wipe_user(room_id, user_addr)
                     window = await self.cache.get_all(room_id)
-                self.logger.info(f"userMessagesWiped: removed {n} msgs for {user_addr} in {room_id}")
-                await self._publish(room_id, {"type": "chatWiped", "data": window})
+            else:
+                n = await self.cache.wipe_user(room_id, user_addr)
+                window = await self.cache.get_all(room_id)
+            logger.info(f"userMessagesWiped: removed {n} msgs for {user_addr} in {room_id}")
+
+            await self._publish(room_id, {"type": ChatEventType.CHAT_WIPED, "data": window})
+
         except Exception as e:
-            self.logger.warning(f"userMessagesWiped handler error: {e}")
+            logger.warning(f"userMessagesWiped handler error: {e}")
 
     # ---- internals ----
 
-    async def _ensure_connected(self):
+    async def ensure_connected(self):
         # Wait for upstream connection
         await self.connected_evt.wait()
 
-    async def _join_room_locked(self, rs: RoomState):
+    async def join_room(self, rs: RoomState) -> None:
         # called with rs.lock
-        payload = {"roomId": rs.room_id, "username": ""}
-        await self.sio.emit("joinRoom", payload)
+        await self.sio.emit("joinRoom", {"roomId": rs.room_id, "username": ""})
 
         # Try to fetch initial history (best-effort)
         msgs: list[dict] = []
@@ -441,12 +505,13 @@ class PumpChatManager:
             while remaining > 0:
                 req = {"roomId": rs.room_id, "before": before, "limit": min(remaining, 50)}
                 resp = await self.sio.call("getMessageHistory", req, timeout=10)
-                batch = self._extract_messages(resp)
+                batch = self.parse_messages(resp)
                 if not batch:
                     break
 
                 batch = normalize_oldest_first(batch)
                 msgs.extend(batch)
+
                 remaining = MAX_PER_ROOM - len(msgs)
                 oldest = batch[0]
                 before = oldest.get("timestamp") or oldest.get("id")
@@ -454,30 +519,40 @@ class PumpChatManager:
                     break
 
         except Exception as e:
-            self.logger.warning(f"getMessageHistory failed for {rs.room_id}: {e}")
+            logger.warning(f"getMessageHistory failed for {rs.room_id}: {e}")
 
         if msgs:
             await self.cache.replace_all(rs.room_id, msgs[-MAX_PER_ROOM:])
 
         rs.joined = True
-        self.logger.info(f"Joined room {rs.room_id} (subscribers={len(rs.subscribers)})")
+        logger.info(f"Joined room {rs.room_id} (subscribers={len(rs.subscribers)})")
 
-        # ---- start (or restart) reconcile loop ----
-        if rs.reconcile_task and not rs.reconcile_task.done():
-            rs.reconcile_task.cancel()
-        rs.reconcile_task = asyncio.create_task(self._reconcile_loop(rs))
+        # ---- start (or restart) message polling cron task ----
+        if rs.message_polling_task and not rs.message_polling_task.done():
+            rs.message_polling_task.cancel()
+        rs.message_polling_task = asyncio.create_task(self.start_message_polling_task(rs))
 
-    async def _leave_room_locked(self, rs: RoomState):
+        # ---- start stale room timer ----
+        if rs.stale_room_task and not rs.stale_room_task.done():
+            rs.stale_room_task.cancel()
+        rs.stale_room_task = asyncio.create_task(self.start_stale_room_timer(rs))
+
+    async def leave_room(self, rs: RoomState):
         # called with rs.lock
         try:
             await self.sio.emit("leaveRoom", {"roomId": rs.room_id})
         except Exception as e:
-            self.logger.warning(f"leaveRoom emit failed for {rs.room_id}: {e}")
+            logger.warning(f"leaveRoom emit failed for {rs.room_id}: {e}")
 
-        # stop reconcile
-        if rs.reconcile_task and not rs.reconcile_task.done():
-            rs.reconcile_task.cancel()
-        rs.reconcile_task = None
+        # stop message polling cron task
+        if rs.message_polling_task and not rs.message_polling_task.done():
+            rs.message_polling_task.cancel()
+        rs.message_polling_task = None
+
+        # stop stale room timer
+        if rs.stale_room_task and not rs.stale_room_task.done():
+            rs.stale_room_task.cancel()
+        rs.stale_room_task = None
 
         rs.joined = False
 
@@ -485,27 +560,48 @@ class PumpChatManager:
         try:
             await self.cache.purge(rs.room_id)
         except Exception as e:
-            self.logger.warning(f"cache purge failed for {rs.room_id}: {e}")
-        self.logger.info(f"Left room {rs.room_id} and purged cache.")
+            logger.warning(f"cache purge failed for {rs.room_id}: {e}")
 
-    async def _idle_reaper(self, rs: RoomState):
-        self.logger.info(f"Idle reaper started for room {rs.room_id}, timeout={IDLE_TIMEOUT_SECONDS}s.")
+        logger.info(f"Left room {rs.room_id} and purged cache.")
+
+    async def start_idle_reaper(self, rs: RoomState):
+        logger.info(f"Idle reaper started for room {rs.room_id}, timeout={IDLE_TIMEOUT_SECONDS}s.")
         try:
             await asyncio.sleep(IDLE_TIMEOUT_SECONDS)
             async with rs.lock:
                 if not rs.subscribers and rs.joined:
-                    self.logger.info(f"Idle timeout reached for {rs.room_id}. Leaving room.")
-                    await self._leave_room_locked(rs)
+                    logger.info(f"Idle timeout reached for {rs.room_id}. Leaving room.")
+                    await self.leave_room(rs)
+
         except asyncio.CancelledError:
-            self.logger.info(f"Idle reaper cancelled for room {rs.room_id}.")
+            logger.info(f"Idle reaper cancelled for room {rs.room_id}.")
             # Someone subscribed again—do nothing
             return
+
+    async def start_stale_room_timer(self, rs: RoomState):
+        try:
+            await asyncio.sleep(STALE_ROOM_THRESHOLD_SECONDS)
+            logger.warning(
+                f"Room {rs.room_id} has not received a message in {STALE_ROOM_THRESHOLD_SECONDS}s. Restarting."
+            )
+            # We create a new task to avoid blocking the timer coroutine
+            asyncio.create_task(self._safe_restart_room_task(rs.room_id))
+        except asyncio.CancelledError:
+            # This is expected when a new message arrives and resets the timer
+            logger.debug(f"Stale room timer cancelled for room {rs.room_id}.")
+
+    async def _safe_restart_room_task(self, room_id: str):
+        try:
+            await self.restart_room(room_id)
+        except Exception as e:
+            logger.error(f"An error occurred during the automatic restart of room {room_id}: {e}", exc_info=True)
 
     async def _publish(self, room_id: str, event: dict):
         rs = self.rooms.get(room_id)
         if not rs or not rs.subscribers:
             return
-        self.logger.debug(
+
+        logger.debug(
             f"Publishing event type '{event.get('type')}' to {len(rs.subscribers)} subscribers in room {room_id}"
         )
         # Fan-out (non-blocking put with backpressure handled by queues)
@@ -515,12 +611,13 @@ class PumpChatManager:
                 q.put_nowait(event)
             except Exception:
                 dead.append(q)
+
         if dead:
             async with rs.lock:
                 for q in dead:
                     rs.subscribers.discard(q)
 
-    def _extract_messages(self, resp: Any) -> list[dict]:
+    def parse_messages(self, resp: Any) -> list[dict]:
         """
         Normalize the weird shapes that come back from socket.io `call()`:
         - {"messages":[...]}
@@ -554,27 +651,30 @@ class PumpChatManager:
                     return list(resp)
 
             return []
+
         except Exception:
             return []
 
-    async def _reconcile_loop(self, rs: RoomState):
-        self.logger.info(f"Reconcile loop started for room {rs.room_id} (every {RECONCILE_SECONDS}s).")
+    async def start_message_polling_task(self, rs: RoomState):
+        logger.info(
+            f"Message polling cron task started for room {rs.room_id} (every {MESSAGE_POLLING_INTERVAL_SECONDS}s)."
+        )
         try:
             while True:
-                await asyncio.sleep(RECONCILE_SECONDS)
+                await asyncio.sleep(MESSAGE_POLLING_INTERVAL_SECONDS)
                 # If we got here after a cancel, stop quickly
                 if not rs.joined:
                     break
 
                 try:
-                    latest = await self._fetch_latest_window(rs.room_id)
+                    latest = await self._fetch_latest_window(rs.room_id, limit=20)
                 except Exception as e:
-                    self.logger.info(f"Reconcile fetch failed for {rs.room_id}: {e}")
+                    logger.info(f"Message polling cron task fetch failed for {rs.room_id}: {e}")
                     continue
 
                 # If upstream returns nothing (transient / shape issue), keep current window.
                 if not latest:
-                    self.logger.debug(f"Reconcile fetched empty for {rs.room_id}; preserving current cache.")
+                    logger.debug(f"Message polling cron task fetched empty for {rs.room_id}; preserving current cache.")
                     continue
 
                 async with rs.lock:
@@ -582,65 +682,58 @@ class PumpChatManager:
                         continue
 
                     current = await self.cache.get_all(rs.room_id)
+                    merged = self._merge_windows(current, latest)
+
                     prev_ids = [m.get("id") for m in current]
-                    new_ids = [m.get("id") for m in latest]
+                    new_ids = [m.get("id") for m in merged]
 
                     # Only refresh & fan-out if there is a change (order or membership)
                     if prev_ids != new_ids:
-                        self.logger.info(f"Reconcile loop refreshing window for {rs.room_id}")
-                        await self.cache.replace_all(rs.room_id, latest)
-                        await self._publish(rs.room_id, {"type": "chatWiped", "data": latest})
+                        logger.info(f"Message polling cron task refreshing window for {rs.room_id}")
+                        await self.cache.replace_all(rs.room_id, merged)
+                        await self._publish(rs.room_id, {"type": ChatEventType.CHAT_WIPED, "data": merged})
 
         except asyncio.CancelledError:
-            self.logger.info(f"Reconcile loop cancelled for room {rs.room_id}.")
+            logger.info(f"Message polling cron task cancelled for room {rs.room_id}.")
             return
-        except Exception as e:
-            self.logger.warning(f"Reconcile loop error for {rs.room_id}: {e}")
 
-    async def _fetch_latest_window(self, room_id: str) -> list[dict]:
+        except Exception as e:
+            logger.warning(f"Message polling cron task error for {rs.room_id}: {e}")
+
+    async def _fetch_latest_window(self, room_id: str, limit: int | None = None) -> list[dict]:
         """
-        Fetch a single page of the newest messages (up to MAX_PER_ROOM).
-        We normalize oldest->newest and return at most MAX_PER_ROOM items.
+        Fetch a single page of the newest messages (up to `limit`).
+        Returns newest MAX_PER_ROOM in oldest->newest order.
         """
-        req = {"roomId": room_id, "before": None, "limit": 20}
+        logger.info(f"Fetching latest window for room {room_id} with limit {limit}")
+        req = {"roomId": room_id, "before": None, "limit": limit or MAX_PER_ROOM}
         resp = await self.sio.call("getMessageHistory", req, timeout=30)
-        batch = self._extract_messages(resp)
+        batch = self.parse_messages(resp)
+
         return normalize_oldest_first(batch)[-MAX_PER_ROOM:]
 
-    async def restart_room(self, room_id: str):
+    def _merge_windows(self, current: list[dict], incoming: list[dict]) -> list[dict]:
         """
-        Force a leave+rejoin cycle for a room.
-        Useful if upstream gets stuck. Safe to call with or without subscribers.
+        Merge current cached window with incoming polled window:
+        - De-duplicate by message id
+        - Prefer the newer (by timestamp) copy when the same id appears
+        - Sort by timestamp (oldest->newest)
+        - Keep only the newest MAX_PER_ROOM
         """
-        rs = self.rooms.setdefault(room_id, RoomState(room_id=room_id))
 
-        # Cancel idle timer during manual restart
-        if rs.idle_task and not rs.idle_task.done():
-            rs.idle_task.cancel()
-            rs.idle_task = None
+        by_id: dict[str, dict] = {m["id"]: m for m in current if m.get("id")}
 
-        async with rs.lock:
-            # Leave if currently joined
-            if rs.joined:
-                self.logger.info("Restart: leaving room %s", room_id)
-                await self._leave_room_locked(rs)
+        # Overlay with incoming; keep the newer copy if conflict
+        for m in incoming:
+            message_id = m.get("id")
+            if not message_id:
+                continue
 
-            # Rejoin (will also refill cache + start reconcile loop)
-            self.logger.info("Restart: (re)joining room %s", room_id)
-            await self._ensure_connected()
-            await self._join_room_locked(rs)
+            prev = by_id.get(message_id)
+            if prev is None or ts_to_epoch_ms(m.get("timestamp")) >= ts_to_epoch_ms(prev.get("timestamp")):
+                by_id[message_id] = m
 
-            # After we refill cache, push a fresh window to all subscribers, if any.
-            window = await self.cache.get_all(room_id)
-
-        # Publish outside the lock
-        await self._publish(room_id, {"type": "chatWiped", "data": window})
-
-    def list_subscribed_tokens(self) -> list[str]:
-        """
-        Just the tokens (roomIds) that currently have subscribers.
-        """
-        return [token for token, rs in self.rooms.items() if len(rs.subscribers) > 0]
+        return normalize_oldest_first(list(by_id.values()))[-MAX_PER_ROOM:]
 
 
 # Singleton manager

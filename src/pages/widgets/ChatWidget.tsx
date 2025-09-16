@@ -174,12 +174,18 @@ export const ChatWidget = () => {
             messageIdSet.current = new Set(initial.map((m) => m.id));
           } else if (payload.type === "newMessage") {
             const incoming = processMessages([payload.data]).filter(Boolean);
-            console.log("Incoming messages:", incoming);
             if (incoming.length > 0) {
               const msg = incoming[0];
               if (!messageIdSet.current.has(msg.id)) {
                 messageIdSet.current.add(msg.id);
-                setMessages((prev) => [...prev, msg]);
+                setMessages((prev) =>
+                  [...prev, msg].sort((a, b) => {
+                    const tsA = new Date(a.timestamp).getTime();
+                    const tsB = new Date(b.timestamp).getTime();
+                    if (tsA !== tsB) return tsA - tsB;
+                    return a.id.localeCompare(b.id);
+                  }),
+                );
               }
             }
           } else if (payload.type === "messageDeleted") {

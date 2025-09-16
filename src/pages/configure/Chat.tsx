@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { FaCheck } from "react-icons/fa";
-import { BetaAuthWall } from "../../components/auth/BetaAuthWall";
 import { ChatPreview } from "../../components/configure/ChatPreview";
 import { PreviewCard } from "../../components/configure/PreviewCard";
 import { WidgetUrlSection } from "../../components/configure/WidgetUrlSection";
@@ -132,43 +131,37 @@ export const Chat = () => {
           <div>
             <div>
               <h2 className="mb-4 text-xl font-semibold text-white">2. TTS Configuration</h2>
-              <BetaAuthWall
-                inline
-                title="TTS is in Beta"
-                description="Text-to-Speech is a beta feature. Please enter the access token to enable TTS configuration."
-              >
-                <div className="form-control">
-                  <label className="flex cursor-pointer items-center space-x-2">
-                    <input
-                      type="checkbox"
-                      className="checkbox-custom-pink checkbox checkbox-sm border border-config-input-border"
-                      checked={ttsEnabled}
-                      onChange={(e) => setTtsEnabled(e.target.checked)}
-                    />
-                    <span className="text-sm text-white">Enable Text-to-Speech</span>
+              <div className="form-control">
+                <label className="flex cursor-pointer items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    className="checkbox-custom-pink checkbox checkbox-sm border border-config-input-border"
+                    checked={ttsEnabled}
+                    onChange={(e) => setTtsEnabled(e.target.checked)}
+                  />
+                  <span className="text-sm text-white">Enable Text-to-Speech</span>
+                </label>
+              </div>
+              {ttsEnabled && (
+                <div className="form-control mt-4 w-full">
+                  <label className="label">
+                    <span className="label-text text-white">Minimum Token Amount for TTS</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="0"
+                    className="input w-full rounded-lg border border-config-input-border bg-config-input-bg text-white
+                      placeholder-config-placeholder-text focus:border-custom-pink focus:outline-none"
+                    value={minTokenAmount}
+                    onChange={(e) => setMinTokenAmount(e.target.value.replace(/[^0-9]/g, ""))}
+                  />
+                  <label className="label">
+                    <span className="label-text-alt text-config-help-text">
+                      Users must hold this amount of your token to use !tts. Default is 0 (everyone can).
+                    </span>
                   </label>
                 </div>
-                {ttsEnabled && (
-                  <div className="form-control mt-4 w-full">
-                    <label className="label">
-                      <span className="label-text text-white">Minimum Token Amount for TTS</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="0"
-                      className="input w-full rounded-lg border border-config-input-border bg-config-input-bg text-white
-                        placeholder-config-placeholder-text focus:border-custom-pink focus:outline-none"
-                      value={minTokenAmount}
-                      onChange={(e) => setMinTokenAmount(e.target.value.replace(/[^0-9]/g, ""))}
-                    />
-                    <label className="label">
-                      <span className="label-text-alt text-config-help-text">
-                        Users must hold this amount of your token to use !tts. Default is 0 (everyone can).
-                      </span>
-                    </label>
-                  </div>
-                )}
-              </BetaAuthWall>
+              )}
             </div>
           </div>
 

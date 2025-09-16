@@ -6,6 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, WebSocket, WebSocketDisconnect
 
+from ..schemas.chat import ChatEventType
 from ..services.chat_connection_manager import manager as chat_manager
 from ..settings import get_settings
 
@@ -15,7 +16,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
 
-def _map_msg(m: dict[str, Any]) -> dict[str, Any]:
+def map_to_frontend_message(m: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": m.get("id") or m.get("_id"),
         "username": m.get("username") or "anon",
@@ -81,18 +82,22 @@ async def chat_ws(websocket: WebSocket, token: str) -> None:
     try:
         # Initial payload from cache (if the room just joined, cache was refilled best-effort)
         initial = await chat_manager.get_cached_messages(room_id)
-        await websocket.send_json({"type": "initialMessages", "data": [_map_msg(m) for m in initial]})
+        await websocket.send_json({"type": "initialMessages", "data": [map_to_frontend_message(m) for m in initial]})
 
         while True:
             event = await queue.get()
             etype = event.get("type")
-            if etype == "newMessage":
-                await websocket.send_json({"type": "newMessage", "data": _map_msg(event["data"])})
-            elif etype == "messageDeleted":
+
+            if etype == ChatEventType.NEW_MESSAGE:
+                await websocket.send_json({"type": "newMessage", "data": map_to_frontend_message(event["data"])})
+
+            elif etype == ChatEventType.MESSAGE_DELETED:
                 await websocket.send_json({"type": "messageDeleted", "data": {"messageId": event["data"]["messageId"]}})
-            elif etype == "chatWiped":
+
+            elif etype == ChatEventType.CHAT_WIPED:
                 msgs = event.get("data") or []
-                await websocket.send_json({"type": "chatWiped", "data": [_map_msg(m) for m in msgs]})
+                await websocket.send_json({"type": "chatWiped", "data": [map_to_frontend_message(m) for m in msgs]})
+
             else:
                 # Unknown/diagnostic event — ignore rather than break clients
                 logger.debug("Ignoring unknown event type: %s", etype)
