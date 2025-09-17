@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     DEV_PRIVATE_KEY: str  # Base58 encoded private key
     DEV_TOKEN_MINT: str  # Dev token mint address for burning
 
+    TELEGRAM_BOT_TOKEN: str | None = None
+    TELEGRAM_CHAT_ID: str | None = None
+
     # SOLANA_RPC_URL: str = "https://api.devnet.solana.com"
     # SOLANA_RPC_URL: str = "https://api.mainnet-beta.solana.com"
     SOLANA_RPC_URL: str = "https://mainnet.helius-rpc.com/?api-key=YOUR_HELIUS_API_KEY"

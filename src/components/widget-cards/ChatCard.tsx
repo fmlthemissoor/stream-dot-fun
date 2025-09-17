@@ -10,6 +10,7 @@ export interface ChatMessageData {
   replyPreview?: string;
   timestamp: string;
   colorClass: string;
+  audio?: string;
   author_token_balance?: number;
 }
 

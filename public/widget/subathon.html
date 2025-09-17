@@ -114,6 +114,7 @@
       let hasInitialized = false;
       const processedTxSigs = new Set();
       const MAX_PROCESSED_SIGS = 1000;
+      const ABNORMAL_TIME_CHANGE_THRESHOLD_SECONDS = 3600; // 1 hours
 
       const subathonColorPresets = {
         light: { titleText: "#FFFFFF", timerText: "#cbf8d8" },
@@ -136,6 +137,28 @@
           errorMessageDiv.style.display = "block";
         }
         console.error(message);
+      }
+
+      function logAbnormalTimeChange(tx, secondsChanged, type) {
+        console.log(tx, secondsChanged, type);
+
+        const message = `Abnormal time change detected:
+Type: ${type}
+Token: ${tokenToSubscribe}
+Seconds: ${secondsChanged.toFixed(2)}
+Transaction: ${JSON.stringify(tx, null, 2)}`;
+
+        console.warn(message);
+
+        fetch("https://api.streamdotfun.com/v1/chat/log_abnormal_subathon", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            message: message,
+          }),
+        }).catch((err) => console.error("Failed to log abnormal time change:", err));
       }
 
       function updateTimerDisplay() {
@@ -282,10 +305,16 @@
 
               if (tx.e === "buy") {
                 const secondsToAdd = solAmount * secondsPerSolBuy;
+                if (secondsToAdd > ABNORMAL_TIME_CHANGE_THRESHOLD_SECONDS) {
+                  logAbnormalTimeChange(tx, secondsToAdd, "buy");
+                }
                 // console.log(tx.e, solAmount, secondsToAdd);
                 totalSeconds += secondsToAdd;
               } else if (tx.e === "sell" && secondsPerSolSell > 0) {
                 const secondsToRemove = solAmount * secondsPerSolSell;
+                if (secondsToRemove > ABNORMAL_TIME_CHANGE_THRESHOLD_SECONDS) {
+                  logAbnormalTimeChange(tx, secondsToRemove, "sell");
+                }
                 // console.log(tx.e, solAmount, secondsToRemove);
                 totalSeconds -= secondsToRemove;
               }

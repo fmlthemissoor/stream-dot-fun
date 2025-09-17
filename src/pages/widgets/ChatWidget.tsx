@@ -5,23 +5,15 @@ import { ChatCard, ChatMessageData } from "../../components/widget-cards/ChatCar
 import { parseChatWidgetConfig } from "../../utils/parsers";
 
 const MAX_RECONNECT_ATTEMPTS = 10;
-const usernameColors = [
-  "username-color-0",
-  "username-color-1",
-  "username-color-2",
-  "username-color-3",
-  "username-color-4",
-  "username-color-5",
-  "username-color-6",
-  "username-color-7",
-];
 
 const audioQueue = new (class AudioQueue {
-  private queue: string[] = [];
+  private queue: { audioData: string; timestamp: string }[] = [];
   private isPlaying = false;
 
-  add(audioData: string) {
-    this.queue.push(audioData);
+  add(audioData: string, timestamp: string) {
+    this.queue.push({ audioData, timestamp });
+    // Sort by timestamp (oldest first) every time a new item is added.
+    this.queue.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
     this.process();
   }
 
@@ -30,9 +22,9 @@ const audioQueue = new (class AudioQueue {
       return;
     }
     this.isPlaying = true;
-    const audioData = this.queue.shift();
-    if (audioData) {
-      this.playAudio(audioData).finally(() => {
+    const item = this.queue.shift();
+    if (item) {
+      this.playAudio(item.audioData).finally(() => {
         this.isPlaying = false;
         this.process();
       });
@@ -109,8 +101,6 @@ export const ChatWidget = () => {
   const [searchParams] = useSearchParams();
   const ws = useRef<WebSocket | null>(null);
   const reconnectAttempts = useRef(0);
-  const userColorMap = useRef<Record<string, string>>({});
-  const nextColorIndex = useRef(0);
 
   const { error, config } = useMemo(() => parseChatWidgetConfig(searchParams), [searchParams]);
 
@@ -120,14 +110,6 @@ export const ChatWidget = () => {
 
   // Track IDs to avoid accidental duplicates on flaky networks/reconnects.
   const messageIdSet = useRef<Set<string>>(new Set());
-
-  const getColorForUser = (username: string) => {
-    if (!userColorMap.current[username]) {
-      userColorMap.current[username] = usernameColors[nextColorIndex.current % usernameColors.length];
-      nextColorIndex.current++;
-    }
-    return userColorMap.current[username];
-  };
 
   useEffect(() => {
     if (!config || error) return;
@@ -151,56 +133,51 @@ export const ChatWidget = () => {
           const payload = JSON.parse(event.data);
           log("Received message, type:", payload.type);
 
-          // Make sure each message has a username color + apply blacklist
-          const processMessages = (msgs: any[]): ChatMessageData[] =>
-            msgs
-              .filter((msg) => !isMessageBlacklisted(msg, config.blacklist))
-              .map((msg) => {
-                if (msg.audio && config.ttsEnabled) {
-                  const balance = msg.author_token_balance || 0;
-                  if (balance >= config.minTokenAmount) {
-                    audioQueue.add(msg.audio);
-                  }
-                }
-                return { ...msg, colorClass: getColorForUser(msg.username) };
-              });
+          // Just applies the blacklist.
+          const applyBlacklist = (msgs: any[]): ChatMessageData[] =>
+            msgs.filter((msg) => !isMessageBlacklisted(msg, config.blacklist));
 
-          if (payload.type === "initialMessages") {
-            const initial = processMessages(payload.data || []);
-            // Reset color map only if you want fresh colors per session; keep as-is otherwise
-            // userColorMap.current = {}; nextColorIndex.current = 0;  // optional
-            setMessages(initial);
-            // Rebuild the ID set
-            messageIdSet.current = new Set(initial.map((m) => m.id));
-          } else if (payload.type === "newMessage") {
-            const incoming = processMessages([payload.data]).filter(Boolean);
-            if (incoming.length > 0) {
-              const msg = incoming[0];
-              if (!messageIdSet.current.has(msg.id)) {
-                messageIdSet.current.add(msg.id);
-                setMessages((prev) =>
-                  [...prev, msg].sort((a, b) => {
-                    const tsA = new Date(a.timestamp).getTime();
-                    const tsB = new Date(b.timestamp).getTime();
-                    if (tsA !== tsB) return tsA - tsB;
-                    return a.id.localeCompare(b.id);
-                  }),
-                );
+          // Queues TTS audio for a list of messages.
+          const queueTtsAudio = (msgs: ChatMessageData[]) => {
+            for (const msg of msgs) {
+              if (msg.audio && config.ttsEnabled) {
+                const balance = msg.author_token_balance || 0;
+                if (balance >= config.minTokenAmount) {
+                  audioQueue.add(msg.audio, msg.timestamp);
+                }
               }
             }
-          } else if (payload.type === "messageDeleted") {
-            const mid: string | undefined = payload.data?.messageId;
-            if (mid) {
-              messageIdSet.current.delete(mid);
-              setMessages((prev) => prev.filter((m) => m.id !== mid));
+          };
+
+          if (payload.type === "initialMessages") {
+            const initial = applyBlacklist(payload.data || []);
+            setMessages(initial);
+            messageIdSet.current = new Set(initial.map((m) => m.id));
+          } else if (payload.type === "newMessages") {
+            const newMessages = applyBlacklist(payload.data || []);
+            const uniqueNewMessages = newMessages.filter((msg) => !messageIdSet.current.has(msg.id));
+
+            if (uniqueNewMessages.length > 0) {
+              // TTS is only queued for NEW messages, not initial historical ones.
+              queueTtsAudio(uniqueNewMessages);
+
+              uniqueNewMessages.forEach((msg) => messageIdSet.current.add(msg.id));
+              setMessages((prev) =>
+                [...prev, ...uniqueNewMessages].sort((a, b) => {
+                  const tsA = new Date(a.timestamp).getTime();
+                  const tsB = new Date(b.timestamp).getTime();
+                  if (tsA !== tsB) return tsA - tsB;
+                  return a.id.localeCompare(b.id);
+                }),
+              );
             }
-          } else if (payload.type === "chatWiped") {
-            // Server sends a full refreshed window after a user wipe
-            userColorMap.current = {};
-            nextColorIndex.current = 0;
-            const refreshed = processMessages(payload.data || []);
-            setMessages(refreshed);
-            messageIdSet.current = new Set(refreshed.map((m) => m.id));
+          } else if (payload.type === "deleteMessages") {
+            const idsToDelete: string[] = payload.data || [];
+            if (idsToDelete.length > 0) {
+              const idSetToDelete = new Set(idsToDelete);
+              idSetToDelete.forEach((id) => messageIdSet.current.delete(id));
+              setMessages((prev) => prev.filter((m) => !idSetToDelete.has(m.id)));
+            }
           }
         } catch (err) {
           logError("Failed to parse message:", err);

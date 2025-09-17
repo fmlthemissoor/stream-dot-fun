@@ -27,6 +27,18 @@ MESSAGE_POLLING_INTERVAL_SECONDS = int(getattr(settings, "CHAT_MESSAGE_POLLING_I
 STALE_ROOM_THRESHOLD_SECONDS = 30
 
 
+USERNAME_COLORS = [
+    "username-color-0",
+    "username-color-1",
+    "username-color-2",
+    "username-color-3",
+    "username-color-4",
+    "username-color-5",
+    "username-color-6",
+    "username-color-7",
+]
+
+
 # ---------- tiny time helpers ----------
 
 
@@ -85,6 +97,31 @@ class RedisChatCache:
     def _k_msg(self, room_id: str) -> str:
         return f"chat:{room_id}:msg"
 
+    def _k_colors(self, room_id: str) -> str:
+        return f"chat:{room_id}:colors"
+
+    def _k_color_idx(self, room_id: str) -> str:
+        return f"chat:{room_id}:color_idx"
+
+    async def get_or_assign_user_color(self, room_id: str, username: str) -> str:
+        if not self.redis:
+            raise RuntimeError("Redis not connected")
+
+        # 1. Check if user already has a color in this room
+        k_colors = self._k_colors(room_id)
+        color = await self.redis.hget(k_colors, username)
+        if color:
+            return color
+
+        # 2. If not, assign a new one atomically
+        k_color_idx = self._k_color_idx(room_id)
+        new_idx = await self.redis.incr(k_color_idx)
+        color = USERNAME_COLORS[new_idx % len(USERNAME_COLORS)]
+
+        # 3. Store and return it
+        await self.redis.hset(k_colors, username, color)
+        return color
+
     async def replace_all(self, room_id: str, msgs: list[dict]):
         if not self.redis:
             raise RuntimeError("Redis not connected")
@@ -118,6 +155,7 @@ class RedisChatCache:
         p.zadd(k_idx, {mid: score})
         p.zcard(k_idx)
         res = await p.execute()
+
         zcount = res[-1] if isinstance(res[-1], int) else None
         if zcount and zcount > MAX_PER_ROOM:
             over = zcount - MAX_PER_ROOM
@@ -138,14 +176,15 @@ class RedisChatCache:
         p.hdel(k_msg, message_id)
         await p.execute()
 
-    async def wipe_user(self, room_id: str, user_address: str) -> int:
+    async def wipe_user(self, room_id: str, user_address: str) -> list[str]:
         if not self.redis:
             raise RuntimeError("Redis not connected")
 
         k_idx, k_msg = self._k_idx(room_id), self._k_msg(room_id)
         ids = await self.redis.zrange(k_idx, 0, -1)
         if not ids:
-            return 0
+            return []
+
         payloads = await self.redis.hmget(k_msg, ids)
         to_remove: list[str] = []
         for mid, raw in zip(ids, payloads):
@@ -162,7 +201,8 @@ class RedisChatCache:
             p.zrem(k_idx, *to_remove)
             p.hdel(k_msg, *to_remove)
             await p.execute()
-        return len(to_remove)
+
+        return to_remove
 
     async def get_all(self, room_id: str) -> list[dict]:
         if not self.redis:
@@ -193,6 +233,9 @@ class RedisChatCache:
         p = self.redis.pipeline(transaction=True)
         p.delete(k_idx)
         p.delete(k_msg)
+        # Also clear color assignments when purging a room
+        p.delete(self._k_colors(room_id))
+        p.delete(self._k_color_idx(room_id))
         await p.execute()
 
 
@@ -366,6 +409,9 @@ class PumpChatManager:
             rs.idle_task = None
 
         async with rs.lock:
+            # Get current state before leaving
+            current_messages = await self.cache.get_all(room_id)
+
             # Leave if currently joined
             if rs.joined:
                 logger.info("Restart: leaving room %s", room_id)
@@ -376,11 +422,20 @@ class PumpChatManager:
             await self.ensure_connected()
             await self.join_room(rs)
 
-            # After we refill cache, push a fresh window to all subscribers, if any.
-            window = await self.cache.get_all(room_id)
+            # After we refill cache, get the new window and calculate the diff
+            new_messages_from_pump = await self.cache.get_all(room_id)
+            added_raw, deleted_ids = self._diff_message_windows(current_messages, new_messages_from_pump)
+            logger.info(f"Restart diff for {room_id}: {len(added_raw)} added, {len(deleted_ids)} deleted.")
 
-        # Publish outside the lock
-        await self._publish(room_id, {"type": ChatEventType.CHAT_WIPED, "data": window})
+        # Process and publish outside the lock
+        if deleted_ids:
+            await self._publish(room_id, {"type": ChatEventType.DELETE_MESSAGES, "data": deleted_ids})
+
+        if added_raw:
+            # New messages from a rejoin/fetch need to be processed for color/TTS and re-cached
+            processed_added = await self._process_new_messages(room_id, added_raw)
+            if processed_added:
+                await self._publish(room_id, {"type": ChatEventType.NEW_MESSAGES, "data": processed_added})
 
     # ---- socket handlers ----
 
@@ -429,23 +484,10 @@ class PumpChatManager:
                     rs.stale_room_task = asyncio.create_task(self.start_stale_room_timer(rs))
 
                 try:
-                    # --- All processing for a single message happens here ---
-                    # 1. TTS logic
-                    message_text = msg.get("message")
-                    if isinstance(message_text, str) and message_text.startswith("!tts "):
-                        author_address: str | None = msg.get("userAddress")
-                        balance = await get_token_balance_for_owner(author_address, room_id) if author_address else 0.0
-                        msg["author_token_balance"] = balance
-
-                        text_to_speak = message_text[5:].strip()
-                        if text_to_speak:
-                            msg["audio"] = await self.audio_service.generate_audio_base64_async(text_to_speak)
-
-                    # 2. Add to cache
-                    await self.cache.add(room_id, msg)
-
-                    # 3. Publish the final, processed message to the frontend
-                    await self._publish(room_id, {"type": ChatEventType.NEW_MESSAGE, "data": msg})
+                    # A single new message from upstream is processed and cached
+                    processed_messages = await self._process_new_messages(room_id, [msg])
+                    if processed_messages:
+                        await self._publish(room_id, {"type": ChatEventType.NEW_MESSAGES, "data": processed_messages})
 
                 except Exception as e:
                     logger.error(f"Error processing message for room {room_id}: {e}", exc_info=True)
@@ -471,7 +513,7 @@ class PumpChatManager:
             else:
                 await self.cache.delete_message(room_id, message_id)
 
-            await self._publish(room_id, {"type": ChatEventType.MESSAGE_DELETED, "data": {"messageId": message_id}})
+            await self._publish(room_id, {"type": ChatEventType.DELETE_MESSAGES, "data": [message_id]})
 
         except Exception as e:
             logger.warning(f"messageDeleted handler error: {e}")
@@ -484,17 +526,18 @@ class PumpChatManager:
                 return
 
             logger.info(f"Received userMessagesWiped for room {room_id}, user={user_addr}")
+            deleted_ids: list[str] = []
             rs = self.rooms.get(room_id)
             if rs:
                 async with rs.lock:
-                    n = await self.cache.wipe_user(room_id, user_addr)
-                    window = await self.cache.get_all(room_id)
+                    deleted_ids = await self.cache.wipe_user(room_id, user_addr)
             else:
-                n = await self.cache.wipe_user(room_id, user_addr)
-                window = await self.cache.get_all(room_id)
-            logger.info(f"userMessagesWiped: removed {n} msgs for {user_addr} in {room_id}")
+                deleted_ids = await self.cache.wipe_user(room_id, user_addr)
 
-            await self._publish(room_id, {"type": ChatEventType.CHAT_WIPED, "data": window})
+            logger.info(f"userMessagesWiped: removed {len(deleted_ids)} msgs for {user_addr} in {room_id}")
+
+            if deleted_ids:
+                await self._publish(room_id, {"type": ChatEventType.DELETE_MESSAGES, "data": deleted_ids})
 
         except Exception as e:
             logger.warning(f"userMessagesWiped handler error: {e}")
@@ -534,7 +577,8 @@ class PumpChatManager:
             logger.warning(f"getMessageHistory failed for {rs.room_id}: {e}")
 
         if msgs:
-            await self.cache.replace_all(rs.room_id, msgs[-MAX_PER_ROOM:])
+            processed_msgs = await self._process_historical_messages(rs.room_id, msgs[-MAX_PER_ROOM:])
+            await self.cache.replace_all(rs.room_id, processed_msgs)
 
         rs.joined = True
         logger.info(f"Joined room {rs.room_id} (subscribers={len(rs.subscribers)})")
@@ -609,6 +653,71 @@ class PumpChatManager:
             await self.restart_room(room_id)
         except Exception as e:
             logger.error(f"An error occurred during the automatic restart of room {room_id}: {e}", exc_info=True)
+
+    async def _process_historical_messages(self, room_id: str, messages: list[dict]) -> list[dict]:
+        """
+        Processes a batch of historical messages to ensure they have colors. Skips TTS.
+        """
+        processed_messages = []
+        for msg in messages:
+            processed_msg = msg.copy()
+            if "colorClass" not in processed_msg and processed_msg.get("username"):
+                processed_msg["colorClass"] = await self.cache.get_or_assign_user_color(
+                    room_id, processed_msg["username"]
+                )
+            processed_messages.append(processed_msg)
+        return processed_messages
+
+    async def _process_new_messages(self, room_id: str, messages: list[dict]) -> list[dict]:
+        """
+        Processes a list of new messages by assigning colors and generating TTS.
+        Updates the cache with the processed messages.
+        Returns the list of processed messages.
+        """
+        processed_messages = []
+        for msg in messages:
+            # Make a copy to avoid modifying the original dict in-place if it's from cache
+            processed_msg = msg.copy()
+
+            # 1. Assign color
+            username = processed_msg.get("username")
+            if username:
+                processed_msg["colorClass"] = await self.cache.get_or_assign_user_color(room_id, username)
+
+            # 2. TTS logic
+            message_text = processed_msg.get("message")
+            if isinstance(message_text, str) and message_text.startswith("!tts "):
+                author_address: str | None = processed_msg.get("userAddress")
+                balance = await get_token_balance_for_owner(author_address, room_id) if author_address else 0.0
+                processed_msg["author_token_balance"] = balance
+
+                text_to_speak = message_text[5:].strip()
+                if text_to_speak:
+                    processed_msg["audio"] = await self.audio_service.generate_audio_base64_async(text_to_speak)
+
+            processed_messages.append(processed_msg)
+
+        # 3. Add all processed messages to cache
+        for p_msg in processed_messages:
+            await self.cache.add(room_id, p_msg)
+
+        return processed_messages
+
+    def _diff_message_windows(self, old: list[dict], new: list[dict]) -> tuple[list[dict], list[str]]:
+        """
+        Compares two message windows and returns a tuple of:
+        (new_messages_to_add, message_ids_to_delete)
+        """
+        old_ids = {m["id"] for m in old if m.get("id")}
+        new_ids = {m["id"] for m in new if m.get("id")}
+
+        added_ids = new_ids - old_ids
+        deleted_ids = old_ids - new_ids
+
+        # Get the full message objects for the new IDs
+        added_messages = [m for m in new if m.get("id") in added_ids]
+
+        return added_messages, list(deleted_ids)
 
     async def _publish(self, room_id: str, event: dict):
         rs = self.rooms.get(room_id)
@@ -696,16 +805,31 @@ class PumpChatManager:
                         continue
 
                     current = await self.cache.get_all(rs.room_id)
+                    # Merge ensures we have a complete, de-duplicated view of the latest state
                     merged = self._merge_windows(current, latest)
 
-                    prev_ids = [m.get("id") for m in current]
-                    new_ids = [m.get("id") for m in merged]
+                    # Now, find what's new or gone compared to our last known state
+                    added_raw, deleted_ids = self._diff_message_windows(current, merged)
 
-                    # Only refresh & fan-out if there is a change (order or membership)
-                    if prev_ids != new_ids:
-                        logger.info(f"Message polling cron task refreshing window for {rs.room_id}")
-                        await self.cache.replace_all(rs.room_id, merged)
-                        await self._publish(rs.room_id, {"type": ChatEventType.CHAT_WIPED, "data": merged})
+                    # If nothing changed, we're done
+                    if not added_raw and not deleted_ids:
+                        continue
+
+                    logger.info(f"Polling diff for {rs.room_id}: {len(added_raw)} added, {len(deleted_ids)} deleted.")
+
+                    # Update cache with the new full state. The new messages are still raw here.
+                    await self.cache.replace_all(rs.room_id, merged)
+
+                # Process and publish changes outside the lock
+                if deleted_ids:
+                    await self._publish(rs.room_id, {"type": ChatEventType.DELETE_MESSAGES, "data": deleted_ids})
+
+                if added_raw:
+                    # These are new messages from the polled window. They need full processing.
+                    # This call will also update their entries in the cache with color/tts info.
+                    processed_added = await self._process_new_messages(rs.room_id, added_raw)
+                    if processed_added:
+                        await self._publish(rs.room_id, {"type": ChatEventType.NEW_MESSAGES, "data": processed_added})
 
         except asyncio.CancelledError:
             logger.info(f"Message polling cron task cancelled for room {rs.room_id}.")
