@@ -146,6 +146,10 @@
 Type: ${type}
 Token: ${tokenToSubscribe}
 Seconds: ${secondsChanged.toFixed(2)}
+Config:
+  - secondsPerSolBuy: ${secondsPerSolBuy}
+  - secondsPerSolSell: ${secondsPerSolSell}
+  - minTransactionValue: ${minTransactionValue}
 Transaction: ${JSON.stringify(tx, null, 2)}`;
 
         console.warn(message);
