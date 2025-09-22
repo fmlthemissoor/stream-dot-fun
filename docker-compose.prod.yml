@@ -13,8 +13,8 @@ services:
     logging:
       driver: "json-file"
       options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: "50m"
+        max-file: "5"
 
   reverse-proxy:
     # The official v3 Traefik docker image
@@ -43,8 +43,8 @@ services:
     logging:
       driver: "json-file"
       options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: "50m"
+        max-file: "5"
 
   db:
     image: postgres:17-alpine
@@ -68,8 +68,8 @@ services:
     logging:
       driver: "json-file"
       options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: "50m"
+        max-file: "5"
 
   redis:
     image: redis:7-alpine
@@ -80,8 +80,8 @@ services:
     logging:
       driver: "json-file"
       options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: "50m"
+        max-file: "5"
 
   db-migrate:
     image: ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-backend:prod
@@ -104,8 +104,8 @@ services:
     logging:
       driver: "json-file"
       options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: "50m"
+        max-file: "5"
 
   backend:
     image: ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-backend:prod
@@ -127,8 +127,8 @@ services:
     logging:
       driver: "json-file"
       options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: "200m"
+        max-file: "5"
     depends_on:
       db:
         condition: service_healthy
@@ -156,8 +156,8 @@ services:
     logging:
       driver: "json-file"
       options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: "50m"
+        max-file: "5"
     depends_on:
       - redis
     labels:
@@ -180,8 +180,8 @@ services:
     logging:
       driver: "json-file"
       options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: "50m"
+        max-file: "5"
     depends_on:
       - db
       - redis
@@ -203,8 +203,8 @@ services:
     logging:
       driver: "json-file"
       options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: "50m"
+        max-file: "5"
     depends_on:
       - redis
     labels:

@@ -102,9 +102,9 @@ class StreamDataWorkerService:
                 ended_mints = known_live_mints - live_api_mints
 
                 if new_or_returning_mints:
-                    logger.info(f"New or returning streams ({len(new_or_returning_mints)}): {new_or_returning_mints}")
+                    logger.info(f"New or returning streams ({len(new_or_returning_mints)})")
                 if ended_mints:
-                    logger.info(f"Ended streams ({len(ended_mints)}): {ended_mints}")
+                    logger.info(f"Ended streams ({len(ended_mints)})")
 
                 # 7. Update Redis state for the next cycle
                 if live_api_mints:
