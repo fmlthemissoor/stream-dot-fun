@@ -105,6 +105,28 @@ services:
       - db
       - redis
 
+  stream-data-worker:
+    build:
+      context: .
+      dockerfile: workers/stream_data_worker/Dockerfile
+    image: ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-stream-data-worker:prod
+    container_name: stream-data-worker
+    command: watchfiles "python -m workers.stream_data_worker.worker" /app
+    volumes:
+      - ./backend:/app/backend
+      - ./workers:/app/workers
+    env_file:
+      - .env
+    environment:
+      - PYTHONDONTWRITEBYTECODE=1
+      - PYTHONUNBUFFERED=1
+      - REDIS_URL=redis://redis:6379/0
+      - POSTGRES_PASSWORD_FILE=/run/secrets/db-password
+      # <user>:<password>@<host>:<port>/<database>
+      - DATABASE_URL=postgresql://postgres:<password>@db:5432/streamdotfun-postgres
+    depends_on:
+      - redis
+
   redis:
     image: redis:7-alpine
     container_name: redis-dev

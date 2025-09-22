@@ -1,7 +1,4 @@
-import axios from "axios";
-import { handleApiError } from "../utils/api";
-
-const API_URL = import.meta.env.VITE_API_URL || "https://api.streamdotfun.com/v1";
+import apiClient from "./client";
 
 export interface DonationData {
   amount_lamports: number;
@@ -17,34 +14,32 @@ export interface DonationResponse {
   message: string;
 }
 
+export interface UpdateDonationSignatureResponse {
+  status: "success";
+  donation_id: string;
+}
+
+export interface CancelDonationResponse {
+  status: "success";
+  message: string;
+}
+
 export const sendDonation = async (data: DonationData): Promise<DonationResponse> => {
-  try {
-    const response = await axios.post(`${API_URL}/donations/${data.streamer_token_mint}`, data);
-    return response.data;
-  } catch (error) {
-    handleApiError(error);
-    throw error;
-  }
+  const response = await apiClient.post<DonationResponse>(`/donations/${data.streamer_token_mint}`, data);
+  return response.data;
 };
 
-export const updateDonationSignature = async (donationId: string, signature: string) => {
-  try {
-    const response = await axios.patch(`${API_URL}/donations/${donationId}/signature`, {
-      signature: signature,
-    });
-    return response.data;
-  } catch (error) {
-    handleApiError(error);
-    throw error;
-  }
+export const updateDonationSignature = async (
+  donationId: string,
+  signature: string,
+): Promise<UpdateDonationSignatureResponse> => {
+  const response = await apiClient.patch<UpdateDonationSignatureResponse>(`/donations/${donationId}/signature`, {
+    signature: signature,
+  });
+  return response.data;
 };
 
-export const cancelDonation = async (donationId: string) => {
-  try {
-    const response = await axios.post(`${API_URL}/donations/${donationId}/cancel`);
-    return response.data;
-  } catch (error) {
-    handleApiError(error);
-    throw error;
-  }
+export const cancelDonation = async (donationId: string): Promise<CancelDonationResponse> => {
+  const response = await apiClient.post<CancelDonationResponse>(`/donations/${donationId}/cancel`);
+  return response.data;
 };

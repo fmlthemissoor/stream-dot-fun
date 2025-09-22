@@ -7,6 +7,7 @@ import { WithConfigureLayout } from "./components/WithConfigureLayout";
 import { WithPulsatingSpheres } from "./components/WithPulsatingSpheres";
 import { useWidgetBackground } from "./hooks/useWidgetBackground";
 import { BurnGoals } from "./pages/configure/BurnGoals";
+import { Explore } from "./pages/Explore";
 import { Chat } from "./pages/configure/Chat";
 import { ConfigureDonateMe } from "./pages/configure/ConfigureDonateMe";
 import { MarketCap } from "./pages/configure/MarketCap";
@@ -27,6 +28,7 @@ const AppContent = () => {
       <Route element={<WithPulsatingSpheres />}>
         <Route element={<WithNavbar />}>
           <Route path="/" element={<Home />} />
+          <Route path="/explore" element={<Explore />} />
         </Route>
 
         <Route element={<WithConfigureLayout />}>

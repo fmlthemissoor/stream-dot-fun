@@ -1,26 +1,30 @@
 import json
 import logging
-import os
 from typing import Any
 from urllib.parse import urlencode
 
+import httpx
 import redis.asyncio as redis
 import tls_client
 from fastapi import Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
+from httpx import AsyncClient
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from ..constants.numeric import MIN_SOL_AMOUNT
 from ..db.session import get_async_session
 from ..models.token_info import TokenInfo
 from ..repositories.token_info import TokenInfoRepository
+from ..settings import get_settings
 from .pump_api import get_pump_token_info
 
 logger = logging.getLogger(__name__)
 
+settings = get_settings()
 
-REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
-redis_client = redis.from_url(REDIS_URL)
+redis_client = redis.from_url(settings.REDIS_URL)
+
+# TODO: fix this file lol
 
 
 async def get_cf_cookies_from_redis() -> dict[str, str]:
@@ -31,6 +35,65 @@ async def get_cf_cookies_from_redis() -> dict[str, str]:
             detail="Service is warming up, please try again in a few moments.",
         )
     return json.loads(cookies_json)
+
+
+async def get_token_balance_for_owner(owner_address: str, mint_address: str) -> float:
+    """
+    Fetches the token balance for a specific owner and mint using a direct RPC call.
+    Returns the raw token amount (integer) or 0 on error.
+    """
+    payload = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "getTokenAccountsByOwner",
+        "params": [
+            owner_address,
+            {"mint": mint_address},
+            {"encoding": "jsonParsed"},
+        ],
+    }
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(settings.SOLANA_RPC_URL, json=payload, timeout=10)
+            response.raise_for_status()
+            data = response.json()
+
+        accounts = data.get("result", {}).get("value", [])
+        if not accounts:
+            return 0.0  # No token account means a balance of 0
+
+        # Sum up balance from all accounts found (usually just one)
+        total_balance = 0.0
+        for account_info in accounts:
+            balance_str = (
+                account_info.get("account", {})
+                .get("data", {})
+                .get("parsed", {})
+                .get("info", {})
+                .get("tokenAmount", {})
+                .get("amount")
+            )
+            if balance_str and balance_str.isdigit():
+                total_balance += int(balance_str)
+
+        return total_balance / 1e6
+
+    except httpx.HTTPStatusError as e:
+        logger.error(f"HTTP error fetching token balance for {owner_address}: {e.response.text}")
+        return 0.0
+    except Exception as e:
+        logger.error(f"Failed to get token balance for {owner_address}: {e}")
+        return 0.0
+
+
+async def get_live_token_mints() -> set[str]:
+    """Retrieves the set of live token mints from Redis."""
+    try:
+        mints = await redis_client.smembers("known_live_mints")
+        return {m.decode("utf-8") for m in mints}
+    except Exception as e:
+        logger.error(f"Error reading known_live_mints from Redis: {e}")
+        return set()
 
 
 # ── headers shared by every request to gmgn.ai ────────────────
@@ -173,6 +236,7 @@ class TokenInfoService:
         streamer_wallet: str,
         streamer_token_mint: str,
         streamer_token_name: str,
+        client: AsyncClient,
         min_donation_amount: float | None = None,
     ) -> TokenInfo:
         """Create a new token info entry if the link_name is not taken."""
@@ -185,7 +249,7 @@ class TokenInfoService:
 
         # Verify the streamer_wallet is the actual creator of the token
         try:
-            token_info = await get_pump_token_info(streamer_token_mint)
+            token_info = await get_pump_token_info(streamer_token_mint, client)
             if not isinstance(token_info, dict) or token_info.get("creator") != streamer_wallet:
                 raise HTTPException(
                     status_code=403,

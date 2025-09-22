@@ -10,6 +10,11 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ~/.docker/config.json:/config.json
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   reverse-proxy:
     # The official v3 Traefik docker image
@@ -35,6 +40,11 @@ services:
       # So that Traefik can listen to the Docker events
       - /var/run/docker.sock:/var/run/docker.sock
       - letsencrypt:/letsencrypt
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   db:
     image: postgres:17-alpine
@@ -55,6 +65,11 @@ services:
       timeout: 5s
       retries: 5
     restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   redis:
     image: redis:7-alpine
@@ -62,6 +77,11 @@ services:
     expose:
       - 6379
     restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   db-migrate:
     image: ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-backend:prod
@@ -81,6 +101,11 @@ services:
       db:
         condition: service_healthy
     restart: on-failure
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   backend:
     image: ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-backend:prod
@@ -99,6 +124,11 @@ services:
       # <user>:<password>@<host>:<port>/<database>
       - DATABASE_URL=postgresql://postgres:<password>@db:5432/streamdotfun-postgres
     restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       db:
         condition: service_healthy
@@ -123,6 +153,11 @@ services:
       - PYTHONUNBUFFERED=1
       - REDIS_URL=redis://redis:6379/0
     restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       - redis
     labels:
@@ -142,8 +177,35 @@ services:
       - POSTGRES_PASSWORD_FILE=/run/secrets/db-password
       - DATABASE_URL=postgresql://postgres:<password>@db:5432/streamdotfun-postgres
     restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       - db
+      - redis
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+
+  stream-data-worker:
+    image: ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-stream-data-worker:prod
+    container_name: stream-data-worker
+    env_file:
+      - .env
+    environment:
+      - PYTHONDONTWRITEBYTECODE=1
+      - PYTHONUNBUFFERED=1
+      - REDIS_URL=redis://redis:6379/0
+      - POSTGRES_PASSWORD_FILE=/run/secrets/db-password
+      - DATABASE_URL=postgresql://postgres:<password>@db:5432/streamdotfun-postgres
+    restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
       - redis
     labels:
       - "com.centurylinklabs.watchtower.enable=true"

@@ -1,0 +1,4 @@
+httpx
+redis[hiredis]
+pydantic-settings
+watchfiles

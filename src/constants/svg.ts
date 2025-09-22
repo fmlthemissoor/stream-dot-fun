@@ -18,3 +18,15 @@ export const checkboxEmptySvg = (size = SVG_SIZE) =>
     `width="${SVG_SIZE}"`,
     `width="${size}"`,
   );
+
+// Viewer count icon (eye/people icon)
+export const VIEWER_ICON_SVG_STRING = `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" height="16" width="16"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z" fill="currentColor"/></svg>`;
+
+// Market cap icon (chart bars icon)
+export const MARKET_CAP_ICON_SVG_STRING = `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" height="16" width="16"><path d="M3 13h2v8H3v-8zm4-6h2v14H7V7zm4-4h2v18h-2V3zm4 9h2v9h-2v-9zm4-3h2v12h-2V9z" fill="currentColor"/></svg>`;
+
+export const viewerIconSvg = (size = 16) =>
+  VIEWER_ICON_SVG_STRING.replace(`height="16"`, `height="${size}"`).replace(`width="16"`, `width="${size}"`);
+
+export const marketCapIconSvg = (size = 16) =>
+  MARKET_CAP_ICON_SVG_STRING.replace(`height="16"`, `height="${size}"`).replace(`width="16"`, `width="${size}"`);

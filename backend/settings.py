@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings
 class Settings(BaseSettings):
     ENVIRONMENT: Literal["dev", "prod"] = "dev"
     ALLOWED_ORIGINS: str = ""
-    REDIS_URL: str = "redis://localhost:6379/0"
+    REDIS_URL: str = "redis://redis:6379/0"
     DATABASE_URL: str
 
     DEV_WALLET_ADDRESS: str
@@ -18,19 +18,15 @@ class Settings(BaseSettings):
         # "cxrcSyvWYqJbTC4b8xtrx7pk7dqkw4YruxE43VPt7rJ",
     ]
 
+    TELEGRAM_BOT_TOKEN: str | None = None
+    TELEGRAM_CHAT_ID: str | None = None
+
     # SOLANA_RPC_URL: str = "https://api.devnet.solana.com"
     # SOLANA_RPC_URL: str = "https://api.mainnet-beta.solana.com"
     SOLANA_RPC_URL: str = "https://mainnet.helius-rpc.com/?api-key=YOUR_HELIUS_API_KEY"
 
     # Deepgram API configuration
     DEEPGRAM_API_KEY: str
-
-    @property
-    def BASE_URL(self) -> str:
-        if self.ENVIRONMENT == "dev":
-            return "http://localhost:8000/api/v1"
-
-        return "https://streamdotfun.com/api/v1"
 
     class Config:
         env_file = ".env"

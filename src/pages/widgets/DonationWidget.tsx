@@ -5,6 +5,7 @@ import { DonationData } from "../../api/donate";
 import { IFramePortal } from "../../components/iframe/IFramePortal";
 import { DonationCard } from "../../components/widget-cards/DonationCard";
 import { buyBotColorPresets, type ColorPresetName } from "../../constants/color";
+import { API_URL } from "../../constants/api";
 
 const ALERT_DURATION_MS = 8000;
 const MAX_RECONNECT_ATTEMPTS = 10;
@@ -24,7 +25,7 @@ export const DonationWidget = () => {
 
   const { token, relayUrl, colorPreset, applyBackgroundOpacity } = useMemo(() => {
     const token = searchParams.get("token");
-    let relayUrl = searchParams.get("relayUrl") || "wss://api.streamdotfun.com/v1";
+    let relayUrl = searchParams.get("relayUrl") || API_URL.replace("http", "ws");
     if (relayUrl.startsWith("http")) {
       relayUrl = relayUrl.replace(/^http/, "ws");
     }

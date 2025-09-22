@@ -1,3 +1,4 @@
+import { API_URL } from "../constants/api";
 import { audioPresets, type AudioPresetName } from "../constants/audio";
 import { buyBotColorPresets, marketCapColorPresets, type ColorPresetName } from "../constants/color";
 import { GIF_URL_SET } from "../constants/gifs";
@@ -120,12 +121,14 @@ export const parseMarketCapWidgetConfig = (
 
 export interface ChatWidgetConfig {
   token: string;
-  relayUrl: string;
-  blacklist: string[];
+  ttsEnabled: boolean;
+  minTokenAmount: number;
   style: "classic" | "pump-fun";
+  removeAvatars: boolean;
   width: string;
   height: string;
-  removeAvatars: boolean;
+  blacklist: string[];
+  relayUrl: string;
 }
 
 export const parseChatWidgetConfig = (
@@ -136,18 +139,21 @@ export const parseChatWidgetConfig = (
     return { error: true, config: null };
   }
 
-  const relayUrl = searchParams.get("relayUrl") || "wss://api.streamdotfun.com/v1";
-
-  const blacklistParam = searchParams.get("blacklist");
-  const blacklist = blacklistParam ? blacklistParam.toLowerCase().split(",") : [];
+  const ttsEnabled = searchParams.get("ttsEnabled") === "true";
+  const minTokenAmount = parseFloat(searchParams.get("minTokenAmount") || "0");
 
   const styleParam = searchParams.get("style");
   const style = styleParam === "classic" ? "classic" : "pump-fun";
 
+  const removeAvatars = searchParams.get("removeAvatars") === "true";
+
   const width = searchParams.get("width") || "600";
   const height = searchParams.get("height") || "600";
 
-  const removeAvatars = searchParams.get("removeAvatars") === "true";
+  const blacklistParam = searchParams.get("blacklist");
+  const blacklist = blacklistParam ? blacklistParam.toLowerCase().split(",") : [];
+
+  const relayUrl = searchParams.get("relayUrl") || API_URL.replace("http", "ws");
 
   // Sanitize relayUrl
   let sanitizedRelayUrl = relayUrl;
@@ -160,12 +166,14 @@ export const parseChatWidgetConfig = (
     error: false,
     config: {
       token,
-      relayUrl: sanitizedRelayUrl,
-      blacklist,
+      ttsEnabled,
+      minTokenAmount,
       style,
+      removeAvatars,
       width,
       height,
-      removeAvatars,
+      blacklist,
+      relayUrl: sanitizedRelayUrl,
     },
   };
 };
