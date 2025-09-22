@@ -86,6 +86,16 @@ async def get_token_balance_for_owner(owner_address: str, mint_address: str) -> 
         return 0.0
 
 
+async def get_live_token_mints() -> set[str]:
+    """Retrieves the set of live token mints from Redis."""
+    try:
+        mints = await redis_client.smembers("known_live_mints")
+        return {m.decode("utf-8") for m in mints}
+    except Exception as e:
+        logger.error(f"Error reading known_live_mints from Redis: {e}")
+        return set()
+
+
 # ── headers shared by every request to gmgn.ai ────────────────
 HEADERS = {
     "Accept": "application/json, text/plain, */*",

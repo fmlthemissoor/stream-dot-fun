@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from ..schemas.chat import ChatEventType
 from ..services.chat_connection_manager import manager as chat_manager
+from ..services.token_info import get_live_token_mints
 from ..settings import get_settings
 
 settings = get_settings()
@@ -64,11 +65,14 @@ def map_to_frontend_message(m: dict[str, Any]) -> dict[str, Any]:
 
 
 @router.get("/subscriptions/tokens")
-async def list_subscription_ids():
+async def list_subscribed_tokens():
     """
-    Returns just the tokens (roomIds) that currently have subscribers.
+    Returns just the tokens (roomIds) that currently have subscribers and are live.
     """
-    return {"tokens": chat_manager.list_subscribed_tokens()}
+    subscribed_tokens = chat_manager.list_subscribed_tokens()
+    live_mints = await get_live_token_mints()
+    live_subscribed_tokens = [token for token in subscribed_tokens if token in live_mints]
+    return {"tokens": live_subscribed_tokens}
 
 
 @router.post("/restart/{room_id}")

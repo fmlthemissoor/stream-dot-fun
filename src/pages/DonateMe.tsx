@@ -94,7 +94,7 @@ const DonationPageFinder = ({ initialLinkName = "" }: { initialLinkName?: string
 };
 
 export const DonateMe = () => {
-  const { publicKey, signTransaction } = useWallet();
+  const { publicKey, signTransaction, sendTransaction } = useWallet();
   const { linkName } = useParams<{ linkName: string }>();
 
   // State for the fetched donation link configuration
@@ -167,7 +167,7 @@ export const DonateMe = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!publicKey || !signTransaction || !donationLinkData) return;
+    if (!publicKey || !signTransaction || !donationLinkData || !sendTransaction) return;
 
     if (!validateSolAmount()) {
       return;
@@ -194,42 +194,37 @@ export const DonateMe = () => {
       console.log("Donation created:", response);
 
       // Extract donation ID from response
-      donationId = response.transaction.donation_id;
+      donationId = response.donation_id;
       if (!donationId) {
         throw new Error("No donation ID returned from server");
       }
 
       // Step 2: Decode the base64 transaction
-      const transactionBuffer = Buffer.from(response.transaction.transaction, "base64");
+      const transactionBuffer = Buffer.from(response.transaction, "base64");
       const transaction = VersionedTransaction.deserialize(transactionBuffer);
 
       console.log("Transaction decoded successfully");
 
       // 🔧 BLOCKHASH FIX: Get fresh blockhash and update transaction
       console.log("Getting fresh blockhash...");
-      const latestBlockhash = await connection.getLatestBlockhash();
+      const latestBlockhash = await connection.getLatestBlockhash("confirmed");
 
       // Update the transaction with fresh blockhash
       transaction.message.recentBlockhash = latestBlockhash.blockhash;
       console.log("Transaction updated with fresh blockhash");
 
-      // Step 3: Sign the transaction with the connected wallet
-      const signedTransaction = await signTransaction(transaction);
-      console.log("Transaction signed successfully");
-
-      // Step 4: Send the signed transaction to the network
-      const signatureHash = await connection.sendRawTransaction(signedTransaction.serialize(), {
+      // Step 3 & 4: Sign and send the transaction using the wallet adapter
+      const signatureHash = await sendTransaction(transaction, connection, {
         skipPreflight: false,
         preflightCommitment: "confirmed",
       });
-
       console.log("Transaction submitted, signature:", signatureHash);
 
       // Step 5: Update donation with signature in database
       await updateDonationSignature(donationId, signatureHash);
       console.log("Donation updated with signature");
 
-      // Step 6: Confirm the transaction (reuse the same blockhash)
+      // Step 6: Confirm the transaction
       await connection.confirmTransaction(
         {
           signature: signatureHash,
@@ -258,8 +253,8 @@ export const DonateMe = () => {
         }
       } else if (err.message?.includes("insufficient funds")) {
         errorMessage = "Insufficient SOL balance";
-      } else if (err.message?.includes("Blockhash not found")) {
-        errorMessage = "Transaction expired - please try again";
+      } else if (err.message?.includes("Blockhash not found") || err.message?.includes("block height exceeded")) {
+        errorMessage = "Transaction timed out because it wasn't confirmed in time. Please try again.";
       }
       // Handle our custom API errors
       else if (err.message?.includes("not enabled for donations during the beta period")) {
@@ -270,7 +265,7 @@ export const DonateMe = () => {
         errorMessage = err.message;
       }
 
-      setError(`❌ ${errorMessage}`);
+      setError(errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -322,8 +317,8 @@ export const DonateMe = () => {
         <div className="mb-4 rounded-lg bg-blue-900/20 p-4">
           <h3 className="mb-2 text-sm font-semibold text-blue-300">🔥 Token Burn Integration</h3>
           <p className="text-xs text-blue-200">
-            Your donation will be split: 80% to developer, 10% to burn STREAMDOTFUN token, 10% to burn streamer's token.
-            We use Jupiter's swap engine to convert SOL to tokens before burning them.
+            Your donation will be split into 3 parts: 80% to developer, 10% to burn STREAMDOTFUN token, 10% to burn
+            streamer's token.
           </p>
         </div>
 
@@ -428,7 +423,8 @@ export const DonateMe = () => {
 
       {error && (
         <div id="error-message" className="mt-4 rounded-lg bg-red-900/20 p-6 text-center">
-          <div className="text-xl text-red-400">{error}</div>
+          <div className="mb-2 text-xl font-bold text-red-400">❌ Donation Failed</div>
+          <p className="text-red-300">{error}</p>
         </div>
       )}
     </div>

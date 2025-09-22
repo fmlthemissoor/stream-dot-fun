@@ -171,7 +171,6 @@ export const ChatWidget = () => {
               // If a timeout isn't already set, set one to process the buffer.
               if (!batchTimeout.current) {
                 batchTimeout.current = setTimeout(() => {
-                  console.log("Processing message buffer at ", new Date().toISOString());
                   const buffered = messageBuffer.current;
                   messageBuffer.current = [];
                   batchTimeout.current = null;

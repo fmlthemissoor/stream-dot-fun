@@ -62,7 +62,7 @@ async def create_donation(
         # Still return success for donation creation, but without transaction
         raise HTTPException(status_code=500, detail="Failed to create transaction")
 
-    return {"transaction": transaction_data}
+    return transaction_data
 
 
 @router.post("/{donation_id}/cancel")
