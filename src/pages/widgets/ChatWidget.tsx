@@ -5,6 +5,8 @@ import { ChatCard, ChatMessageData } from "../../components/widget-cards/ChatCar
 import { parseChatWidgetConfig } from "../../utils/parsers";
 
 const MAX_RECONNECT_ATTEMPTS = 10;
+const MAX_MESSAGES = 50;
+const MESSAGE_BATCH_INTERVAL_MS = 250;
 
 const audioQueue = new (class AudioQueue {
   private queue: { audioData: string; timestamp: string }[] = [];
@@ -110,6 +112,8 @@ export const ChatWidget = () => {
 
   // Track IDs to avoid accidental duplicates on flaky networks/reconnects.
   const messageIdSet = useRef<Set<string>>(new Set());
+  const messageBuffer = useRef<ChatMessageData[]>([]);
+  const batchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!config || error) return;
@@ -151,25 +155,41 @@ export const ChatWidget = () => {
 
           if (payload.type === "initialMessages") {
             const initial = applyBlacklist(payload.data || []);
-            setMessages(initial);
-            messageIdSet.current = new Set(initial.map((m) => m.id));
+            setMessages(initial.slice(-MAX_MESSAGES));
+            messageIdSet.current = new Set(initial.slice(-MAX_MESSAGES).map((m) => m.id));
           } else if (payload.type === "newMessages") {
             const newMessages = applyBlacklist(payload.data || []);
             const uniqueNewMessages = newMessages.filter((msg) => !messageIdSet.current.has(msg.id));
 
             if (uniqueNewMessages.length > 0) {
-              // TTS is only queued for NEW messages, not initial historical ones.
+              // TTS is time-sensitive and should be queued immediately, not buffered.
               queueTtsAudio(uniqueNewMessages);
 
-              uniqueNewMessages.forEach((msg) => messageIdSet.current.add(msg.id));
-              setMessages((prev) =>
-                [...prev, ...uniqueNewMessages].sort((a, b) => {
-                  const tsA = new Date(a.timestamp).getTime();
-                  const tsB = new Date(b.timestamp).getTime();
-                  if (tsA !== tsB) return tsA - tsB;
-                  return a.id.localeCompare(b.id);
-                }),
-              );
+              // Add new messages to a buffer instead of setting state directly.
+              messageBuffer.current.push(...uniqueNewMessages);
+
+              // If a timeout isn't already set, set one to process the buffer.
+              if (!batchTimeout.current) {
+                batchTimeout.current = setTimeout(() => {
+                  console.log("Processing message buffer at ", new Date().toISOString());
+                  const buffered = messageBuffer.current;
+                  messageBuffer.current = [];
+                  batchTimeout.current = null;
+
+                  buffered.forEach((msg) => messageIdSet.current.add(msg.id));
+
+                  setMessages((prev) =>
+                    [...prev, ...buffered]
+                      .sort((a, b) => {
+                        const tsA = new Date(a.timestamp).getTime();
+                        const tsB = new Date(b.timestamp).getTime();
+                        if (tsA !== tsB) return tsA - tsB;
+                        return a.id.localeCompare(b.id);
+                      })
+                      .slice(-MAX_MESSAGES),
+                  );
+                }, MESSAGE_BATCH_INTERVAL_MS);
+              }
             }
           } else if (payload.type === "deleteMessages") {
             const idsToDelete: string[] = payload.data || [];
@@ -218,6 +238,9 @@ export const ChatWidget = () => {
         ws.current.onclose = null;
         ws.current.close();
         ws.current = null;
+      }
+      if (batchTimeout.current) {
+        clearTimeout(batchTimeout.current);
       }
     };
   }, [config, error]);
