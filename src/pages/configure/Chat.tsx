@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { FaCheck } from "react-icons/fa";
+import { FaCheck, FaShieldAlt } from "react-icons/fa";
 import { ChatPreview } from "../../components/configure/ChatPreview";
 import { PreviewCard } from "../../components/configure/PreviewCard";
 import { WidgetUrlSection } from "../../components/configure/WidgetUrlSection";
@@ -9,6 +9,22 @@ type StylePresetId = "pump-fun" | "classic";
 const stylePresets: { id: StylePresetId; name: string }[] = [
   { id: "pump-fun", name: "Pump Fun" },
   { id: "classic", name: "Classic" },
+];
+
+// Preset blacklist words for quick anti-spam configuration
+const ANTI_SPAM_PRESET_WORDS = [
+  "fake",
+  "tg",
+  "dot",
+  "pump",
+  "tool",
+  "bio",
+  "biography",
+  "@rugdbs",
+  "ad",
+  "indian",
+  "fud",
+  "cabal",
 ];
 
 const getButtonStyle = (presetId: StylePresetId, selectedStyle: StylePresetId) => {
@@ -101,6 +117,25 @@ export const Chat = () => {
   const removeBlacklistWord = (wordToRemove: string) => {
     setBlacklist(blacklist.filter((word) => word !== wordToRemove));
   };
+
+  const isAntiSpamPresetApplied = ANTI_SPAM_PRESET_WORDS.every((w) => blacklist.includes(w));
+
+  const toggleAntiSpamPreset = () => {
+    if (isAntiSpamPresetApplied) {
+      setBlacklist((prev) => prev.filter((w) => !ANTI_SPAM_PRESET_WORDS.includes(w)));
+    } else {
+      // Use the same flow as manual input to ensure identical behavior
+      addWordsToBlacklist(ANTI_SPAM_PRESET_WORDS.join(","));
+    }
+  };
+
+  const presetButtonClasses = [
+    "btn btn-xs rounded-md border text-white",
+    "bg-config-input-bg",
+    // keep it subtle: no glow, no ring, minimal hover
+    isAntiSpamPresetApplied ? "border-custom-pink/70 bg-custom-pink/10" : "border-config-input-border",
+    "text-xs",
+  ].join(" ");
 
   return (
     <div
@@ -276,6 +311,21 @@ export const Chat = () => {
                 Words are filtered if they appear in a message. Case-insensitive.
               </span>
             </label>
+            <div className="mt-2">
+              <button
+                type="button"
+                onClick={toggleAntiSpamPreset}
+                className={presetButtonClasses}
+              >
+                <span className="flex items-center gap-1.5">
+                  <FaShieldAlt
+                    className={isAntiSpamPresetApplied ? "text-custom-pink" : "text-gray-300"}
+                    size={12}
+                  />
+                  <span className="text-xs">{isAntiSpamPresetApplied ? "Remove Pump Spam Preset" : "Add Pump Spam Preset"}</span>
+                </span>
+              </button>
+            </div>
             <div className="mt-2 flex flex-wrap gap-2">
               {blacklist.map((word) => (
                 <div key={word} className="flex items-center gap-2 rounded-full bg-gray-600 px-3 py-1 text-sm">
