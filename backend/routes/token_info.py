@@ -6,11 +6,11 @@ import httpx
 import redis.asyncio as redis
 from fastapi import APIRouter, Depends, HTTPException
 from httpx import AsyncClient
-from pydantic import BaseModel
 
 from ..dependencies import get_http_client
+from ..schemas.token_info import Asset, IsMigratedResponse
 from ..services import dexscreener_api, pump_api
-from ..services.token_info import TokenInfoService, _get_created_tokens, get_token_info_service
+from ..services.token_info import TokenInfoService, _get_created_tokens, get_assets_by_creator, get_token_info_service
 from ..settings import get_settings
 
 logger = logging.getLogger(__name__)
@@ -24,8 +24,12 @@ redis_client = redis.from_url(settings.REDIS_URL)
 router = APIRouter(prefix="/token-info", tags=["Token Info"])
 
 
-class IsMigratedResponse(BaseModel):
-    is_migrated: bool
+@router.get("/assets/by-creator/{creator_address}", response_model=list[Asset])
+async def get_assets_by_creator_route(creator_address: str) -> list[Asset]:
+    """
+    Fetches assets by creator from Helius API via the backend.
+    """
+    return [Asset(**asset) for asset in await get_assets_by_creator(creator_address)]
 
 
 # ── FastAPI route ───────────────────────────────────────────────────────────

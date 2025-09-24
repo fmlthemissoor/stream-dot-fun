@@ -96,6 +96,47 @@ async def get_live_token_mints() -> set[str]:
         return set()
 
 
+async def get_assets_by_creator(creator_address: str) -> list[dict[str, Any]]:
+    """
+    Fetches assets by creator from Helius API.
+    """
+    payload = {
+        "jsonrpc": "2.0",
+        "id": "1",
+        "method": "getAssetsByCreator",
+        "params": {
+            "creatorAddress": creator_address,
+            "page": 1,
+            "limit": 5,
+        },
+    }
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(settings.SOLANA_RPC_URL, json=payload, timeout=10)
+            response.raise_for_status()
+            data = response.json()
+
+        items = data.get("result", {}).get("items", [])
+        assets = []
+        for item in items:
+            if item.get("content", {}).get("metadata", {}).get("name"):
+                assets.append(
+                    {
+                        "id": item["id"],
+                        "name": item["content"]["metadata"]["name"],
+                    }
+                )
+        return assets
+
+    except httpx.HTTPStatusError as e:
+        logger.error(f"Helius API Error for {creator_address}: {e.response.text}")
+        raise HTTPException(status_code=e.response.status_code, detail="Failed to fetch assets from Helius API.")
+
+    except Exception as e:
+        logger.error(f"Failed to get assets by creator for {creator_address}: {e}")
+        raise HTTPException(status_code=500, detail="An unexpected error occurred while fetching assets.")
+
+
 # ── headers shared by every request to gmgn.ai ────────────────
 HEADERS = {
     "Accept": "application/json, text/plain, */*",

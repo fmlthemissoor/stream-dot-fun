@@ -41,34 +41,10 @@ export const getAssetsByCreator = async (creatorAddress: string): Promise<Asset[
     }
   }
 
-  console.log(`Fetching Helius assets from API for ${creatorAddress}`);
+  console.log(`Fetching Helius assets from backend for ${creatorAddress}`);
   try {
-    const response = await axios.post(
-      import.meta.env.VITE_SOLANA_RPC_HOST,
-      {
-        jsonrpc: "2.0",
-        id: "1",
-        method: "getAssetsByCreator",
-        params: {
-          creatorAddress,
-          page: 1,
-          limit: 5,
-        },
-      },
-      {
-        headers: {
-          "Content-Type": "application/json",
-        },
-      },
-    );
-
-    const data: HeliusResponse = response.data;
-    const assets = data.result.items
-      .filter((item) => item.content?.metadata?.name)
-      .map((asset) => ({
-        id: asset.id,
-        name: asset.content.metadata.name,
-      }));
+    const response = await apiClient.get(`/token-info/assets/by-creator/${creatorAddress}`);
+    const assets: Asset[] = response.data;
 
     const cachePayload: CachedHeliusAssetsResponse = {
       timestamp: Date.now(),
@@ -79,11 +55,11 @@ export const getAssetsByCreator = async (creatorAddress: string): Promise<Asset[
     return assets;
   } catch (error) {
     if (axios.isAxiosError(error) && error.response) {
-      console.error("Helius API Error:", error.response.data);
+      console.error("Backend API Error:", error.response.data);
       throw error.response.data;
     }
-    console.error("An unexpected error occurred while fetching from Helius API.", error);
-    throw new Error("Failed to fetch assets from Helius API.");
+    console.error("An unexpected error occurred while fetching assets from backend API.", error);
+    throw new Error("Failed to fetch assets from backend API.");
   }
 };
 

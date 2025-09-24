@@ -1,11 +1,12 @@
 import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
-import { Connection, VersionedTransaction } from "@solana/web3.js";
+import { clusterApiUrl, Connection, VersionedTransaction } from "@solana/web3.js";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { cancelDonation, sendDonation, updateDonationSignature } from "../api/donate";
 import { getDonationLinkByName, type DonationLinkData } from "../api/donationLink";
 import { MIN_SOL_AMOUNT } from "../constants/numeric";
+import { WalletAdapterNetwork } from "@solana/wallet-adapter-base";
 
 const DonationPageFinder = ({ initialLinkName = "" }: { initialLinkName?: string }) => {
   const navigate = useNavigate();
@@ -115,7 +116,7 @@ export const DonateMe = () => {
   const [error, setError] = useState<string | null>(null);
   const [txSignature, setTxSignature] = useState<string | null>(null);
 
-  const connection = new Connection(import.meta.env.VITE_SOLANA_RPC_HOST);
+  const connection = new Connection(clusterApiUrl(WalletAdapterNetwork.Mainnet));
 
   useEffect(() => {
     if (!linkName) {

@@ -12,10 +12,7 @@ import "@solana/wallet-adapter-react-ui/styles.css";
 
 export const SolanaWalletProvider = ({ children }: { children: React.ReactNode }) => {
   // Use custom Helium RPC endpoint if available, otherwise fallback to mainnet
-  const endpoint = useMemo(() => {
-    const customEndpoint = import.meta.env.VITE_SOLANA_RPC_HOST;
-    return customEndpoint ? customEndpoint : clusterApiUrl(WalletAdapterNetwork.Mainnet);
-  }, []);
+  const endpoint = useMemo(() => clusterApiUrl(WalletAdapterNetwork.Mainnet), []);
 
   const wallets = useMemo(
     () => [new PhantomWalletAdapter(), new SolflareWalletAdapter(), new CoinbaseWalletAdapter()],
