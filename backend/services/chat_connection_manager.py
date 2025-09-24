@@ -176,6 +176,14 @@ class RedisChatCache:
         p.hdel(k_msg, message_id)
         await p.execute()
 
+    async def find_message_ids_by_timestamp(self, room_id: str, timestamp_ms: int) -> list[str]:
+        if not self.redis:
+            raise RuntimeError("Redis not connected")
+
+        k_idx = self._k_idx(room_id)
+        ids = await self.redis.zrangebyscore(k_idx, timestamp_ms, timestamp_ms)
+        return ids or []
+
     async def wipe_user(self, room_id: str, user_address: str) -> list[str]:
         if not self.redis:
             raise RuntimeError("Redis not connected")
@@ -304,7 +312,6 @@ class PumpChatManager:
                     # Auth payload must be recreated each time to get a fresh timestamp
                     auth = {"origin": "https://pump.fun", "timestamp": int(time.time() * 1000), "token": None}
 
-                    logger.info("Attempting to connect to upstream chat server...")
                     await self.sio.connect(
                         "https://livechat.pump.fun",
                         headers=headers,
@@ -312,7 +319,6 @@ class PumpChatManager:
                         socketio_path="socket.io",
                         auth=auth,
                     )
-                    logger.info("Upstream connection successful. Waiting for events...")
                     await self.sio.wait()
 
                 except socketio.exceptions.ConnectionError as e:
@@ -341,11 +347,9 @@ class PumpChatManager:
             except asyncio.CancelledError:
                 pass  # The gather itself can be cancelled on forceful shutdown
 
-            logger.info("Disconnecting from upstream...")
             if self.sio.connected:
                 await self.sio.disconnect()
 
-            logger.info("Disconnecting from Redis...")
             await self.cache.disconnect()
 
             logger.info("PumpChatManager shutdown complete.")
@@ -384,7 +388,6 @@ class PumpChatManager:
 
             # If no subscribers, start idle timer
             if not rs.subscribers and rs.joined and not rs.idle_task:
-                logger.info(f"No subscribers for {room_id}, starting idle reaper.")
                 rs.idle_task = asyncio.create_task(self.start_idle_reaper(rs))
 
     async def get_cached_messages(self, room_id: str) -> list[dict]:
@@ -500,23 +503,41 @@ class PumpChatManager:
 
     async def _on_message_deleted(self, data: dict):
         try:
-            message_id = data.get("messageId")
+            message_id_val = data.get("messageId")
             room_id = data.get("roomId")
-            if not message_id or not room_id:
+            if not message_id_val or not room_id:
                 return
 
-            logger.info(f"Received messageDeleted for room {room_id}, msgId={message_id}")
+            real_message_ids: list[str] = []
+
+            # pump.fun uses a creation timestamp (as a string) for the messageId field
+            # on single message deletions.
+            try:
+                ts = int(message_id_val)
+                real_message_ids = await self.cache.find_message_ids_by_timestamp(room_id, ts)
+                if not real_message_ids:
+                    logger.warning(f"messageDeleted: no message found for room {room_id} with timestamp {ts}")
+                    return
+
+            except (ValueError, TypeError):
+                # If it's not an int, it could be a normal UUID.
+                logger.warning(f"messageDeleted: messageId '{message_id_val}' is not a timestamp, treating as UUID.")
+                real_message_ids = [str(message_id_val)]
+
+            # Delete all messages found
             rs = self.rooms.get(room_id)
             if rs:
                 async with rs.lock:
-                    await self.cache.delete_message(room_id, message_id)
+                    for mid in real_message_ids:
+                        await self.cache.delete_message(room_id, mid)
             else:
-                await self.cache.delete_message(room_id, message_id)
+                for mid in real_message_ids:
+                    await self.cache.delete_message(room_id, mid)
 
-            await self._publish(room_id, {"type": ChatEventType.DELETE_MESSAGES, "data": [message_id]})
+            await self._publish(room_id, {"type": ChatEventType.DELETE_MESSAGES, "data": real_message_ids})
 
         except Exception as e:
-            logger.warning(f"messageDeleted handler error: {e}")
+            logger.warning(f"messageDeleted handler error: {e}", exc_info=True)
 
     async def _on_user_messages_wiped(self, data: dict):
         try:
@@ -618,9 +639,6 @@ class PumpChatManager:
                 await self.cache.purge(rs.room_id)
             except Exception as e:
                 logger.warning(f"cache purge failed for {rs.room_id}: {e}")
-            logger.info(f"Left room {rs.room_id} and purged cache.")
-        else:
-            logger.info(f"Left room {rs.room_id} without purging cache.")
 
     async def start_idle_reaper(self, rs: RoomState):
         logger.info(f"Idle reaper started for room {rs.room_id}, timeout={IDLE_TIMEOUT_SECONDS}s.")
@@ -779,9 +797,6 @@ class PumpChatManager:
             return []
 
     async def start_message_polling_task(self, rs: RoomState):
-        logger.info(
-            f"Message polling cron task started for room {rs.room_id} (every {MESSAGE_POLLING_INTERVAL_SECONDS}s)."
-        )
         try:
             while True:
                 await asyncio.sleep(MESSAGE_POLLING_INTERVAL_SECONDS)
@@ -843,7 +858,6 @@ class PumpChatManager:
         Fetch a single page of the newest messages (up to `limit`).
         Returns newest MAX_PER_ROOM in oldest->newest order.
         """
-        logger.info(f"Fetching latest window for room {room_id} with limit {limit}")
         req = {"roomId": room_id, "before": None, "limit": limit or MAX_PER_ROOM}
         resp = await self.sio.call("getMessageHistory", req, timeout=30)
         batch = self.parse_messages(resp)
