@@ -381,6 +381,11 @@ class TokenInfoService:
         # If not known or not marked as migrated, check the external API.
         is_migrated = await _check_gmgn_migration_status(mint_address)
 
+        # TODO: remove this once we have a proper migration status check
+        # HARDCODED FOR NOW
+        if mint_address == "CVS4NMq2AVSJEzi9ui8TCm3QrCTfDtRmKZh6cSdnpump":
+            is_migrated = True
+
         # If the token exists in our DB and the API confirms migration, update our record.
         if token_info and is_migrated:
             token_info.is_migrated = True
