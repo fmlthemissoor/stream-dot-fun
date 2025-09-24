@@ -6,17 +6,6 @@ export interface Asset {
   name: string;
 }
 
-interface HeliusResponse {
-  jsonrpc: string;
-  id: string;
-  result: {
-    total: number;
-    limit: number;
-    page: number;
-    items: { id: string; content: { metadata: { name: string } } }[];
-  };
-}
-
 interface CachedHeliusAssetsResponse {
   timestamp: number;
   data: Asset[];
