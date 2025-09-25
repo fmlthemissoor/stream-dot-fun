@@ -17,7 +17,7 @@
 // NOTE: keep addresses **lower-case** for consistent look-ups.
 
 const RAW_BOOSTED_TOKENS: Record<string, number> = {
-  // "H2b3RotxCJJzWXbDs9mdtXMvjjZcVUzRBrVQo2SRf9m1": 0.15,
+   "GKLR16wfDuXW5AUZgsYiP52cRFChEmqmYn9upRGurAT7": 0.2,
   // "F1ct1on4lC0ntr4ctAddre55.................": 0.15,
 };
 

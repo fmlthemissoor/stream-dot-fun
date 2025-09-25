@@ -15,4 +15,5 @@ export const verifiedTokens = new Set<string>([
   "HLJzUzWU7eFKDCvuoJ6cQCYxkinE1cXCZjxWJWwWpump", // Do it for the vine
   "2EYvskXTncMS11vejJcWHh8fPaCFy6bzDcVnmofEpump", // streamdotfun
   "34AeqX5MQGyrey2VnZdkeZCfM4qinp4F3X7pGxtipump", // Cancer
+  "GKLR16wfDuXW5AUZgsYiP52cRFChEmqmYn9upRGurAT7", // 6foot4honda
 ]);
