@@ -148,13 +148,28 @@ export const MarketCapWidget = () => {
     );
   }
 
+  // Build font import CSS for iframe head
+  const fontFamilies: string[] = [];
+  if (config.fontOverrides?.marketCap?.family) fontFamilies.push(config.fontOverrides.marketCap.family);
+  if (config.fontOverrides?.goals?.family) fontFamilies.push(config.fontOverrides.goals.family);
+  if (config.fontOverrides?.progress?.family) fontFamilies.push(config.fontOverrides.progress.family);
+  const uniqueFamilies = Array.from(new Set(fontFamilies));
+  const headLinks = uniqueFamilies.map(
+    (family) =>
+      `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, "+")}:ital,wght@0,400;0,700;1,400;1,700&display=swap`,
+  );
+
   return (
-    <IFramePortal styles="">
+    <IFramePortal styles="" headLinks={headLinks} headPreconnect>
       <MarketCapCard
         marketCap={marketCap}
         goals={goals}
         colorPreset={config.colorPreset}
         applyBackgroundOpacity={config.applyBackgroundOpacity}
+        align={config.align}
+        progressBarWidthPercent={config.progressBarWidthPercent}
+        colorOverrides={config.colorOverrides}
+        fontOverrides={config.fontOverrides}
       />
     </IFramePortal>
   );

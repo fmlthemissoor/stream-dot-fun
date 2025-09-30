@@ -10,10 +10,54 @@ interface MarketCapCardProps {
   goals: MarketCapGoal[];
   colorPreset: ColorPresetName;
   applyBackgroundOpacity: boolean;
+  align?: "left" | "center" | "right";
+  progressBarWidthPercent?: number;
+  colorOverrides?: {
+    marketCapText?: string;
+    goalText?: string;
+    goalReachedText?: string;
+    progressBarFill?: string;
+    progressPercentText?: string;
+    progressBarBg?: string;
+  };
+  fontOverrides?: {
+    marketCap?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean };
+    goals?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean };
+    progress?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean };
+  };
 }
 
-export const MarketCapCard = ({ marketCap, goals, colorPreset, applyBackgroundOpacity }: MarketCapCardProps) => {
+export const MarketCapCard = ({ marketCap, goals, colorPreset, applyBackgroundOpacity, align = "center", progressBarWidthPercent, colorOverrides, fontOverrides }: MarketCapCardProps) => {
   const preset = marketCapColorPresets[colorPreset];
+  const activeColors = {
+    marketCapText: colorOverrides?.marketCapText ?? preset.marketCapText,
+    goalText: colorOverrides?.goalText ?? preset.goalText,
+    goalReachedText: colorOverrides?.goalReachedText ?? preset.goalReachedText,
+    progressBarFill: colorOverrides?.progressBarFill ?? preset.progressBarFill,
+    progressPercentText: colorOverrides?.progressPercentText ?? preset.progressPercentText,
+    progressBarBg: colorOverrides?.progressBarBg ?? "#e5e7eb",
+  };
+  const activeFonts = {
+    marketCap: {
+      family: fontOverrides?.marketCap?.family || undefined,
+      sizePx: fontOverrides?.marketCap?.sizePx || undefined,
+      bold: fontOverrides?.marketCap?.bold || false,
+      italic: fontOverrides?.marketCap?.italic || false,
+    },
+    goals: {
+      family: fontOverrides?.goals?.family || undefined,
+      sizePx: fontOverrides?.goals?.sizePx || undefined,
+      bold: fontOverrides?.goals?.bold || false,
+      italic: fontOverrides?.goals?.italic || false,
+    },
+    progress: {
+      family: fontOverrides?.progress?.family || undefined,
+      sizePx: fontOverrides?.progress?.sizePx || undefined,
+      bold: fontOverrides?.progress?.bold || false,
+      italic: fontOverrides?.progress?.italic || false,
+    },
+  };
+
 
   const nextGoal = useMemo(() => {
     let nextGoal: MarketCapGoal | null = null;
@@ -37,10 +81,25 @@ export const MarketCapCard = ({ marketCap, goals, colorPreset, applyBackgroundOp
     <div>
       <style>{sharedStyles}</style>
       <style>{marketCapStyles}</style>
-      <div id="market-cap-widget-container">
+      <div
+        id="market-cap-widget-container"
+        style={{
+          alignItems: align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center",
+          textAlign: align === "left" ? "left" : align === "right" ? "right" : "center",
+        }}
+      >
         {applyBackgroundOpacity && <div id="widgetBackgroundOpacityOverlay" />}
 
-        <div id="market-cap-display" style={{ color: preset.marketCapText }}>
+        <div
+          id="market-cap-display"
+          style={{
+            color: activeColors.marketCapText,
+            fontFamily: activeFonts.marketCap.family,
+            fontSize: activeFonts.marketCap.sizePx ? `${activeFonts.marketCap.sizePx}px` : undefined,
+            fontWeight: activeFonts.marketCap.bold ? 700 : 400,
+            fontStyle: activeFonts.marketCap.italic ? "italic" : "normal",
+          }}
+        >
           Market Cap: ${marketCap > 0 ? formatCurrency(marketCap) : "Loading..."}
         </div>
 
@@ -51,7 +110,11 @@ export const MarketCapCard = ({ marketCap, goals, colorPreset, applyBackgroundOp
                 key={goal.value}
                 className={`goal-item ${goal.reached ? "goal-reached" : ""}`}
                 style={{
-                  color: goal.reached ? preset.goalReachedText : preset.goalText,
+                  color: goal.reached ? activeColors.goalReachedText : activeColors.goalText,
+                  fontFamily: activeFonts.goals.family,
+                  fontSize: activeFonts.goals.sizePx ? `${activeFonts.goals.sizePx}px` : undefined,
+                  fontWeight: activeFonts.goals.bold ? 700 : 400,
+                  fontStyle: activeFonts.goals.italic ? "italic" : "normal",
                 }}
               >
                 ${formatCurrency(goal.value)} - {goal.text}
@@ -61,14 +124,25 @@ export const MarketCapCard = ({ marketCap, goals, colorPreset, applyBackgroundOp
         )}
 
         {goals.length > 0 && (
-          <div id="progress-section">
-            <div id="market-cap-progress-bar">
-              <div
-                id="market-cap-progress-bar-fill"
-                style={{ width: `${progress}%`, backgroundColor: preset.progressBarFill }}
-              />
+          <div
+            id="progress-section"
+            style={{
+              alignItems: align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center",
+            }}
+          >
+            <div id="market-cap-progress-bar" style={{ backgroundColor: activeColors.progressBarBg, width: `${Math.max(10, Math.min(progressBarWidthPercent ?? 70, 100))}%` }}>
+              <div id="market-cap-progress-bar-fill" style={{ width: `${progress}%`, backgroundColor: activeColors.progressBarFill }} />
             </div>
-            <div id="progress-text" style={{ color: preset.progressPercentText }}>
+            <div
+              id="progress-text"
+              style={{
+                color: activeColors.progressPercentText,
+                fontFamily: activeFonts.progress.family,
+                fontSize: activeFonts.progress.sizePx ? `${activeFonts.progress.sizePx}px` : undefined,
+                fontWeight: activeFonts.progress.bold ? 700 : 400,
+                fontStyle: activeFonts.progress.italic ? "italic" : "normal",
+              }}
+            >
               {allGoalsReached ? "All Goals Reached!" : `${progress.toFixed(0)}%`}
             </div>
           </div>

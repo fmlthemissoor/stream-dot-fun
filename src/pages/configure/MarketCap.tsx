@@ -5,6 +5,75 @@ import { WidgetUrlSection } from "../../components/configure/WidgetUrlSection";
 import { ColorPresetName, marketCapColorPresets } from "../../constants/color";
 import { formatCurrency } from "../../utils/currency";
 
+const availableFonts = [
+  "Inter",
+  "DM Sans",
+  "Press Start 2P",
+  "Bangers",
+  "Creepster",
+  "Lobster",
+  "Permanent Marker",
+  "Monoton",
+  "Righteous",
+  "Audiowide",
+  "Orbitron",
+  "Black Ops One",
+  "Pacifico",
+  "Shadows Into Light",
+  "Gloria Hallelujah",
+  "Amatic SC",
+  "Luckiest Guy",
+  "Ranchers",
+  "Fredoka",
+  "Cinzel Decorative",
+  "Staatliches",
+  "Bebas Neue",
+  "Bungee",
+  "Bungee Shade",
+  "Baloo 2",
+  "Poiret One",
+  "Teko",
+  "Codystar",
+  "Ruslan Display",
+  "UnifrakturMaguntia",
+  "MedievalSharp",
+];
+
+// Capability map for curated fonts (approximation based on Google Fonts catalog)
+const fontCapabilities: Record<string, { supportsBold: boolean; supportsItalic: boolean }> = {
+  "Inter": { supportsBold: true, supportsItalic: true },
+  "DM Sans": { supportsBold: true, supportsItalic: true },
+  "Press Start 2P": { supportsBold: false, supportsItalic: false },
+  "Bangers": { supportsBold: false, supportsItalic: false },
+  "Creepster": { supportsBold: false, supportsItalic: false },
+  "Lobster": { supportsBold: false, supportsItalic: false },
+  "Permanent Marker": { supportsBold: false, supportsItalic: false },
+  "Monoton": { supportsBold: false, supportsItalic: false },
+  "Righteous": { supportsBold: false, supportsItalic: false },
+  "Audiowide": { supportsBold: false, supportsItalic: false },
+  "Orbitron": { supportsBold: true, supportsItalic: false },
+  "Black Ops One": { supportsBold: false, supportsItalic: false },
+  "Pacifico": { supportsBold: false, supportsItalic: false },
+  "Shadows Into Light": { supportsBold: false, supportsItalic: false },
+  "Gloria Hallelujah": { supportsBold: false, supportsItalic: false },
+  "Amatic SC": { supportsBold: true, supportsItalic: false },
+  "Luckiest Guy": { supportsBold: false, supportsItalic: false },
+  "Ranchers": { supportsBold: false, supportsItalic: false },
+  "Fredoka": { supportsBold: true, supportsItalic: false },
+  "Cinzel Decorative": { supportsBold: true, supportsItalic: false },
+  "Staatliches": { supportsBold: false, supportsItalic: false },
+  "Bebas Neue": { supportsBold: true, supportsItalic: false },
+  "Bungee": { supportsBold: false, supportsItalic: false },
+  "Bungee Shade": { supportsBold: false, supportsItalic: false },
+  "Baloo 2": { supportsBold: true, supportsItalic: false },
+  "Poiret One": { supportsBold: false, supportsItalic: false },
+  "Teko": { supportsBold: true, supportsItalic: false },
+  "Codystar": { supportsBold: false, supportsItalic: false },
+  "Ruslan Display": { supportsBold: false, supportsItalic: false },
+  "UnifrakturMaguntia": { supportsBold: false, supportsItalic: false },
+  "MedievalSharp": { supportsBold: false, supportsItalic: false },
+};
+
 const marketCapColorPresetOptions = Object.entries(marketCapColorPresets).map(([id, preset]) => ({
   id: id as ColorPresetName,
   name: id.charAt(0).toUpperCase() + id.slice(1),
@@ -26,8 +95,83 @@ export const MarketCap = () => {
 
   const [selectedColorPresetId, setSelectedColorPresetId] = useState<ColorPresetName>("light");
   const [addBackgroundOpacity, setAddBackgroundOpacity] = useState(false);
+  const [alignment, setAlignment] = useState<"left" | "center" | "right">("center");
+  // Placeholders removed in favor of concrete controls
+  // Custom fonts: families and sizes (px)
+  const [mcFont, setMcFont] = useState<string>("");
+  const [mcFontSize, setMcFontSize] = useState<number | "">("");
+  const [mcBold, setMcBold] = useState<boolean>(false);
+  const [mcItalic, setMcItalic] = useState<boolean>(false);
+  const [goalsFont, setGoalsFont] = useState<string>("");
+  const [goalsFontSize, setGoalsFontSize] = useState<number | "">("");
+  const [goalsBold, setGoalsBold] = useState<boolean>(false);
+  const [goalsItalic, setGoalsItalic] = useState<boolean>(false);
+  const [progressFont, setProgressFont] = useState<string>("");
+  const [progressFontSize, setProgressFontSize] = useState<number | "">("");
+  const [progressBold, setProgressBold] = useState<boolean>(false);
+  const [progressItalic, setProgressItalic] = useState<boolean>(false);
+  // Custom color overrides (used in custom mode only)
+  const [mcColor, setMcColor] = useState<string>("");
+  const [goalColor, setGoalColor] = useState<string>("");
+  const [goalReachedColor, setGoalReachedColor] = useState<string>("");
+  const [progressBarColor, setProgressBarColor] = useState<string>("");
+  const [progressPercentColor, setProgressPercentColor] = useState<string>("");
+  const [progressBarBgColor, setProgressBarBgColor] = useState<string>("");
+  const [progressBarWidthPercent, setProgressBarWidthPercent] = useState<number>(70);
+  const [styleMode, setStyleMode] = useState<"presets" | "custom">("presets");
   const [generatedUrl, setGeneratedUrl] = useState("Complete the configuration to generate the widget link.");
   const [copyButtonText, setCopyButtonText] = useState("📋 Copy");
+  const [fontsLoading, setFontsLoading] = useState(true);
+
+  // Ensure explicit fonts when entering custom mode to avoid inheriting site fonts
+  const ensureDefaultFontsForCustom = useCallback(() => {
+    if (!mcFont) setMcFont("Inter");
+    if (!goalsFont) setGoalsFont("Inter");
+    if (!progressFont) setProgressFont("Inter");
+  }, [mcFont, goalsFont, progressFont]);
+
+  const getCaps = (family: string | undefined) =>
+    family ? fontCapabilities[family] ?? { supportsBold: false, supportsItalic: false } : { supportsBold: false, supportsItalic: false };
+
+  // Preload all available Google Fonts on component mount for a smooth preview experience
+  useEffect(() => {
+    const head = document.head;
+    const preconnectUrls = ["https://fonts.googleapis.com/", "https://fonts.gstatic.com/"];
+
+    preconnectUrls.forEach((url) => {
+      if (!head.querySelector(`link[rel="preconnect"][href="${url}"]`)) {
+        const link = document.createElement("link");
+        link.rel = "preconnect";
+        link.href = url;
+        link.crossOrigin = "anonymous";
+        head.appendChild(link);
+      }
+    });
+
+    const familyParams = availableFonts
+      .map((fontFamily) => `family=${encodeURIComponent(fontFamily).replace(/%20/g, "+")}`)
+      .join("&");
+
+    const href = `https://fonts.googleapis.com/css2?${familyParams}&display=block`;
+
+    if (!head.querySelector(`link[href="${href}"]`)) {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = href;
+      link.crossOrigin = "anonymous";
+      head.appendChild(link);
+    }
+
+    // Use document.fonts.ready to detect when all fonts are loaded to prevent flash
+    document.fonts.ready
+      .then(() => {
+        setFontsLoading(false);
+      })
+      .catch((error) => {
+        console.error("Failed to load fonts.", error);
+        setFontsLoading(false); // Still unblock UI on error
+      });
+  }, []);
 
   const handleGoalChange = (index: number, field: keyof MarketCapGoal, value: string) => {
     const newGoals = [...goals];
@@ -92,6 +236,31 @@ export const MarketCap = () => {
 
       params.set("colorPreset", selectedColorPresetId);
       params.set("bgOpacity", String(addBackgroundOpacity));
+      // Only include alignment and custom colors when in custom mode
+      if (styleMode === "custom") {
+        params.set("align", alignment);
+        // Use shortened param names to keep URLs compact
+        if (mcColor) params.set("mc", mcColor);
+        if (goalColor) params.set("gc", goalColor);
+        if (goalReachedColor) params.set("grc", goalReachedColor);
+        if (progressBarColor) params.set("pfc", progressBarColor);
+        if (progressPercentColor) params.set("ppc", progressPercentColor);
+        if (progressBarBgColor) params.set("pbc", progressBarBgColor);
+        if (progressBarWidthPercent) params.set("pbw", String(progressBarWidthPercent));
+        // Fonts (families and sizes in px)
+        if (mcFont) params.set("mf", mcFont);
+        if (typeof mcFontSize === "number" && mcFontSize > 0) params.set("mfs", String(mcFontSize));
+        if (goalsFont) params.set("gf", goalsFont);
+        if (typeof goalsFontSize === "number" && goalsFontSize > 0) params.set("gfs", String(goalsFontSize));
+        if (progressFont) params.set("pf", progressFont);
+        if (typeof progressFontSize === "number" && progressFontSize > 0) params.set("pfs", String(progressFontSize));
+        if (mcBold) params.set("mb", "1");
+        if (mcItalic) params.set("mi", "1");
+        if (goalsBold) params.set("gb", "1");
+        if (goalsItalic) params.set("gi", "1");
+        if (progressBold) params.set("pb", "1");
+        if (progressItalic) params.set("pi", "1");
+      }
 
       setGeneratedUrl(`${baseUrl}?${params.toString()}`);
     } else {
@@ -103,7 +272,34 @@ export const MarketCap = () => {
       }
       setGeneratedUrl(message);
     }
-  }, [tokenAddress, goals, selectedColorPresetId, addBackgroundOpacity, validation]);
+  }, [
+    tokenAddress,
+    goals,
+    selectedColorPresetId,
+    addBackgroundOpacity,
+    alignment,
+    styleMode,
+    mcColor,
+    goalColor,
+    goalReachedColor,
+    progressBarColor,
+    progressPercentColor,
+    progressBarBgColor,
+    progressBarWidthPercent,
+    mcFont,
+    mcFontSize,
+    mcBold,
+    mcItalic,
+    goalsFont,
+    goalsFontSize,
+    goalsBold,
+    goalsItalic,
+    progressFont,
+    progressFontSize,
+    progressBold,
+    progressItalic,
+    validation,
+  ]);
 
   const copyToClipboard = async () => {
     try {
@@ -164,6 +360,42 @@ export const MarketCap = () => {
   }, [goals]);
 
   const selectedPreset = marketCapColorPresets[selectedColorPresetId];
+  const previewColors = useMemo(() => {
+    if (styleMode !== "custom") return selectedPreset;
+    return {
+      ...selectedPreset,
+      marketCapText: mcColor || selectedPreset.marketCapText,
+      goalText: goalColor || selectedPreset.goalText,
+      goalReachedText: goalReachedColor || selectedPreset.goalReachedText,
+      progressBarFill: progressBarColor || selectedPreset.progressBarFill,
+      progressPercentText: progressPercentColor || selectedPreset.progressPercentText,
+    };
+  }, [styleMode, selectedPreset, mcColor, goalColor, goalReachedColor, progressBarColor, progressPercentColor]);
+
+  const previewProgressBarBg = useMemo(() => {
+    if (styleMode !== "custom") return "#e5e7eb";
+    return progressBarBgColor || "#e5e7eb";
+  }, [styleMode, progressBarBgColor]);
+
+  const previewFonts = useMemo(() => {
+    if (styleMode !== "custom") {
+      return {
+        marketCap: { family: undefined, sizePx: undefined },
+        goals: { family: undefined, sizePx: undefined },
+        progress: { family: undefined, sizePx: undefined },
+      } as const;
+    }
+    return {
+      marketCap: { family: mcFont || undefined, sizePx: typeof mcFontSize === "number" ? mcFontSize : undefined, bold: mcBold, italic: mcItalic },
+      goals: { family: goalsFont || undefined, sizePx: typeof goalsFontSize === "number" ? goalsFontSize : undefined, bold: goalsBold, italic: goalsItalic },
+      progress: {
+        family: progressFont || undefined,
+        sizePx: typeof progressFontSize === "number" ? progressFontSize : undefined,
+        bold: progressBold,
+        italic: progressItalic,
+      },
+    } as const;
+  }, [styleMode, mcFont, mcFontSize, mcBold, mcItalic, goalsFont, goalsFontSize, goalsBold, goalsItalic, progressFont, progressFontSize, progressBold, progressItalic]);
 
   return (
     <>
@@ -233,41 +465,359 @@ export const MarketCap = () => {
 
           <div>
             <h2 className="mb-4 text-xl font-semibold text-white">3. Choose Color & Style</h2>
-            <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-              {marketCapColorPresetOptions.map((preset) => (
-                <button
-                  key={preset.id}
-                  className={`text-md group btn relative h-16 flex-1 rounded-lg border bg-config-input-bg font-semibold
-                  normal-case text-white hover:border-custom-pink/70 ${
-                  preset.id === selectedColorPresetId
-                      ? "border-custom-pink bg-custom-pink/20 hover:bg-custom-pink/20"
-                      : "border-config-input-border hover:bg-custom-pink/10"
-                  }`}
-                  onClick={() => setSelectedColorPresetId(preset.id)}
-                >
-                  {preset.name}
-                  {preset.id === selectedColorPresetId && (
-                    <div
-                      className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full
-                        bg-custom-pink p-0.5 text-xs text-white"
-                    >
-                      <FaCheck />
+
+            {/* Style mode toggle */}
+            <div className="mb-4 inline-flex items-center rounded-lg border border-config-input-border bg-config-input-bg/60 p-1">
+              <button
+                aria-pressed={styleMode === "presets"}
+                type="button"
+                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition focus:outline-none focus-visible:outline-none ${
+                  styleMode === "presets"
+                    ? "bg-custom-pink/20 text-white shadow-sm"
+                    : "text-white/80 hover:bg-white/5 hover:text-white"
+                }`}
+                onClick={() => {
+                  setStyleMode("presets");
+                  // Reset alignment to default when switching back to presets
+                  setAlignment("center");
+                }}
+              >
+                Use presets
+              </button>
+              <button
+                aria-pressed={styleMode === "custom"}
+                type="button"
+                className={`ml-1 rounded-lg px-3 py-1.5 text-sm font-medium transition focus:outline-none focus-visible:outline-none ${
+                  styleMode === "custom"
+                    ? "bg-custom-pink/20 text-white shadow-sm"
+                    : "text-white/80 hover:bg-white/5 hover:text-white"
+                }`}
+                onClick={() => {
+                  setStyleMode("custom");
+                  ensureDefaultFontsForCustom();
+                }}
+              >
+                Customize yourself
+              </button>
+            </div>
+
+            {/* Presets grid (visible only in presets mode) */}
+            {styleMode === "presets" && (
+              <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {marketCapColorPresetOptions.map((preset) => (
+                  <button
+                    key={preset.id}
+                    className={`group relative flex h-16 w-full items-center justify-center rounded-lg border bg-config-input-bg text-sm font-semibold text-white
+                      transition hover:border-custom-pink/60 hover:bg-custom-pink/5 ${
+                        preset.id === selectedColorPresetId
+                          ? "border-custom-pink bg-custom-pink/15 shadow-sm"
+                          : "border-config-input-border"
+                      }`}
+                    onClick={() => setSelectedColorPresetId(preset.id)}
+                  >
+                    <span className="text-center">{preset.name}</span>
+                    {preset.id === selectedColorPresetId && (
+                      <div
+                        className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-custom-pink p-0.5 text-xs text-white shadow"
+                      >
+                        <FaCheck />
+                      </div>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Customization UI (visible only in custom mode) */}
+            {styleMode === "custom" && (
+              <div className="mt-2 space-y-8">
+                {/* Typography */}
+                <div>
+                  <h3 className="mb-3 text-lg font-semibold text-white">Typography</h3>
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                    {/* Market Cap font */}
+                    <div className="space-y-2">
+                      <label className="text-xs text-config-help-text">Main market cap font</label>
+                      <select
+                        className="select select-xs w-full rounded-lg border border-config-input-border bg-config-input-bg text-white"
+                        value={mcFont}
+                        onChange={(e) => setMcFont(e.target.value)}
+                      >
+                        {availableFonts.map((f) => (
+                          <option key={f}>{f}</option>
+                        ))}
+                      </select>
+                      <div className="flex items-center space-x-2">
+                        <input
+                          type="number"
+                          className="input input-xs w-20 rounded-lg border border-config-input-border bg-config-input-bg text-white"
+                          placeholder="Size px"
+                          min={8}
+                          max={96}
+                          value={mcFontSize}
+                          onChange={(e) => setMcFontSize(e.target.value === "" ? "" : Number(e.target.value))}
+                        />
+                        <span className="text-xs text-config-help-text">px</span>
+                        <button
+                          type="button"
+                          className={`btn btn-ghost btn-xs rounded-md ${mcBold ? "bg-custom-pink/20" : ""} ${getCaps(mcFont).supportsBold ? "" : "cursor-not-allowed"}`}
+                          aria-pressed={mcBold}
+                          disabled={!getCaps(mcFont).supportsBold}
+                          style={!getCaps(mcFont).supportsBold ? { opacity: 0.8 } : undefined}
+                          title="Bold"
+                          onClick={() => setMcBold((v) => !v)}
+                        >
+                          <strong>B</strong>
+                        </button>
+                        <button
+                          type="button"
+                          className={`btn btn-ghost btn-xs rounded-md ${mcItalic ? "bg-custom-pink/20" : ""} ${getCaps(mcFont).supportsItalic ? "" : "cursor-not-allowed"}`}
+                          aria-pressed={mcItalic}
+                          disabled={!getCaps(mcFont).supportsItalic}
+                          style={!getCaps(mcFont).supportsItalic ? { opacity: 0.8 } : undefined}
+                          title="Italic"
+                          onClick={() => setMcItalic((v) => !v)}
+                        >
+                          <em>I</em>
+                        </button>
+                      </div>
                     </div>
-                  )}
-                </button>
-              ))}
-            </div>
-            <div className="form-control">
-              <label className="flex cursor-pointer items-center space-x-2">
-                <input
-                  type="checkbox"
-                  className="checkbox-custom-pink checkbox checkbox-sm border border-config-input-border"
-                  checked={addBackgroundOpacity}
-                  onChange={(e) => setAddBackgroundOpacity(e.target.checked)}
-                />
-                <span className="text-sm text-white">Add background opacity</span>
-              </label>
-            </div>
+
+                    {/* Goals font */}
+                    <div className="space-y-2">
+                      <label className="text-xs text-config-help-text">Goals font</label>
+                      <select
+                        className="select select-xs w-full rounded-lg border border-config-input-border bg-config-input-bg text-white"
+                        value={goalsFont}
+                        onChange={(e) => setGoalsFont(e.target.value)}
+                      >
+                        {availableFonts.map((f) => (
+                          <option key={f}>{f}</option>
+                        ))}
+                      </select>
+                      <div className="flex items-center space-x-2">
+                        <input
+                          type="number"
+                          className="input input-xs w-20 rounded-lg border border-config-input-border bg-config-input-bg text-white"
+                          placeholder="Size px"
+                          min={8}
+                          max={96}
+                          value={goalsFontSize}
+                          onChange={(e) => setGoalsFontSize(e.target.value === "" ? "" : Number(e.target.value))}
+                        />
+                        <span className="text-xs text-config-help-text">px</span>
+                        <button
+                          type="button"
+                          className={`btn btn-ghost btn-xs rounded-md ${goalsBold ? "bg-custom-pink/20" : ""} ${getCaps(goalsFont).supportsBold ? "" : "cursor-not-allowed"}`}
+                          aria-pressed={goalsBold}
+                          disabled={!getCaps(goalsFont).supportsBold}
+                          style={!getCaps(goalsFont).supportsBold ? { opacity: 0.8 } : undefined}
+                          title="Bold"
+                          onClick={() => setGoalsBold((v) => !v)}
+                        >
+                          <strong>B</strong>
+                        </button>
+                        <button
+                          type="button"
+                          className={`btn btn-ghost btn-xs rounded-md ${goalsItalic ? "bg-custom-pink/20" : ""} ${getCaps(goalsFont).supportsItalic ? "" : "cursor-not-allowed"}`}
+                          aria-pressed={goalsItalic}
+                          disabled={!getCaps(goalsFont).supportsItalic}
+                          style={!getCaps(goalsFont).supportsItalic ? { opacity: 0.8 } : undefined}
+                          title="Italic"
+                          onClick={() => setGoalsItalic((v) => !v)}
+                        >
+                          <em>I</em>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Progress % font */}
+                    <div className="space-y-2">
+                      <label className="text-xs text-config-help-text">Progress % font</label>
+                      <select
+                        className="select select-xs w-full rounded-lg border border-config-input-border bg-config-input-bg text-white"
+                        value={progressFont}
+                        onChange={(e) => setProgressFont(e.target.value)}
+                      >
+                        {availableFonts.map((f) => (
+                          <option key={f}>{f}</option>
+                        ))}
+                      </select>
+                      <div className="flex items-center space-x-2">
+                        <input
+                          type="number"
+                          className="input input-xs w-20 rounded-lg border border-config-input-border bg-config-input-bg text-white"
+                          placeholder="Size px"
+                          min={8}
+                          max={96}
+                          value={progressFontSize}
+                          onChange={(e) => setProgressFontSize(e.target.value === "" ? "" : Number(e.target.value))}
+                        />
+                        <span className="text-xs text-config-help-text">px</span>
+                        <button
+                          type="button"
+                          className={`btn btn-ghost btn-xs rounded-md ${progressBold ? "bg-custom-pink/20" : ""} ${getCaps(progressFont).supportsBold ? "" : "cursor-not-allowed"}`}
+                          aria-pressed={progressBold}
+                          disabled={!getCaps(progressFont).supportsBold}
+                          style={!getCaps(progressFont).supportsBold ? { opacity: 0.8 } : undefined}
+                          title="Bold"
+                          onClick={() => setProgressBold((v) => !v)}
+                        >
+                          <strong>B</strong>
+                        </button>
+                        <button
+                          type="button"
+                          className={`btn btn-ghost btn-xs rounded-md ${progressItalic ? "bg-custom-pink/20" : ""} ${getCaps(progressFont).supportsItalic ? "" : "cursor-not-allowed"}`}
+                          aria-pressed={progressItalic}
+                          disabled={!getCaps(progressFont).supportsItalic}
+                          style={!getCaps(progressFont).supportsItalic ? { opacity: 0.8 } : undefined}
+                          title="Italic"
+                          onClick={() => setProgressItalic((v) => !v)}
+                        >
+                          <em>I</em>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Colors */}
+                <div>
+                  <h3 className="mb-3 text-lg font-semibold text-white">Colors</h3>
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                    <div className="space-y-2">
+                      <label className="text-xs text-config-help-text">Main market cap text</label>
+                      <input
+                        type="color"
+                        className="h-8 w-full rounded-lg border border-config-input-border bg-config-input-bg p-0"
+                        value={mcColor || selectedPreset.marketCapText}
+                        onChange={(e) => setMcColor(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs text-config-help-text">Goal (not achieved)</label>
+                      <input
+                        type="color"
+                        className="h-8 w-full rounded-lg border border-config-input-border bg-config-input-bg p-0"
+                        value={goalColor || selectedPreset.goalText}
+                        onChange={(e) => setGoalColor(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs text-config-help-text">Goal (achieved)</label>
+                      <input
+                        type="color"
+                        className="h-8 w-full rounded-lg border border-config-input-border bg-config-input-bg p-0"
+                        value={goalReachedColor || selectedPreset.goalReachedText}
+                        onChange={(e) => setGoalReachedColor(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs text-config-help-text">Progress bar fill</label>
+                      <input
+                        type="color"
+                        className="h-8 w-full rounded-lg border border-config-input-border bg-config-input-bg p-0"
+                        value={progressBarColor || selectedPreset.progressBarFill}
+                        onChange={(e) => setProgressBarColor(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs text-config-help-text">Progress % text</label>
+                      <input
+                        type="color"
+                        className="h-8 w-full rounded-lg border border-config-input-border bg-config-input-bg p-0"
+                        value={progressPercentColor || selectedPreset.progressPercentText}
+                        onChange={(e) => setProgressPercentColor(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs text-config-help-text">Progress bar background</label>
+                      <input
+                        type="color"
+                        className="h-8 w-full rounded-lg border border-config-input-border bg-config-input-bg p-0"
+                        value={progressBarBgColor || "#e5e7eb"}
+                        onChange={(e) => setProgressBarBgColor(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Design */}
+                <div>
+                  <h3 className="mb-3 text-lg font-semibold text-white">Design</h3>
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    <div className="space-y-2">
+                      <label className="block text-xs text-config-help-text mb-1">Alignment</label>
+                      <div className="inline-flex items-center rounded-lg bg-config-input-bg/60 p-1 ring-1 ring-config-input-border">
+                        <button
+                          aria-pressed={alignment === "left"}
+                          className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                            alignment === "left"
+                              ? "bg-custom-pink/20 text-white ring-1 ring-custom-pink shadow-inner"
+                              : "text-white/80 hover:bg-white/5 hover:text-white"
+                          }`}
+                          onClick={() => setAlignment("left")}
+                        >
+                          Left
+                        </button>
+                        <button
+                          aria-pressed={alignment === "center"}
+                          className={`ml-1 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                            alignment === "center"
+                              ? "bg-custom-pink/20 text-white ring-1 ring-custom-pink shadow-inner"
+                              : "text-white/80 hover:bg-white/5 hover:text-white"
+                          }`}
+                          onClick={() => setAlignment("center")}
+                        >
+                          Center
+                        </button>
+                        <button
+                          aria-pressed={alignment === "right"}
+                          className={`ml-1 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                            alignment === "right"
+                              ? "bg-custom-pink/20 text-white ring-1 ring-custom-pink shadow-inner"
+                              : "text-white/80 hover:bg-white/5 hover:text-white"
+                          }`}
+                          onClick={() => setAlignment("right")}
+                        >
+                          Right
+                        </button>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs text-config-help-text">Background opacity</label>
+                      <div className="form-control">
+                        <label className="flex cursor-pointer items-center space-x-2">
+                          <input
+                            type="checkbox"
+                            className="checkbox-custom-pink checkbox checkbox-sm border border-config-input-border"
+                            checked={addBackgroundOpacity}
+                            onChange={(e) => setAddBackgroundOpacity(e.target.checked)}
+                          />
+                          <span className="text-xs text-white">Add background opacity</span>
+                        </label>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs text-config-help-text">Progress bar width</label>
+                      <div className="flex items-center space-x-3">
+                        <input
+                          type="range"
+                          min={20}
+                          max={100}
+                          step={1}
+                          className="range range-custom-pink w-full"
+                          value={progressBarWidthPercent}
+                          onChange={(e) => setProgressBarWidthPercent(Number(e.target.value))}
+                        />
+                        <span className="w-10 text-right text-xs text-white">{progressBarWidthPercent}%</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
           </div>
         </div>
 
@@ -281,60 +831,130 @@ export const MarketCap = () => {
                 rounded-lg border-2 border-custom-pink p-4"
               style={{
                 minHeight: "200px",
-                backgroundColor: addBackgroundOpacity ? "rgba(255, 255, 255, 1)" : selectedPreset?.previewBoxBG,
+                backgroundColor: "#1e1e1e",
+                backgroundImage:
+                  "linear-gradient(45deg, #3a3a3a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #3a3a3a 75%), linear-gradient(45deg, #3a3a3a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #3a3a3a 75%)",
+                backgroundSize: "20px 20px",
+                backgroundPosition: "0 0, 0 0, 10px 10px, 10px 10px",
               }}
             >
-              {addBackgroundOpacity && <div id="widgetBackgroundOpacityOverlay" />}
-              <div className="relative z-10 flex w-full flex-col items-center justify-center space-y-4 text-center">
-                <div
-                  className="block text-2xl font-bold leading-tight"
-                  style={{ color: selectedPreset?.marketCapText }}
-                >
-                  Market Cap: ${previewData.formattedMarketCap}
-                </div>
-
-                <div className="space-y-1 text-base">
-                  {previewData.validGoals.map((goal) => {
-                    const isReached = previewData.exampleMarketCap >= goal.value;
-                    return (
-                      <div
-                        key={goal.index}
-                        className="font-semibold"
-                        style={{
-                          color: isReached ? selectedPreset?.goalReachedText : selectedPreset?.goalText,
-                          textDecoration: isReached ? "line-through" : "none",
-                        }}
-                      >
-                        ${previewData.formatCurrency(goal.value)} - {goal.text || `Market cap goal ${goal.index + 1}`}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {previewData.validGoals.length > 0 && (
-                  <div className="flex w-full flex-col items-center justify-center">
+              {fontsLoading ? (
+                <div className="text-white">Loading preview...</div>
+              ) : (
+                <div style={{ visibility: fontsLoading ? "hidden" : "visible" }}>
+                  {addBackgroundOpacity && <div id="widgetBackgroundOpacityOverlay" />}
+                  <div
+                    className={`relative z-10 flex w-full min-w-0 flex-col justify-center space-y-4 ${
+                      alignment === "left"
+                        ? "items-start text-left"
+                        : alignment === "right"
+                          ? "items-end text-right"
+                          : "items-center text-center"
+                    }`}
+                  >
                     <div
-                      className="my-1 h-3 w-[70%] overflow-hidden rounded-full"
-                      style={{ backgroundColor: "#e5e7eb" }}
+                      className="block text-2xl leading-tight"
+                      style={{
+                        color: previewColors.marketCapText,
+                        fontFamily: previewFonts.marketCap.family,
+                        fontSize: previewFonts.marketCap.sizePx ? `${previewFonts.marketCap.sizePx}px` : undefined,
+                        fontWeight:
+                          styleMode === "presets"
+                            ? 700
+                            : getCaps(previewFonts.marketCap.family).supportsBold && previewFonts.marketCap.bold
+                              ? 700
+                              : 400,
+                        fontStyle:
+                          styleMode === "presets"
+                            ? "normal"
+                            : getCaps(previewFonts.marketCap.family).supportsItalic && previewFonts.marketCap.italic
+                              ? "italic"
+                              : "normal",
+                      }}
                     >
-                      <div
-                        className="flex h-full items-center justify-center rounded-full transition-all duration-500
-                          ease-in-out"
-                        style={{
-                          width: `${previewData.progress}%`,
-                          backgroundColor: selectedPreset?.progressBarFill,
-                        }}
-                      ></div>
+                      Market Cap: ${previewData.formattedMarketCap}
                     </div>
-                    <span
-                      className="mt-1 block text-lg font-semibold"
-                      style={{ color: selectedPreset?.progressPercentText }}
-                    >
-                      {previewData.allGoalsReached ? "All Goals Reached!" : `${previewData.progress.toFixed(0)}%`}
-                    </span>
+
+                    <div className="space-y-1 text-base">
+                      {previewData.validGoals.map((goal) => {
+                        const isReached = previewData.exampleMarketCap >= goal.value;
+                        return (
+                          <div
+                            key={goal.index}
+                            className=""
+                            style={{
+                              color: isReached ? previewColors.goalReachedText : previewColors.goalText,
+                              textDecoration: isReached ? "line-through" : "none",
+                              fontFamily: previewFonts.goals.family,
+                              fontSize: previewFonts.goals.sizePx ? `${previewFonts.goals.sizePx}px` : undefined,
+                              fontWeight:
+                                styleMode === "presets"
+                                  ? 600
+                                  : getCaps(previewFonts.goals.family).supportsBold && previewFonts.goals.bold
+                                    ? 700
+                                    : 400,
+                              fontStyle:
+                                styleMode === "presets"
+                                  ? "normal"
+                                  : getCaps(previewFonts.goals.family).supportsItalic && previewFonts.goals.italic
+                                    ? "italic"
+                                    : "normal",
+                            }}
+                          >
+                            ${previewData.formatCurrency(goal.value)} -{" "}
+                            {goal.text || `Market cap goal ${goal.index + 1}`}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {previewData.validGoals.length > 0 && (
+                      <div
+                        className={`flex w-full min-w-0 flex-col justify-center ${
+                          alignment === "left" ? "items-start" : alignment === "right" ? "items-end" : "items-center"
+                        }`}
+                      >
+                        <div className="my-1 w-full">
+                          <div
+                            className="overflow-hidden rounded-full"
+                            style={{ backgroundColor: previewProgressBarBg, height: "12px", width: `${progressBarWidthPercent}%` }}
+                          >
+                            <div
+                              className="flex h-full items-center justify-center rounded-full transition-all duration-500 ease-in-out"
+                              style={{
+                                width: `${previewData.progress}%`,
+                                backgroundColor: previewColors.progressBarFill,
+                              }}
+                            ></div>
+                          </div>
+                        </div>
+                        <span
+                          className="mt-1 block"
+                          style={{
+                            color: previewColors.progressPercentText,
+                            fontFamily: previewFonts.progress.family,
+                            fontSize: previewFonts.progress.sizePx ? `${previewFonts.progress.sizePx}px` : undefined,
+                            fontWeight:
+                              styleMode === "presets"
+                                ? 600
+                                : getCaps(previewFonts.progress.family).supportsBold && previewFonts.progress.bold
+                                  ? 700
+                                  : 400,
+                            fontStyle:
+                              styleMode === "presets"
+                                ? "normal"
+                                : getCaps(previewFonts.progress.family).supportsItalic && previewFonts.progress.italic
+                                  ? "italic"
+                                  : "normal",
+                          }}
+                        >
+                          {previewData.allGoalsReached ? "All Goals Reached!" : `${previewData.progress.toFixed(0)}%`}
+                        </span>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           </PreviewCard>
 

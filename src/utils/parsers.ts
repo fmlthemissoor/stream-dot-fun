@@ -75,6 +75,21 @@ export interface MarketCapWidgetConfig {
   goals: MarketCapGoal[];
   colorPreset: ColorPresetName;
   applyBackgroundOpacity: boolean;
+  align: "left" | "center" | "right";
+  progressBarWidthPercent?: number;
+  colorOverrides?: {
+    marketCapText?: string;
+    goalText?: string;
+    goalReachedText?: string;
+    progressBarFill?: string;
+    progressPercentText?: string;
+    progressBarBg?: string;
+  };
+  fontOverrides?: {
+    marketCap?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean };
+    goals?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean };
+    progress?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean };
+  };
 }
 
 export const parseMarketCapWidgetConfig = (
@@ -108,6 +123,89 @@ export const parseMarketCapWidgetConfig = (
 
   const applyBackgroundOpacity = searchParams.get("bgOpacity") === "true";
 
+  // Alignment parsing with default
+  const alignParam = (searchParams.get("align") || "center").toLowerCase();
+  const allowedAlign: Array<"left" | "center" | "right"> = ["left", "center", "right"];
+  const align: "left" | "center" | "right" = (allowedAlign.includes(alignParam as any)
+    ? (alignParam as any)
+    : "center");
+
+  // Optional progress bar width percent
+  let progressBarWidthPercent: number | undefined = undefined;
+  const pbwRaw = searchParams.get("pbw") || searchParams.get("progressBarWidth");
+  if (pbwRaw) {
+    const parsed = parseInt(pbwRaw, 10);
+    if (!isNaN(parsed)) {
+      // Clamp between 10% and 100%
+      progressBarWidthPercent = Math.max(10, Math.min(parsed, 100));
+    }
+  }
+
+  // Optional color overrides (only when provided)
+  // Short keys (preferred) with fallback to long keys for backwards compatibility
+  const mcColor = searchParams.get("mc") || searchParams.get("mcColor") || undefined;
+  const goalColor = searchParams.get("gc") || searchParams.get("goalColor") || undefined;
+  const goalReachedColor = searchParams.get("grc") || searchParams.get("goalReachedColor") || undefined;
+  const progressBarColor = searchParams.get("pfc") || searchParams.get("progressBarColor") || undefined;
+  const progressPercentColor = searchParams.get("ppc") || searchParams.get("progressPercentColor") || undefined;
+  const progressBarBgColor = searchParams.get("pbc") || searchParams.get("progressBarBgColor") || undefined;
+
+  const colorOverrides =
+    mcColor || goalColor || goalReachedColor || progressBarColor || progressPercentColor || progressBarBgColor
+      ? {
+          marketCapText: mcColor,
+          goalText: goalColor,
+          goalReachedText: goalReachedColor,
+          progressBarFill: progressBarColor,
+          progressPercentText: progressPercentColor,
+          progressBarBg: progressBarBgColor,
+        }
+      : undefined;
+
+  // Font overrides: short keys preferred with long key fallback
+  const mf = searchParams.get("mf") || undefined;
+  const mfsRaw = searchParams.get("mfs") || undefined;
+  const gf = searchParams.get("gf") || undefined;
+  const gfsRaw = searchParams.get("gfs") || undefined;
+  const pf = searchParams.get("pf") || undefined;
+  const pfsRaw = searchParams.get("pfs") || undefined;
+
+  const mfs = mfsRaw ? parseInt(mfsRaw, 10) : undefined;
+  const gfs = gfsRaw ? parseInt(gfsRaw, 10) : undefined;
+  const pfs = pfsRaw ? parseInt(pfsRaw, 10) : undefined;
+
+  // Bold/Italic flags (short keys)
+  const mb = searchParams.get("mb") === "true" || searchParams.get("mb") === "1";
+  const mi = searchParams.get("mi") === "true" || searchParams.get("mi") === "1";
+  const gb = searchParams.get("gb") === "true" || searchParams.get("gb") === "1";
+  const gi = searchParams.get("gi") === "true" || searchParams.get("gi") === "1";
+  const pb = searchParams.get("pb") === "true" || searchParams.get("pb") === "1";
+  const pi = searchParams.get("pi") === "true" || searchParams.get("pi") === "1";
+
+  const fontOverrides =
+    mf || mfs || mb || mi || gf || gfs || gb || gi || pf || pfs || pb || pi
+      ? {
+          marketCap: {
+            family: mf || undefined,
+            sizePx: typeof mfs === "number" && !isNaN(mfs) && mfs > 0 ? mfs : undefined,
+            bold: mb || undefined,
+            italic: mi || undefined,
+          },
+          goals: {
+            family: gf || undefined,
+            sizePx: typeof gfs === "number" && !isNaN(gfs) && gfs > 0 ? gfs : undefined,
+            bold: gb || undefined,
+            italic: gi || undefined,
+          },
+          progress: {
+            family: pf || undefined,
+            sizePx: typeof pfs === "number" && !isNaN(pfs) && pfs > 0 ? pfs : undefined,
+            bold: pb || undefined,
+            italic: pi || undefined,
+          },
+        }
+      : undefined;
+
   return {
     error: false,
     config: {
@@ -115,6 +213,10 @@ export const parseMarketCapWidgetConfig = (
       goals,
       colorPreset: activeColorPreset,
       applyBackgroundOpacity,
+      align,
+      progressBarWidthPercent,
+      colorOverrides,
+      fontOverrides,
     },
   };
 };
