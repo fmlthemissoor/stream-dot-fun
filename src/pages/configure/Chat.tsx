@@ -312,17 +312,12 @@ export const Chat = () => {
               </span>
             </label>
             <div className="mt-2">
-              <button
-                type="button"
-                onClick={toggleAntiSpamPreset}
-                className={presetButtonClasses}
-              >
+              <button type="button" onClick={toggleAntiSpamPreset} className={presetButtonClasses}>
                 <span className="flex items-center gap-1.5">
-                  <FaShieldAlt
-                    className={isAntiSpamPresetApplied ? "text-custom-pink" : "text-gray-300"}
-                    size={12}
-                  />
-                  <span className="text-xs">{isAntiSpamPresetApplied ? "Remove Pump Spam Preset" : "Add Pump Spam Preset"}</span>
+                  <FaShieldAlt className={isAntiSpamPresetApplied ? "text-custom-pink" : "text-gray-300"} size={12} />
+                  <span className="text-xs">
+                    {isAntiSpamPresetApplied ? "Remove Pump Spam Preset" : "Add Pump Spam Preset"}
+                  </span>
                 </span>
               </button>
             </div>

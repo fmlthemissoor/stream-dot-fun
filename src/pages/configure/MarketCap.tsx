@@ -8,7 +8,6 @@ import { formatCurrency } from "../../utils/currency";
 const availableFonts = [
   "Inter",
   "DM Sans",
-  "Press Start 2P",
   "Bangers",
   "Creepster",
   "Lobster",
@@ -41,37 +40,36 @@ const availableFonts = [
 
 // Capability map for curated fonts (approximation based on Google Fonts catalog)
 const fontCapabilities: Record<string, { supportsBold: boolean; supportsItalic: boolean }> = {
-  "Inter": { supportsBold: true, supportsItalic: true },
+  Inter: { supportsBold: true, supportsItalic: true },
   "DM Sans": { supportsBold: true, supportsItalic: true },
-  "Press Start 2P": { supportsBold: false, supportsItalic: false },
-  "Bangers": { supportsBold: false, supportsItalic: false },
-  "Creepster": { supportsBold: false, supportsItalic: false },
-  "Lobster": { supportsBold: false, supportsItalic: false },
+  Bangers: { supportsBold: false, supportsItalic: false },
+  Creepster: { supportsBold: false, supportsItalic: false },
+  Lobster: { supportsBold: false, supportsItalic: false },
   "Permanent Marker": { supportsBold: false, supportsItalic: false },
-  "Monoton": { supportsBold: false, supportsItalic: false },
-  "Righteous": { supportsBold: false, supportsItalic: false },
-  "Audiowide": { supportsBold: false, supportsItalic: false },
-  "Orbitron": { supportsBold: true, supportsItalic: false },
+  Monoton: { supportsBold: false, supportsItalic: false },
+  Righteous: { supportsBold: false, supportsItalic: false },
+  Audiowide: { supportsBold: false, supportsItalic: false },
+  Orbitron: { supportsBold: true, supportsItalic: false },
   "Black Ops One": { supportsBold: false, supportsItalic: false },
-  "Pacifico": { supportsBold: false, supportsItalic: false },
+  Pacifico: { supportsBold: false, supportsItalic: false },
   "Shadows Into Light": { supportsBold: false, supportsItalic: false },
   "Gloria Hallelujah": { supportsBold: false, supportsItalic: false },
   "Amatic SC": { supportsBold: true, supportsItalic: false },
   "Luckiest Guy": { supportsBold: false, supportsItalic: false },
-  "Ranchers": { supportsBold: false, supportsItalic: false },
-  "Fredoka": { supportsBold: true, supportsItalic: false },
+  Ranchers: { supportsBold: false, supportsItalic: false },
+  Fredoka: { supportsBold: true, supportsItalic: false },
   "Cinzel Decorative": { supportsBold: true, supportsItalic: false },
-  "Staatliches": { supportsBold: false, supportsItalic: false },
+  Staatliches: { supportsBold: false, supportsItalic: false },
   "Bebas Neue": { supportsBold: true, supportsItalic: false },
-  "Bungee": { supportsBold: false, supportsItalic: false },
+  Bungee: { supportsBold: false, supportsItalic: false },
   "Bungee Shade": { supportsBold: false, supportsItalic: false },
   "Baloo 2": { supportsBold: true, supportsItalic: false },
   "Poiret One": { supportsBold: false, supportsItalic: false },
-  "Teko": { supportsBold: true, supportsItalic: false },
-  "Codystar": { supportsBold: false, supportsItalic: false },
+  Teko: { supportsBold: true, supportsItalic: false },
+  Codystar: { supportsBold: false, supportsItalic: false },
   "Ruslan Display": { supportsBold: false, supportsItalic: false },
-  "UnifrakturMaguntia": { supportsBold: false, supportsItalic: false },
-  "MedievalSharp": { supportsBold: false, supportsItalic: false },
+  UnifrakturMaguntia: { supportsBold: false, supportsItalic: false },
+  MedievalSharp: { supportsBold: false, supportsItalic: false },
 };
 
 const marketCapColorPresetOptions = Object.entries(marketCapColorPresets).map(([id, preset]) => ({
@@ -110,6 +108,26 @@ export const MarketCap = () => {
   const [progressFontSize, setProgressFontSize] = useState<number | "">("");
   const [progressBold, setProgressBold] = useState<boolean>(false);
   const [progressItalic, setProgressItalic] = useState<boolean>(false);
+  // Stroke controls
+  const [mcStroke, setMcStroke] = useState<boolean>(false);
+  const [mcStrokeWidth, setMcStrokeWidth] = useState<number | "">("");
+  const [mcStrokeColor, setMcStrokeColor] = useState<string>("#000000");
+  const [goalsStroke, setGoalsStroke] = useState<boolean>(false);
+  const [goalsStrokeWidth, setGoalsStrokeWidth] = useState<number | "">("");
+  const [goalsStrokeColor, setGoalsStrokeColor] = useState<string>("#000000");
+  const [progressStroke, setProgressStroke] = useState<boolean>(false);
+  const [progressStrokeWidth, setProgressStrokeWidth] = useState<number | "">("");
+  const [progressStrokeColor, setProgressStrokeColor] = useState<string>("#000000");
+  // Glow controls
+  const [mcGlow, setMcGlow] = useState<boolean>(false);
+  const [mcGlowBlur, setMcGlowBlur] = useState<number | "">("");
+  const [mcGlowColor, setMcGlowColor] = useState<string>("#ffffff");
+  const [goalsGlow, setGoalsGlow] = useState<boolean>(false);
+  const [goalsGlowBlur, setGoalsGlowBlur] = useState<number | "">("");
+  const [goalsGlowColor, setGoalsGlowColor] = useState<string>("#ffffff");
+  const [progressGlow, setProgressGlow] = useState<boolean>(false);
+  const [progressGlowBlur, setProgressGlowBlur] = useState<number | "">("");
+  const [progressGlowColor, setProgressGlowColor] = useState<string>("#ffffff");
   // Custom color overrides (used in custom mode only)
   const [mcColor, setMcColor] = useState<string>("");
   const [goalColor, setGoalColor] = useState<string>("");
@@ -131,7 +149,9 @@ export const MarketCap = () => {
   }, [mcFont, goalsFont, progressFont]);
 
   const getCaps = (family: string | undefined) =>
-    family ? fontCapabilities[family] ?? { supportsBold: false, supportsItalic: false } : { supportsBold: false, supportsItalic: false };
+    family
+      ? (fontCapabilities[family] ?? { supportsBold: false, supportsItalic: false })
+      : { supportsBold: false, supportsItalic: false };
 
   // Preload all available Google Fonts on component mount for a smooth preview experience
   useEffect(() => {
@@ -260,6 +280,26 @@ export const MarketCap = () => {
         if (goalsItalic) params.set("gi", "1");
         if (progressBold) params.set("pb", "1");
         if (progressItalic) params.set("pi", "1");
+        // Stroke params
+        if (mcStroke) params.set("mst", "1");
+        if (typeof mcStrokeWidth === "number" && mcStrokeWidth > 0) params.set("msw", String(mcStrokeWidth));
+        if (mcStroke && mcStrokeColor) params.set("msc", mcStrokeColor);
+        if (goalsStroke) params.set("gst", "1");
+        if (typeof goalsStrokeWidth === "number" && goalsStrokeWidth > 0) params.set("gsw", String(goalsStrokeWidth));
+        if (goalsStroke && goalsStrokeColor) params.set("gsc", goalsStrokeColor);
+        if (progressStroke) params.set("pst", "1");
+        if (typeof progressStrokeWidth === "number" && progressStrokeWidth > 0) params.set("psw", String(progressStrokeWidth));
+        if (progressStroke && progressStrokeColor) params.set("psc", progressStrokeColor);
+        // Glow params
+        if (mcGlow) params.set("mg", "1");
+        if (typeof mcGlowBlur === "number" && mcGlowBlur > 0) params.set("mgb", String(mcGlowBlur));
+        if (mcGlow && mcGlowColor) params.set("mgc", mcGlowColor);
+        if (goalsGlow) params.set("gg", "1");
+        if (typeof goalsGlowBlur === "number" && goalsGlowBlur > 0) params.set("ggb", String(goalsGlowBlur));
+        if (goalsGlow && goalsGlowColor) params.set("ggc", goalsGlowColor);
+        if (progressGlow) params.set("pg", "1");
+        if (typeof progressGlowBlur === "number" && progressGlowBlur > 0) params.set("pgb", String(progressGlowBlur));
+        if (progressGlow && progressGlowColor) params.set("pgc", progressGlowColor);
       }
 
       setGeneratedUrl(`${baseUrl}?${params.toString()}`);
@@ -298,6 +338,24 @@ export const MarketCap = () => {
     progressFontSize,
     progressBold,
     progressItalic,
+    mcStroke,
+    mcStrokeWidth,
+    mcStrokeColor,
+    goalsStroke,
+    goalsStrokeWidth,
+    goalsStrokeColor,
+    progressStroke,
+    progressStrokeWidth,
+    progressStrokeColor,
+    mcGlow,
+    mcGlowBlur,
+    mcGlowColor,
+    goalsGlow,
+    goalsGlowBlur,
+    goalsGlowColor,
+    progressGlow,
+    progressGlowBlur,
+    progressGlowColor,
     validation,
   ]);
 
@@ -386,8 +444,18 @@ export const MarketCap = () => {
       } as const;
     }
     return {
-      marketCap: { family: mcFont || undefined, sizePx: typeof mcFontSize === "number" ? mcFontSize : undefined, bold: mcBold, italic: mcItalic },
-      goals: { family: goalsFont || undefined, sizePx: typeof goalsFontSize === "number" ? goalsFontSize : undefined, bold: goalsBold, italic: goalsItalic },
+      marketCap: {
+        family: mcFont || undefined,
+        sizePx: typeof mcFontSize === "number" ? mcFontSize : undefined,
+        bold: mcBold,
+        italic: mcItalic,
+      },
+      goals: {
+        family: goalsFont || undefined,
+        sizePx: typeof goalsFontSize === "number" ? goalsFontSize : undefined,
+        bold: goalsBold,
+        italic: goalsItalic,
+      },
       progress: {
         family: progressFont || undefined,
         sizePx: typeof progressFontSize === "number" ? progressFontSize : undefined,
@@ -395,7 +463,39 @@ export const MarketCap = () => {
         italic: progressItalic,
       },
     } as const;
-  }, [styleMode, mcFont, mcFontSize, mcBold, mcItalic, goalsFont, goalsFontSize, goalsBold, goalsItalic, progressFont, progressFontSize, progressBold, progressItalic]);
+  }, [
+    styleMode,
+    mcFont,
+    mcFontSize,
+    mcBold,
+    mcItalic,
+    goalsFont,
+    goalsFontSize,
+    goalsBold,
+    goalsItalic,
+    progressFont,
+    progressFontSize,
+    progressBold,
+    progressItalic,
+    mcStroke,
+    mcStrokeWidth,
+    mcStrokeColor,
+    goalsStroke,
+    goalsStrokeWidth,
+    goalsStrokeColor,
+    progressStroke,
+    progressStrokeWidth,
+    progressStrokeColor,
+    mcGlow,
+    mcGlowBlur,
+    mcGlowColor,
+    goalsGlow,
+    goalsGlowBlur,
+    goalsGlowColor,
+    progressGlow,
+    progressGlowBlur,
+    progressGlowColor,
+  ]);
 
   return (
     <>
@@ -467,15 +567,19 @@ export const MarketCap = () => {
             <h2 className="mb-4 text-xl font-semibold text-white">3. Choose Color & Style</h2>
 
             {/* Style mode toggle */}
-            <div className="mb-4 inline-flex items-center rounded-lg border border-config-input-border bg-config-input-bg/60 p-1">
+            <div
+              className="mb-4 inline-flex items-center rounded-lg border border-config-input-border
+                bg-config-input-bg/60 p-1"
+            >
               <button
                 aria-pressed={styleMode === "presets"}
                 type="button"
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition focus:outline-none focus-visible:outline-none ${
+                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition focus:outline-none
+                  focus-visible:outline-none ${
                   styleMode === "presets"
-                    ? "bg-custom-pink/20 text-white shadow-sm"
-                    : "text-white/80 hover:bg-white/5 hover:text-white"
-                }`}
+                      ? "bg-custom-pink/20 text-white shadow-sm"
+                      : "text-white/80 hover:bg-white/5 hover:text-white"
+                  }`}
                 onClick={() => {
                   setStyleMode("presets");
                   // Reset alignment to default when switching back to presets
@@ -487,11 +591,12 @@ export const MarketCap = () => {
               <button
                 aria-pressed={styleMode === "custom"}
                 type="button"
-                className={`ml-1 rounded-lg px-3 py-1.5 text-sm font-medium transition focus:outline-none focus-visible:outline-none ${
+                className={`ml-1 rounded-lg px-3 py-1.5 text-sm font-medium transition focus:outline-none
+                  focus-visible:outline-none ${
                   styleMode === "custom"
-                    ? "bg-custom-pink/20 text-white shadow-sm"
-                    : "text-white/80 hover:bg-white/5 hover:text-white"
-                }`}
+                      ? "bg-custom-pink/20 text-white shadow-sm"
+                      : "text-white/80 hover:bg-white/5 hover:text-white"
+                  }`}
                 onClick={() => {
                   setStyleMode("custom");
                   ensureDefaultFontsForCustom();
@@ -503,29 +608,51 @@ export const MarketCap = () => {
 
             {/* Presets grid (visible only in presets mode) */}
             {styleMode === "presets" && (
-              <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                {marketCapColorPresetOptions.map((preset) => (
-                  <button
-                    key={preset.id}
-                    className={`group relative flex h-16 w-full items-center justify-center rounded-lg border bg-config-input-bg text-sm font-semibold text-white
-                      transition hover:border-custom-pink/60 hover:bg-custom-pink/5 ${
-                        preset.id === selectedColorPresetId
+              <>
+                <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {marketCapColorPresetOptions.map((preset) => (
+                    <button
+                      key={preset.id}
+                      className={`group relative flex h-16 w-full items-center justify-center rounded-lg border
+                      bg-config-input-bg text-sm font-semibold text-white transition hover:border-custom-pink/60
+                      hover:bg-custom-pink/5 ${
+                      preset.id === selectedColorPresetId
                           ? "border-custom-pink bg-custom-pink/15 shadow-sm"
                           : "border-config-input-border"
                       }`}
-                    onClick={() => setSelectedColorPresetId(preset.id)}
-                  >
-                    <span className="text-center">{preset.name}</span>
-                    {preset.id === selectedColorPresetId && (
-                      <div
-                        className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-custom-pink p-0.5 text-xs text-white shadow"
-                      >
-                        <FaCheck />
-                      </div>
-                    )}
-                  </button>
-                ))}
-              </div>
+                      onClick={() => setSelectedColorPresetId(preset.id)}
+                    >
+                      <span className="text-center">{preset.name}</span>
+                      {preset.id === selectedColorPresetId && (
+                        <div
+                          className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full
+                            bg-custom-pink p-0.5 text-xs text-white shadow"
+                        >
+                          <FaCheck />
+                        </div>
+                      )}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Presets-only controls */}
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  <div className="space-y-2">
+                    <label className="text-xs text-config-help-text">Background opacity</label>
+                    <div className="form-control">
+                      <label className="flex cursor-pointer items-center space-x-2">
+                        <input
+                          type="checkbox"
+                          className="checkbox-custom-pink checkbox checkbox-sm border border-config-input-border"
+                          checked={addBackgroundOpacity}
+                          onChange={(e) => setAddBackgroundOpacity(e.target.checked)}
+                        />
+                        <span className="text-xs text-white">Add background opacity</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </>
             )}
 
             {/* Customization UI (visible only in custom mode) */}
@@ -547,17 +674,32 @@ export const MarketCap = () => {
                           <option key={f}>{f}</option>
                         ))}
                       </select>
-                      <div className="flex items-center space-x-2">
+                      <div className="flex items-center space-x-1">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-md text-white/80 hover:text-white"
+                          onClick={() => setMcFontSize((v) => (v === "" ? 8 : Math.max(8, Number(v) - 1)))}
+                          aria-label="Decrease size"
+                        >
+                          −
+                        </button>
                         <input
                           type="number"
-                          className="input input-xs w-20 rounded-lg border border-config-input-border bg-config-input-bg text-white"
-                          placeholder="Size px"
+                          className="input input-xs w-12 rounded-lg border border-config-input-border bg-config-input-bg text-white"
+                          placeholder="px"
                           min={8}
                           max={96}
                           value={mcFontSize}
                           onChange={(e) => setMcFontSize(e.target.value === "" ? "" : Number(e.target.value))}
                         />
-                        <span className="text-xs text-config-help-text">px</span>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-md text-white/80 hover:text-white"
+                          onClick={() => setMcFontSize((v) => (v === "" ? 9 : Math.min(96, Number(v) + 1)))}
+                          aria-label="Increase size"
+                        >
+                          +
+                        </button>
                         <button
                           type="button"
                           className={`btn btn-ghost btn-xs rounded-md ${mcBold ? "bg-custom-pink/20" : ""} ${getCaps(mcFont).supportsBold ? "" : "cursor-not-allowed"}`}
@@ -580,7 +722,95 @@ export const MarketCap = () => {
                         >
                           <em>I</em>
                         </button>
+                        <button
+                          type="button"
+                          className={`btn btn-ghost btn-xs rounded-md ${mcStroke ? "bg-custom-pink/20" : ""}`}
+                          aria-pressed={mcStroke}
+                          title="Stroke"
+                          onClick={() => setMcStroke((v) => !v)}
+                        >
+                          A
+                        </button>
+                        <button
+                          type="button"
+                          className={`btn btn-ghost btn-xs rounded-md ${mcGlow ? "bg-custom-pink/20" : ""}`}
+                          aria-pressed={mcGlow}
+                          title="Glow"
+                          onClick={() => setMcGlow((v) => !v)}
+                        >
+                          ✦
+                        </button>
                       </div>
+                      {mcStroke && (
+                        <div className="flex items-center space-x-1">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-md text-white/80 hover:text-white"
+                            onClick={() => setMcStrokeWidth((v) => (v === "" ? 0 : Math.max(0, Number(v) - 1)))}
+                            aria-label="Decrease stroke"
+                          >
+                            −
+                          </button>
+                          <input
+                            type="number"
+                            className="input input-xs w-16 rounded-lg border border-config-input-border bg-config-input-bg text-white"
+                            placeholder="Stroke"
+                            min={0}
+                            max={16}
+                            value={mcStrokeWidth}
+                            onChange={(e) => setMcStrokeWidth(e.target.value === "" ? "" : Number(e.target.value))}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-md text-white/80 hover:text-white"
+                            onClick={() => setMcStrokeWidth((v) => (v === "" ? 1 : Math.min(16, Number(v) + 1)))}
+                            aria-label="Increase stroke"
+                          >
+                            +
+                          </button>
+                          <input
+                            type="color"
+                            className="h-6 w-8 rounded"
+                            value={mcStrokeColor}
+                            onChange={(e) => setMcStrokeColor(e.target.value)}
+                          />
+                        </div>
+                      )}
+                      {mcGlow && (
+                        <div className="mt-1 flex items-center space-x-1">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-md text-white/80 hover:text-white"
+                            onClick={() => setMcGlowBlur((v) => (v === "" ? 0 : Math.max(0, Number(v) - 1)))}
+                            aria-label="Decrease glow"
+                          >
+                            −
+                          </button>
+                          <input
+                            type="number"
+                            className="input input-xs w-16 rounded-lg border border-config-input-border bg-config-input-bg text-white"
+                            placeholder="Glow"
+                            min={0}
+                            max={50}
+                            value={mcGlowBlur}
+                            onChange={(e) => setMcGlowBlur(e.target.value === "" ? "" : Number(e.target.value))}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-md text-white/80 hover:text-white"
+                            onClick={() => setMcGlowBlur((v) => (v === "" ? 1 : Math.min(50, Number(v) + 1)))}
+                            aria-label="Increase glow"
+                          >
+                            +
+                          </button>
+                          <input
+                            type="color"
+                            className="h-6 w-8 rounded"
+                            value={mcGlowColor}
+                            onChange={(e) => setMcGlowColor(e.target.value)}
+                          />
+                        </div>
+                      )}
                     </div>
 
                     {/* Goals font */}
@@ -595,17 +825,32 @@ export const MarketCap = () => {
                           <option key={f}>{f}</option>
                         ))}
                       </select>
-                      <div className="flex items-center space-x-2">
+                      <div className="flex items-center space-x-1">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-md text-white/80 hover:text-white"
+                          onClick={() => setGoalsFontSize((v) => (v === "" ? 8 : Math.max(8, Number(v) - 1)))}
+                          aria-label="Decrease size"
+                        >
+                          −
+                        </button>
                         <input
                           type="number"
-                          className="input input-xs w-20 rounded-lg border border-config-input-border bg-config-input-bg text-white"
-                          placeholder="Size px"
+                          className="input input-xs w-12 rounded-lg border border-config-input-border bg-config-input-bg text-white"
+                          placeholder="px"
                           min={8}
                           max={96}
                           value={goalsFontSize}
                           onChange={(e) => setGoalsFontSize(e.target.value === "" ? "" : Number(e.target.value))}
                         />
-                        <span className="text-xs text-config-help-text">px</span>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-md text-white/80 hover:text-white"
+                          onClick={() => setGoalsFontSize((v) => (v === "" ? 9 : Math.min(96, Number(v) + 1)))}
+                          aria-label="Increase size"
+                        >
+                          +
+                        </button>
                         <button
                           type="button"
                           className={`btn btn-ghost btn-xs rounded-md ${goalsBold ? "bg-custom-pink/20" : ""} ${getCaps(goalsFont).supportsBold ? "" : "cursor-not-allowed"}`}
@@ -628,7 +873,95 @@ export const MarketCap = () => {
                         >
                           <em>I</em>
                         </button>
+                        <button
+                          type="button"
+                          className={`btn btn-ghost btn-xs rounded-md ${goalsStroke ? "bg-custom-pink/20" : ""}`}
+                          aria-pressed={goalsStroke}
+                          title="Stroke"
+                          onClick={() => setGoalsStroke((v) => !v)}
+                        >
+                          A
+                        </button>
+                        <button
+                          type="button"
+                          className={`btn btn-ghost btn-xs rounded-md ${goalsGlow ? "bg-custom-pink/20" : ""}`}
+                          aria-pressed={goalsGlow}
+                          title="Glow"
+                          onClick={() => setGoalsGlow((v) => !v)}
+                        >
+                          ✦
+                        </button>
                       </div>
+                      {goalsStroke && (
+                        <div className="flex items-center space-x-1">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-md text-white/80 hover:text-white"
+                            onClick={() => setGoalsStrokeWidth((v) => (v === "" ? 0 : Math.max(0, Number(v) - 1)))}
+                            aria-label="Decrease stroke"
+                          >
+                            −
+                          </button>
+                          <input
+                            type="number"
+                            className="input input-xs w-16 rounded-lg border border-config-input-border bg-config-input-bg text-white"
+                            placeholder="Stroke"
+                            min={0}
+                            max={16}
+                            value={goalsStrokeWidth}
+                            onChange={(e) => setGoalsStrokeWidth(e.target.value === "" ? "" : Number(e.target.value))}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-md text-white/80 hover:text-white"
+                            onClick={() => setGoalsStrokeWidth((v) => (v === "" ? 1 : Math.min(16, Number(v) + 1)))}
+                            aria-label="Increase stroke"
+                          >
+                            +
+                          </button>
+                          <input
+                            type="color"
+                            className="h-6 w-8 rounded"
+                            value={goalsStrokeColor}
+                            onChange={(e) => setGoalsStrokeColor(e.target.value)}
+                          />
+                        </div>
+                      )}
+                      {goalsGlow && (
+                        <div className="mt-1 flex items-center space-x-1">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-md text-white/80 hover:text-white"
+                            onClick={() => setGoalsGlowBlur((v) => (v === "" ? 0 : Math.max(0, Number(v) - 1)))}
+                            aria-label="Decrease glow"
+                          >
+                            −
+                          </button>
+                          <input
+                            type="number"
+                            className="input input-xs w-16 rounded-lg border border-config-input-border bg-config-input-bg text-white"
+                            placeholder="Glow"
+                            min={0}
+                            max={50}
+                            value={goalsGlowBlur}
+                            onChange={(e) => setGoalsGlowBlur(e.target.value === "" ? "" : Number(e.target.value))}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-md text-white/80 hover:text-white"
+                            onClick={() => setGoalsGlowBlur((v) => (v === "" ? 1 : Math.min(50, Number(v) + 1)))}
+                            aria-label="Increase glow"
+                          >
+                            +
+                          </button>
+                          <input
+                            type="color"
+                            className="h-6 w-8 rounded"
+                            value={goalsGlowColor}
+                            onChange={(e) => setGoalsGlowColor(e.target.value)}
+                          />
+                        </div>
+                      )}
                     </div>
 
                     {/* Progress % font */}
@@ -643,17 +976,32 @@ export const MarketCap = () => {
                           <option key={f}>{f}</option>
                         ))}
                       </select>
-                      <div className="flex items-center space-x-2">
+                      <div className="flex items-center space-x-1">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-md text-white/80 hover:text-white"
+                          onClick={() => setProgressFontSize((v) => (v === "" ? 8 : Math.max(8, Number(v) - 1)))}
+                          aria-label="Decrease size"
+                        >
+                          −
+                        </button>
                         <input
                           type="number"
-                          className="input input-xs w-20 rounded-lg border border-config-input-border bg-config-input-bg text-white"
-                          placeholder="Size px"
+                          className="input input-xs w-12 rounded-lg border border-config-input-border bg-config-input-bg text-white"
+                          placeholder="px"
                           min={8}
                           max={96}
                           value={progressFontSize}
                           onChange={(e) => setProgressFontSize(e.target.value === "" ? "" : Number(e.target.value))}
                         />
-                        <span className="text-xs text-config-help-text">px</span>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-md text-white/80 hover:text-white"
+                          onClick={() => setProgressFontSize((v) => (v === "" ? 9 : Math.min(96, Number(v) + 1)))}
+                          aria-label="Increase size"
+                        >
+                          +
+                        </button>
                         <button
                           type="button"
                           className={`btn btn-ghost btn-xs rounded-md ${progressBold ? "bg-custom-pink/20" : ""} ${getCaps(progressFont).supportsBold ? "" : "cursor-not-allowed"}`}
@@ -676,7 +1024,95 @@ export const MarketCap = () => {
                         >
                           <em>I</em>
                         </button>
+                        <button
+                          type="button"
+                          className={`btn btn-ghost btn-xs rounded-md ${progressStroke ? "bg-custom-pink/20" : ""}`}
+                          aria-pressed={progressStroke}
+                          title="Stroke"
+                          onClick={() => setProgressStroke((v) => !v)}
+                        >
+                          A
+                        </button>
+                        <button
+                          type="button"
+                          className={`btn btn-ghost btn-xs rounded-md ${progressGlow ? "bg-custom-pink/20" : ""}`}
+                          aria-pressed={progressGlow}
+                          title="Glow"
+                          onClick={() => setProgressGlow((v) => !v)}
+                        >
+                          ✦
+                        </button>
                       </div>
+                      {progressStroke && (
+                        <div className="flex items-center space-x-1">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-md text-white/80 hover:text-white"
+                            onClick={() => setProgressStrokeWidth((v) => (v === "" ? 0 : Math.max(0, Number(v) - 1)))}
+                            aria-label="Decrease stroke"
+                          >
+                            −
+                          </button>
+                          <input
+                            type="number"
+                            className="input input-xs w-16 rounded-lg border border-config-input-border bg-config-input-bg text-white"
+                            placeholder="Stroke"
+                            min={0}
+                            max={16}
+                            value={progressStrokeWidth}
+                            onChange={(e) => setProgressStrokeWidth(e.target.value === "" ? "" : Number(e.target.value))}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-md text-white/80 hover:text-white"
+                            onClick={() => setProgressStrokeWidth((v) => (v === "" ? 1 : Math.min(16, Number(v) + 1)))}
+                            aria-label="Increase stroke"
+                          >
+                            +
+                          </button>
+                          <input
+                            type="color"
+                            className="h-6 w-8 rounded"
+                            value={progressStrokeColor}
+                            onChange={(e) => setProgressStrokeColor(e.target.value)}
+                          />
+                        </div>
+                      )}
+                      {progressGlow && (
+                        <div className="mt-1 flex items-center space-x-1">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-md text-white/80 hover:text-white"
+                            onClick={() => setProgressGlowBlur((v) => (v === "" ? 0 : Math.max(0, Number(v) - 1)))}
+                            aria-label="Decrease glow"
+                          >
+                            −
+                          </button>
+                          <input
+                            type="number"
+                            className="input input-xs w-16 rounded-lg border border-config-input-border bg-config-input-bg text-white"
+                            placeholder="Glow"
+                            min={0}
+                            max={50}
+                            value={progressGlowBlur}
+                            onChange={(e) => setProgressGlowBlur(e.target.value === "" ? "" : Number(e.target.value))}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-md text-white/80 hover:text-white"
+                            onClick={() => setProgressGlowBlur((v) => (v === "" ? 1 : Math.min(50, Number(v) + 1)))}
+                            aria-label="Increase glow"
+                          >
+                            +
+                          </button>
+                          <input
+                            type="color"
+                            className="h-6 w-8 rounded"
+                            value={progressGlowColor}
+                            onChange={(e) => setProgressGlowColor(e.target.value)}
+                          />
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -747,13 +1183,16 @@ export const MarketCap = () => {
                   <h3 className="mb-3 text-lg font-semibold text-white">Design</h3>
                   <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                     <div className="space-y-2">
-                      <label className="block text-xs text-config-help-text mb-1">Alignment</label>
-                      <div className="inline-flex items-center rounded-lg bg-config-input-bg/60 p-1 ring-1 ring-config-input-border">
+                      <label className="mb-1 block text-xs text-config-help-text">Alignment</label>
+                      <div
+                        className="inline-flex items-center rounded-lg bg-config-input-bg/60 p-1 ring-1
+                          ring-config-input-border"
+                      >
                         <button
                           aria-pressed={alignment === "left"}
                           className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                            alignment === "left"
-                              ? "bg-custom-pink/20 text-white ring-1 ring-custom-pink shadow-inner"
+                          alignment === "left"
+                              ? "bg-custom-pink/20 text-white shadow-inner ring-1 ring-custom-pink"
                               : "text-white/80 hover:bg-white/5 hover:text-white"
                           }`}
                           onClick={() => setAlignment("left")}
@@ -763,8 +1202,8 @@ export const MarketCap = () => {
                         <button
                           aria-pressed={alignment === "center"}
                           className={`ml-1 rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                            alignment === "center"
-                              ? "bg-custom-pink/20 text-white ring-1 ring-custom-pink shadow-inner"
+                          alignment === "center"
+                              ? "bg-custom-pink/20 text-white shadow-inner ring-1 ring-custom-pink"
                               : "text-white/80 hover:bg-white/5 hover:text-white"
                           }`}
                           onClick={() => setAlignment("center")}
@@ -774,14 +1213,29 @@ export const MarketCap = () => {
                         <button
                           aria-pressed={alignment === "right"}
                           className={`ml-1 rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                            alignment === "right"
-                              ? "bg-custom-pink/20 text-white ring-1 ring-custom-pink shadow-inner"
+                          alignment === "right"
+                              ? "bg-custom-pink/20 text-white shadow-inner ring-1 ring-custom-pink"
                               : "text-white/80 hover:bg-white/5 hover:text-white"
                           }`}
                           onClick={() => setAlignment("right")}
                         >
                           Right
                         </button>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs text-config-help-text">Progress bar width</label>
+                      <div className="flex items-center space-x-3">
+                        <input
+                          type="range"
+                          min={20}
+                          max={100}
+                          step={1}
+                          className="range-custom-pink range w-full"
+                          value={progressBarWidthPercent}
+                          onChange={(e) => setProgressBarWidthPercent(Number(e.target.value))}
+                        />
+                        <span className="w-10 text-right text-xs text-white">{progressBarWidthPercent}%</span>
                       </div>
                     </div>
                     <div className="space-y-2">
@@ -798,26 +1252,10 @@ export const MarketCap = () => {
                         </label>
                       </div>
                     </div>
-                    <div className="space-y-2">
-                      <label className="text-xs text-config-help-text">Progress bar width</label>
-                      <div className="flex items-center space-x-3">
-                        <input
-                          type="range"
-                          min={20}
-                          max={100}
-                          step={1}
-                          className="range range-custom-pink w-full"
-                          value={progressBarWidthPercent}
-                          onChange={(e) => setProgressBarWidthPercent(Number(e.target.value))}
-                        />
-                        <span className="w-10 text-right text-xs text-white">{progressBarWidthPercent}%</span>
-                      </div>
-                    </div>
                   </div>
                 </div>
               </div>
             )}
-
           </div>
         </div>
 
@@ -827,8 +1265,8 @@ export const MarketCap = () => {
         >
           <PreviewCard title="Preview">
             <div
-              className="relative mx-auto flex aspect-square w-full max-w-xs flex-col items-center justify-center
-                rounded-lg border-2 border-custom-pink p-4"
+              className="relative mx-auto flex aspect-square w-full max-w-xs flex-col justify-center rounded-lg border-2
+                border-custom-pink p-4"
               style={{
                 minHeight: "200px",
                 backgroundColor: "#1e1e1e",
@@ -842,15 +1280,29 @@ export const MarketCap = () => {
                 <div className="text-white">Loading preview...</div>
               ) : (
                 <div style={{ visibility: fontsLoading ? "hidden" : "visible" }}>
-                  {addBackgroundOpacity && <div id="widgetBackgroundOpacityOverlay" />}
+                  {addBackgroundOpacity && (
+                    <div
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        width: "100%",
+                        height: "100%",
+                        backgroundImage: 'url("/images/opaque-background.png")',
+                        backgroundSize: "cover",
+                        backgroundPosition: "center",
+                        backgroundRepeat: "no-repeat",
+                        zIndex: 0,
+                      }}
+                    />
+                  )}
                   <div
-                    className={`relative z-10 flex w-full min-w-0 flex-col justify-center space-y-4 ${
+                    className={`relative z-10 flex h-full w-full min-w-0 flex-col justify-center space-y-4 ${
                       alignment === "left"
                         ? "items-start text-left"
                         : alignment === "right"
                           ? "items-end text-right"
                           : "items-center text-center"
-                    }`}
+                      }`}
                   >
                     <div
                       className="block text-2xl leading-tight"
@@ -870,6 +1322,14 @@ export const MarketCap = () => {
                             : getCaps(previewFonts.marketCap.family).supportsItalic && previewFonts.marketCap.italic
                               ? "italic"
                               : "normal",
+                        WebkitTextStroke:
+                          mcStroke && typeof mcStrokeWidth === "number" && mcStrokeWidth > 0
+                            ? `${mcStrokeWidth}px ${mcStrokeColor}`
+                            : undefined,
+                        textShadow:
+                          mcGlow && typeof mcGlowBlur === "number" && mcGlowBlur > 0
+                            ? `0 0 ${mcGlowBlur}px ${mcGlowColor}, 0 0 ${mcGlowBlur * 2}px ${mcGlowColor}`
+                            : undefined,
                       }}
                     >
                       Market Cap: ${previewData.formattedMarketCap}
@@ -899,6 +1359,14 @@ export const MarketCap = () => {
                                   : getCaps(previewFonts.goals.family).supportsItalic && previewFonts.goals.italic
                                     ? "italic"
                                     : "normal",
+                              WebkitTextStroke:
+                                goalsStroke && typeof goalsStrokeWidth === "number" && goalsStrokeWidth > 0
+                                  ? `${goalsStrokeWidth}px ${goalsStrokeColor}`
+                                  : undefined,
+                              textShadow:
+                                goalsGlow && typeof goalsGlowBlur === "number" && goalsGlowBlur > 0
+                                  ? `0 0 ${goalsGlowBlur}px ${goalsGlowColor}, 0 0 ${goalsGlowBlur * 2}px ${goalsGlowColor}`
+                                  : undefined,
                             }}
                           >
                             ${previewData.formatCurrency(goal.value)} -{" "}
@@ -911,16 +1379,21 @@ export const MarketCap = () => {
                     {previewData.validGoals.length > 0 && (
                       <div
                         className={`flex w-full min-w-0 flex-col justify-center ${
-                          alignment === "left" ? "items-start" : alignment === "right" ? "items-end" : "items-center"
-                        }`}
+                          alignment === "left" ? "items-start" : alignment === "right" ? "items-end" : "items-center" }`}
                       >
                         <div className="my-1 w-full">
                           <div
                             className="overflow-hidden rounded-full"
-                            style={{ backgroundColor: previewProgressBarBg, height: "12px", width: `${progressBarWidthPercent}%` }}
+                            style={{
+                              backgroundColor: previewProgressBarBg,
+                              height: "12px",
+                              width: `${progressBarWidthPercent}%`,
+                              margin: alignment === "center" ? "0 auto" : alignment === "right" ? "0 0 0 auto" : "0",
+                            }}
                           >
                             <div
-                              className="flex h-full items-center justify-center rounded-full transition-all duration-500 ease-in-out"
+                              className="flex h-full items-center justify-center rounded-full transition-all
+                                duration-500 ease-in-out"
                               style={{
                                 width: `${previewData.progress}%`,
                                 backgroundColor: previewColors.progressBarFill,
@@ -946,6 +1419,14 @@ export const MarketCap = () => {
                                 : getCaps(previewFonts.progress.family).supportsItalic && previewFonts.progress.italic
                                   ? "italic"
                                   : "normal",
+                            WebkitTextStroke:
+                              progressStroke && typeof progressStrokeWidth === "number" && progressStrokeWidth > 0
+                                ? `${progressStrokeWidth}px ${progressStrokeColor}`
+                                : undefined,
+                            textShadow:
+                              progressGlow && typeof progressGlowBlur === "number" && progressGlowBlur > 0
+                                ? `0 0 ${progressGlowBlur}px ${progressGlowColor}, 0 0 ${progressGlowBlur * 2}px ${progressGlowColor}`
+                                : undefined,
                           }}
                         >
                           {previewData.allGoalsReached ? "All Goals Reached!" : `${previewData.progress.toFixed(0)}%`}

@@ -10,7 +10,14 @@ interface IFramePortalProps {
   height?: string;
 }
 
-export const IFramePortal = ({ children, styles, headLinks = [], headPreconnect = false, width = "600px", height = "600px" }: IFramePortalProps) => {
+export const IFramePortal = ({
+  children,
+  styles,
+  headLinks = [],
+  headPreconnect = false,
+  width = "600px",
+  height = "600px",
+}: IFramePortalProps) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
 
@@ -50,8 +57,9 @@ export const IFramePortal = ({ children, styles, headLinks = [], headPreconnect 
       if (Array.isArray(headLinks)) {
         headLinks.forEach((href) => {
           if (!href) return;
-          const exists = Array.from(doc.head.querySelectorAll<HTMLLinkElement>("link[rel=stylesheet]"))
-            .some((l) => l.href === href);
+          const exists = Array.from(doc.head.querySelectorAll<HTMLLinkElement>("link[rel=stylesheet]")).some(
+            (l) => l.href === href,
+          );
           if (!exists) {
             const linkEl = doc.createElement("link");
             linkEl.rel = "stylesheet";

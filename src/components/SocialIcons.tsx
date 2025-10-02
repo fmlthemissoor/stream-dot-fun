@@ -79,9 +79,7 @@ export const SocialIcons: React.FC<{ links: SocialLinks; contractAddress?: strin
     {
       label: "Blazing",
       icon: "/images/icon_blazing.png",
-      href: contractAddress
-        ? `https://t.me/blazing_trading_bot?start=ref_fmlthemissoor_${contractAddress}`
-        : undefined,
+      href: contractAddress ? `https://t.me/blazing_trading_bot?start=ref_fmlthemissoor_${contractAddress}` : undefined,
       noInvert: true,
       small: true,
     },

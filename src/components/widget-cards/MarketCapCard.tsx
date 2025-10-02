@@ -21,13 +21,22 @@ interface MarketCapCardProps {
     progressBarBg?: string;
   };
   fontOverrides?: {
-    marketCap?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean };
-    goals?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean };
-    progress?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean };
+    marketCap?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean; stroke?: { enabled?: boolean; widthPx?: number; color?: string }; glow?: { enabled?: boolean; blurPx?: number; color?: string } };
+    goals?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean; stroke?: { enabled?: boolean; widthPx?: number; color?: string }; glow?: { enabled?: boolean; blurPx?: number; color?: string } };
+    progress?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean; stroke?: { enabled?: boolean; widthPx?: number; color?: string }; glow?: { enabled?: boolean; blurPx?: number; color?: string } };
   };
 }
 
-export const MarketCapCard = ({ marketCap, goals, colorPreset, applyBackgroundOpacity, align = "center", progressBarWidthPercent, colorOverrides, fontOverrides }: MarketCapCardProps) => {
+export const MarketCapCard = ({
+  marketCap,
+  goals,
+  colorPreset,
+  applyBackgroundOpacity,
+  align = "center",
+  progressBarWidthPercent,
+  colorOverrides,
+  fontOverrides,
+}: MarketCapCardProps) => {
   const preset = marketCapColorPresets[colorPreset];
   const activeColors = {
     marketCapText: colorOverrides?.marketCapText ?? preset.marketCapText,
@@ -43,21 +52,26 @@ export const MarketCapCard = ({ marketCap, goals, colorPreset, applyBackgroundOp
       sizePx: fontOverrides?.marketCap?.sizePx || undefined,
       bold: fontOverrides?.marketCap?.bold || false,
       italic: fontOverrides?.marketCap?.italic || false,
+      stroke: fontOverrides?.marketCap?.stroke || undefined,
+      glow: fontOverrides?.marketCap?.glow || undefined,
     },
     goals: {
       family: fontOverrides?.goals?.family || undefined,
       sizePx: fontOverrides?.goals?.sizePx || undefined,
       bold: fontOverrides?.goals?.bold || false,
       italic: fontOverrides?.goals?.italic || false,
+      stroke: fontOverrides?.goals?.stroke || undefined,
+      glow: fontOverrides?.goals?.glow || undefined,
     },
     progress: {
       family: fontOverrides?.progress?.family || undefined,
       sizePx: fontOverrides?.progress?.sizePx || undefined,
       bold: fontOverrides?.progress?.bold || false,
       italic: fontOverrides?.progress?.italic || false,
+      stroke: fontOverrides?.progress?.stroke || undefined,
+      glow: fontOverrides?.progress?.glow || undefined,
     },
   };
-
 
   const nextGoal = useMemo(() => {
     let nextGoal: MarketCapGoal | null = null;
@@ -98,6 +112,16 @@ export const MarketCapCard = ({ marketCap, goals, colorPreset, applyBackgroundOp
             fontSize: activeFonts.marketCap.sizePx ? `${activeFonts.marketCap.sizePx}px` : undefined,
             fontWeight: activeFonts.marketCap.bold ? 700 : 400,
             fontStyle: activeFonts.marketCap.italic ? "italic" : "normal",
+            WebkitTextStroke:
+              activeFonts.marketCap.stroke?.widthPx && activeFonts.marketCap.stroke?.color && activeFonts.marketCap.stroke?.enabled
+                ? `${activeFonts.marketCap.stroke.widthPx}px ${activeFonts.marketCap.stroke.color}`
+                : undefined,
+            textShadow:
+              activeFonts.marketCap.glow?.blurPx && activeFonts.marketCap.glow?.color && activeFonts.marketCap.glow?.enabled
+                ? `0 0 ${activeFonts.marketCap.glow.blurPx}px ${activeFonts.marketCap.glow.color}, 0 0 ${
+                    (activeFonts.marketCap.glow.blurPx || 0) * 2
+                  }px ${activeFonts.marketCap.glow.color}`
+                : undefined,
           }}
         >
           Market Cap: ${marketCap > 0 ? formatCurrency(marketCap) : "Loading..."}
@@ -115,6 +139,16 @@ export const MarketCapCard = ({ marketCap, goals, colorPreset, applyBackgroundOp
                   fontSize: activeFonts.goals.sizePx ? `${activeFonts.goals.sizePx}px` : undefined,
                   fontWeight: activeFonts.goals.bold ? 700 : 400,
                   fontStyle: activeFonts.goals.italic ? "italic" : "normal",
+                  WebkitTextStroke:
+                    activeFonts.goals.stroke?.widthPx && activeFonts.goals.stroke?.color && activeFonts.goals.stroke?.enabled
+                      ? `${activeFonts.goals.stroke.widthPx}px ${activeFonts.goals.stroke.color}`
+                      : undefined,
+                  textShadow:
+                    activeFonts.goals.glow?.blurPx && activeFonts.goals.glow?.color && activeFonts.goals.glow?.enabled
+                      ? `0 0 ${activeFonts.goals.glow.blurPx}px ${activeFonts.goals.glow.color}, 0 0 ${
+                          (activeFonts.goals.glow.blurPx || 0) * 2
+                        }px ${activeFonts.goals.glow.color}`
+                      : undefined,
                 }}
               >
                 ${formatCurrency(goal.value)} - {goal.text}
@@ -130,8 +164,17 @@ export const MarketCapCard = ({ marketCap, goals, colorPreset, applyBackgroundOp
               alignItems: align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center",
             }}
           >
-            <div id="market-cap-progress-bar" style={{ backgroundColor: activeColors.progressBarBg, width: `${Math.max(10, Math.min(progressBarWidthPercent ?? 70, 100))}%` }}>
-              <div id="market-cap-progress-bar-fill" style={{ width: `${progress}%`, backgroundColor: activeColors.progressBarFill }} />
+            <div
+              id="market-cap-progress-bar"
+              style={{
+                backgroundColor: activeColors.progressBarBg,
+                width: `${Math.max(10, Math.min(progressBarWidthPercent ?? 70, 100))}%`,
+              }}
+            >
+              <div
+                id="market-cap-progress-bar-fill"
+                style={{ width: `${progress}%`, backgroundColor: activeColors.progressBarFill }}
+              />
             </div>
             <div
               id="progress-text"
@@ -141,6 +184,16 @@ export const MarketCapCard = ({ marketCap, goals, colorPreset, applyBackgroundOp
                 fontSize: activeFonts.progress.sizePx ? `${activeFonts.progress.sizePx}px` : undefined,
                 fontWeight: activeFonts.progress.bold ? 700 : 400,
                 fontStyle: activeFonts.progress.italic ? "italic" : "normal",
+                WebkitTextStroke:
+                  activeFonts.progress.stroke?.widthPx && activeFonts.progress.stroke?.color && activeFonts.progress.stroke?.enabled
+                    ? `${activeFonts.progress.stroke.widthPx}px ${activeFonts.progress.stroke.color}`
+                    : undefined,
+                textShadow:
+                  activeFonts.progress.glow?.blurPx && activeFonts.progress.glow?.color && activeFonts.progress.glow?.enabled
+                    ? `0 0 ${activeFonts.progress.glow.blurPx}px ${activeFonts.progress.glow.color}, 0 0 ${
+                        (activeFonts.progress.glow.blurPx || 0) * 2
+                      }px ${activeFonts.progress.glow.color}`
+                    : undefined,
               }}
             >
               {allGoalsReached ? "All Goals Reached!" : `${progress.toFixed(0)}%`}

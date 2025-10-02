@@ -86,9 +86,9 @@ export interface MarketCapWidgetConfig {
     progressBarBg?: string;
   };
   fontOverrides?: {
-    marketCap?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean };
-    goals?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean };
-    progress?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean };
+    marketCap?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean; stroke?: { enabled?: boolean; widthPx?: number; color?: string } };
+    goals?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean; stroke?: { enabled?: boolean; widthPx?: number; color?: string } };
+    progress?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean; stroke?: { enabled?: boolean; widthPx?: number; color?: string } };
   };
 }
 
@@ -126,9 +126,7 @@ export const parseMarketCapWidgetConfig = (
   // Alignment parsing with default
   const alignParam = (searchParams.get("align") || "center").toLowerCase();
   const allowedAlign: Array<"left" | "center" | "right"> = ["left", "center", "right"];
-  const align: "left" | "center" | "right" = (allowedAlign.includes(alignParam as any)
-    ? (alignParam as any)
-    : "center");
+  const align: "left" | "center" | "right" = allowedAlign.includes(alignParam as any) ? (alignParam as any) : "center";
 
   // Optional progress bar width percent
   let progressBarWidthPercent: number | undefined = undefined;
@@ -173,6 +171,32 @@ export const parseMarketCapWidgetConfig = (
   const mfs = mfsRaw ? parseInt(mfsRaw, 10) : undefined;
   const gfs = gfsRaw ? parseInt(gfsRaw, 10) : undefined;
   const pfs = pfsRaw ? parseInt(pfsRaw, 10) : undefined;
+  // Stroke flags and settings (short keys)
+  const mst = searchParams.get("mst") === "true" || searchParams.get("mst") === "1";
+  const mswRaw = searchParams.get("msw") || undefined;
+  const msw = mswRaw ? parseInt(mswRaw, 10) : undefined;
+  const msc = searchParams.get("msc") || undefined;
+  const gst = searchParams.get("gst") === "true" || searchParams.get("gst") === "1";
+  const gswRaw = searchParams.get("gsw") || undefined;
+  const gsw = gswRaw ? parseInt(gswRaw, 10) : undefined;
+  const gsc = searchParams.get("gsc") || undefined;
+  const pst = searchParams.get("pst") === "true" || searchParams.get("pst") === "1";
+  const pswRaw = searchParams.get("psw") || undefined;
+  const psw = pswRaw ? parseInt(pswRaw, 10) : undefined;
+  const psc = searchParams.get("psc") || undefined;
+  // Glow flags/settings
+  const mg = searchParams.get("mg") === "true" || searchParams.get("mg") === "1";
+  const mgbRaw = searchParams.get("mgb") || undefined;
+  const mgb = mgbRaw ? parseInt(mgbRaw, 10) : undefined;
+  const mgc = searchParams.get("mgc") || undefined;
+  const gg = searchParams.get("gg") === "true" || searchParams.get("gg") === "1";
+  const ggbRaw = searchParams.get("ggb") || undefined;
+  const ggb = ggbRaw ? parseInt(ggbRaw, 10) : undefined;
+  const ggc = searchParams.get("ggc") || undefined;
+  const pg = searchParams.get("pg") === "true" || searchParams.get("pg") === "1";
+  const pgbRaw = searchParams.get("pgb") || undefined;
+  const pgb = pgbRaw ? parseInt(pgbRaw, 10) : undefined;
+  const pgc = searchParams.get("pgc") || undefined;
 
   // Bold/Italic flags (short keys)
   const mb = searchParams.get("mb") === "true" || searchParams.get("mb") === "1";
@@ -183,25 +207,31 @@ export const parseMarketCapWidgetConfig = (
   const pi = searchParams.get("pi") === "true" || searchParams.get("pi") === "1";
 
   const fontOverrides =
-    mf || mfs || mb || mi || gf || gfs || gb || gi || pf || pfs || pb || pi
+    mf || mfs || mb || mi || gf || gfs || gb || gi || pf || pfs || pb || pi || mst || msw || msc || gst || gsw || gsc || pst || psw || psc || mg || mgb || mgc || gg || ggb || ggc || pg || pgb || pgc
       ? {
           marketCap: {
             family: mf || undefined,
             sizePx: typeof mfs === "number" && !isNaN(mfs) && mfs > 0 ? mfs : undefined,
             bold: mb || undefined,
             italic: mi || undefined,
+            stroke: mst || msw || msc ? { enabled: mst || undefined, widthPx: msw, color: msc } : undefined,
+            glow: mg || mgb || mgc ? { enabled: mg || undefined, blurPx: mgb, color: mgc } : undefined,
           },
           goals: {
             family: gf || undefined,
             sizePx: typeof gfs === "number" && !isNaN(gfs) && gfs > 0 ? gfs : undefined,
             bold: gb || undefined,
             italic: gi || undefined,
+            stroke: gst || gsw || gsc ? { enabled: gst || undefined, widthPx: gsw, color: gsc } : undefined,
+            glow: gg || ggb || ggc ? { enabled: gg || undefined, blurPx: ggb, color: ggc } : undefined,
           },
           progress: {
             family: pf || undefined,
             sizePx: typeof pfs === "number" && !isNaN(pfs) && pfs > 0 ? pfs : undefined,
             bold: pb || undefined,
             italic: pi || undefined,
+            stroke: pst || psw || psc ? { enabled: pst || undefined, widthPx: psw, color: psc } : undefined,
+            glow: pg || pgb || pgc ? { enabled: pg || undefined, blurPx: pgb, color: pgc } : undefined,
           },
         }
       : undefined;
