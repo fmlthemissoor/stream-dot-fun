@@ -101,9 +101,7 @@ const StreamCardBase: React.FC<StreamCardProps> = ({
       onClick={() => window.open(href, "_blank", "noopener,noreferrer")}
       className={`relative flex min-h-[220px] cursor-pointer flex-col rounded-2xl border border-white/20 bg-black p-4
         shadow-lg transition-colors hover:border-custom-pink/60 hover:bg-white/5 ${
-        isBoosted
-            ? "ring-1 ring-amber-300/60"
-            : "" }`}
+        isBoosted ? "ring-1 ring-amber-300/60" : "" }`}
       role="link"
       tabIndex={0}
       onKeyDown={(e) => {
