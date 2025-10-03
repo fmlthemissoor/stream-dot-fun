@@ -32,6 +32,21 @@ export const IFramePortal = ({ children, styles, width = "600px", height = "600p
       doc.body.style.overflow = "hidden";
       doc.body.style.background = "unset";
 
+      // Add meta tags to prevent browser auto-theming in dark mode
+      if (!doc.head.querySelector('meta[name="color-scheme"]')) {
+        const colorSchemeMeta = doc.createElement("meta");
+        colorSchemeMeta.name = "color-scheme";
+        colorSchemeMeta.content = "light dark";
+        doc.head.appendChild(colorSchemeMeta);
+      }
+
+      if (!doc.head.querySelector('meta[name="supported-color-schemes"]')) {
+        const supportedColorSchemesMeta = doc.createElement("meta");
+        supportedColorSchemesMeta.name = "supported-color-schemes";
+        supportedColorSchemesMeta.content = "light dark";
+        doc.head.appendChild(supportedColorSchemesMeta);
+      }
+
       const styleEl = doc.createElement("style");
       styleEl.textContent = styles;
       doc.head.appendChild(styleEl);
