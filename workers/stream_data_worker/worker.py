@@ -15,6 +15,9 @@ logger = logging.getLogger(__name__)
 settings = get_settings()
 
 
+MAX_LIVE_TOKENS = 1000
+
+
 class StreamDataWorkerService:
     KNOWN_LIVE_MINTS_KEY = "known_live_mints"
 
@@ -26,7 +29,7 @@ class StreamDataWorkerService:
         """Fetches a single page of live tokens."""
         base_url = "https://frontend-api-v3.pump.fun/coins/currently-live"
         params = {
-            "limit": "48",
+            "limit": str(MAX_LIVE_TOKENS),
             "sort": "currently_live",
             "order": "DESC",
             "includeNsfw": "true",
@@ -48,7 +51,7 @@ class StreamDataWorkerService:
         all_mints: set[str] = set()
         all_tokens: list[dict] = []
         offset = 0
-        limit = 48
+        limit = MAX_LIVE_TOKENS
         while True:
             try:
                 tokens_batch = await self._get_live_tokens_page(offset)
@@ -66,6 +69,7 @@ class StreamDataWorkerService:
                     break
                 offset += limit
                 await asyncio.sleep(0.2)  # Small delay to avoid rate limiting
+
             except Exception as e:
                 logger.error(f"Error fetching live tokens page with offset {offset}: {e}")
                 break
