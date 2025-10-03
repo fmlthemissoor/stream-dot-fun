@@ -180,5 +180,3 @@ export const FiltersModal: React.FC<FiltersModalProps> = ({ open, onClose, state
 
   return createPortal(content, document.body);
 };
-
-export default FiltersModal;

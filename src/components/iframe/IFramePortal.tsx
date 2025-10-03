@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 
 interface IFramePortalProps {
   children: ReactNode;
-  styles?: string;
+  styles: string;
   headLinks?: string[];
   headPreconnect?: boolean;
   width?: string;
@@ -41,24 +41,41 @@ export const IFramePortal = ({
       doc.body.style.overflow = "hidden";
       doc.body.style.background = "unset";
 
+      // Add meta tags to prevent browser auto-theming in dark mode
+      if (!doc.head.querySelector('meta[name="color-scheme"]')) {
+        const colorSchemeMeta = doc.createElement("meta");
+        colorSchemeMeta.name = "color-scheme";
+        colorSchemeMeta.content = "light dark";
+        doc.head.appendChild(colorSchemeMeta);
+      }
+
+      if (!doc.head.querySelector('meta[name="supported-color-schemes"]')) {
+        const supportedColorSchemesMeta = doc.createElement("meta");
+        supportedColorSchemesMeta.name = "supported-color-schemes";
+        supportedColorSchemesMeta.content = "light dark";
+        doc.head.appendChild(supportedColorSchemesMeta);
+      }
+
       if (headPreconnect) {
-        const pre1 = doc.createElement("link");
-        pre1.rel = "preconnect";
-        pre1.href = "https://fonts.googleapis.com";
-        pre1.crossOrigin = "anonymous";
-        doc.head.appendChild(pre1);
-        const pre2 = doc.createElement("link");
-        pre2.rel = "preconnect";
-        pre2.href = "https://fonts.gstatic.com";
-        pre2.crossOrigin = "anonymous";
-        doc.head.appendChild(pre2);
+        const preconnectUrls = ["https://fonts.googleapis.com", "https://fonts.gstatic.com"];
+
+        preconnectUrls.forEach((url) => {
+          if (!doc.head.querySelector(`link[rel="preconnect"][href="${url}"]`)) {
+            const link = doc.createElement("link");
+            link.rel = "preconnect";
+            link.href = url;
+            link.crossOrigin = "anonymous";
+            doc.head.appendChild(link);
+          }
+        });
       }
 
       if (Array.isArray(headLinks)) {
         headLinks.forEach((href) => {
           if (!href) return;
+
           const exists = Array.from(doc.head.querySelectorAll<HTMLLinkElement>("link[rel=stylesheet]")).some(
-            (l) => l.href === href,
+            (link: HTMLLinkElement) => link.href === href,
           );
           if (!exists) {
             const linkEl = doc.createElement("link");

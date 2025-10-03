@@ -86,9 +86,30 @@ export interface MarketCapWidgetConfig {
     progressBarBg?: string;
   };
   fontOverrides?: {
-    marketCap?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean; stroke?: { enabled?: boolean; widthPx?: number; color?: string } };
-    goals?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean; stroke?: { enabled?: boolean; widthPx?: number; color?: string } };
-    progress?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean; stroke?: { enabled?: boolean; widthPx?: number; color?: string } };
+    marketCap?: {
+      family?: string;
+      sizePx?: number;
+      weight?: number;
+      italic?: boolean;
+      stroke?: { enabled?: boolean; widthPx?: number; color?: string };
+      glow?: { enabled?: boolean; blurPx?: number; color?: string };
+    };
+    goals?: {
+      family?: string;
+      sizePx?: number;
+      weight?: number;
+      italic?: boolean;
+      stroke?: { enabled?: boolean; widthPx?: number; color?: string };
+      glow?: { enabled?: boolean; blurPx?: number; color?: string };
+    };
+    progress?: {
+      family?: string;
+      sizePx?: number;
+      weight?: number;
+      italic?: boolean;
+      stroke?: { enabled?: boolean; widthPx?: number; color?: string };
+      glow?: { enabled?: boolean; blurPx?: number; color?: string };
+    };
   };
 }
 
@@ -198,21 +219,53 @@ export const parseMarketCapWidgetConfig = (
   const pgb = pgbRaw ? parseInt(pgbRaw, 10) : undefined;
   const pgc = searchParams.get("pgc") || undefined;
 
-  // Bold/Italic flags (short keys)
-  const mb = searchParams.get("mb") === "true" || searchParams.get("mb") === "1";
+  // Weight/Italic flags (short keys)
+  const mwRaw = searchParams.get("mw") || undefined;
+  const mw = mwRaw ? parseInt(mwRaw, 10) : undefined;
   const mi = searchParams.get("mi") === "true" || searchParams.get("mi") === "1";
-  const gb = searchParams.get("gb") === "true" || searchParams.get("gb") === "1";
+  const gwRaw = searchParams.get("gw") || undefined;
+  const gw = gwRaw ? parseInt(gwRaw, 10) : undefined;
   const gi = searchParams.get("gi") === "true" || searchParams.get("gi") === "1";
-  const pb = searchParams.get("pb") === "true" || searchParams.get("pb") === "1";
+  const pwRaw = searchParams.get("pw") || undefined;
+  const pw = pwRaw ? parseInt(pwRaw, 10) : undefined;
   const pi = searchParams.get("pi") === "true" || searchParams.get("pi") === "1";
 
   const fontOverrides =
-    mf || mfs || mb || mi || gf || gfs || gb || gi || pf || pfs || pb || pi || mst || msw || msc || gst || gsw || gsc || pst || psw || psc || mg || mgb || mgc || gg || ggb || ggc || pg || pgb || pgc
+    mf ||
+    mfs ||
+    mw ||
+    mi ||
+    gf ||
+    gfs ||
+    gw ||
+    gi ||
+    pf ||
+    pfs ||
+    pw ||
+    pi ||
+    mst ||
+    msw ||
+    msc ||
+    gst ||
+    gsw ||
+    gsc ||
+    pst ||
+    psw ||
+    psc ||
+    mg ||
+    mgb ||
+    mgc ||
+    gg ||
+    ggb ||
+    ggc ||
+    pg ||
+    pgb ||
+    pgc
       ? {
           marketCap: {
             family: mf || undefined,
             sizePx: typeof mfs === "number" && !isNaN(mfs) && mfs > 0 ? mfs : undefined,
-            bold: mb || undefined,
+            weight: typeof mw === "number" && !isNaN(mw) && mw >= 100 && mw <= 900 ? mw : undefined,
             italic: mi || undefined,
             stroke: mst || msw || msc ? { enabled: mst || undefined, widthPx: msw, color: msc } : undefined,
             glow: mg || mgb || mgc ? { enabled: mg || undefined, blurPx: mgb, color: mgc } : undefined,
@@ -220,7 +273,7 @@ export const parseMarketCapWidgetConfig = (
           goals: {
             family: gf || undefined,
             sizePx: typeof gfs === "number" && !isNaN(gfs) && gfs > 0 ? gfs : undefined,
-            bold: gb || undefined,
+            weight: typeof gw === "number" && !isNaN(gw) && gw >= 100 && gw <= 900 ? gw : undefined,
             italic: gi || undefined,
             stroke: gst || gsw || gsc ? { enabled: gst || undefined, widthPx: gsw, color: gsc } : undefined,
             glow: gg || ggb || ggc ? { enabled: gg || undefined, blurPx: ggb, color: ggc } : undefined,
@@ -228,7 +281,7 @@ export const parseMarketCapWidgetConfig = (
           progress: {
             family: pf || undefined,
             sizePx: typeof pfs === "number" && !isNaN(pfs) && pfs > 0 ? pfs : undefined,
-            bold: pb || undefined,
+            weight: typeof pw === "number" && !isNaN(pw) && pw >= 100 && pw <= 900 ? pw : undefined,
             italic: pi || undefined,
             stroke: pst || psw || psc ? { enabled: pst || undefined, widthPx: psw, color: psc } : undefined,
             glow: pg || pgb || pgc ? { enabled: pg || undefined, blurPx: pgb, color: pgc } : undefined,

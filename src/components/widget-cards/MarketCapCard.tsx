@@ -21,9 +21,30 @@ interface MarketCapCardProps {
     progressBarBg?: string;
   };
   fontOverrides?: {
-    marketCap?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean; stroke?: { enabled?: boolean; widthPx?: number; color?: string }; glow?: { enabled?: boolean; blurPx?: number; color?: string } };
-    goals?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean; stroke?: { enabled?: boolean; widthPx?: number; color?: string }; glow?: { enabled?: boolean; blurPx?: number; color?: string } };
-    progress?: { family?: string; sizePx?: number; bold?: boolean; italic?: boolean; stroke?: { enabled?: boolean; widthPx?: number; color?: string }; glow?: { enabled?: boolean; blurPx?: number; color?: string } };
+    marketCap?: {
+      family?: string;
+      sizePx?: number;
+      weight?: number;
+      italic?: boolean;
+      stroke?: { enabled?: boolean; widthPx?: number; color?: string };
+      glow?: { enabled?: boolean; blurPx?: number; color?: string };
+    };
+    goals?: {
+      family?: string;
+      sizePx?: number;
+      weight?: number;
+      italic?: boolean;
+      stroke?: { enabled?: boolean; widthPx?: number; color?: string };
+      glow?: { enabled?: boolean; blurPx?: number; color?: string };
+    };
+    progress?: {
+      family?: string;
+      sizePx?: number;
+      weight?: number;
+      italic?: boolean;
+      stroke?: { enabled?: boolean; widthPx?: number; color?: string };
+      glow?: { enabled?: boolean; blurPx?: number; color?: string };
+    };
   };
 }
 
@@ -50,7 +71,7 @@ export const MarketCapCard = ({
     marketCap: {
       family: fontOverrides?.marketCap?.family || undefined,
       sizePx: fontOverrides?.marketCap?.sizePx || undefined,
-      bold: fontOverrides?.marketCap?.bold || false,
+      weight: fontOverrides?.marketCap?.weight || undefined,
       italic: fontOverrides?.marketCap?.italic || false,
       stroke: fontOverrides?.marketCap?.stroke || undefined,
       glow: fontOverrides?.marketCap?.glow || undefined,
@@ -58,7 +79,7 @@ export const MarketCapCard = ({
     goals: {
       family: fontOverrides?.goals?.family || undefined,
       sizePx: fontOverrides?.goals?.sizePx || undefined,
-      bold: fontOverrides?.goals?.bold || false,
+      weight: fontOverrides?.goals?.weight || undefined,
       italic: fontOverrides?.goals?.italic || false,
       stroke: fontOverrides?.goals?.stroke || undefined,
       glow: fontOverrides?.goals?.glow || undefined,
@@ -66,7 +87,7 @@ export const MarketCapCard = ({
     progress: {
       family: fontOverrides?.progress?.family || undefined,
       sizePx: fontOverrides?.progress?.sizePx || undefined,
-      bold: fontOverrides?.progress?.bold || false,
+      weight: fontOverrides?.progress?.weight || undefined,
       italic: fontOverrides?.progress?.italic || false,
       stroke: fontOverrides?.progress?.stroke || undefined,
       glow: fontOverrides?.progress?.glow || undefined,
@@ -110,14 +131,18 @@ export const MarketCapCard = ({
             color: activeColors.marketCapText,
             fontFamily: activeFonts.marketCap.family,
             fontSize: activeFonts.marketCap.sizePx ? `${activeFonts.marketCap.sizePx}px` : undefined,
-            fontWeight: activeFonts.marketCap.bold ? 700 : 400,
+            fontWeight: activeFonts.marketCap.weight || 400,
             fontStyle: activeFonts.marketCap.italic ? "italic" : "normal",
             WebkitTextStroke:
-              activeFonts.marketCap.stroke?.widthPx && activeFonts.marketCap.stroke?.color && activeFonts.marketCap.stroke?.enabled
+              activeFonts.marketCap.stroke?.widthPx &&
+              activeFonts.marketCap.stroke?.color &&
+              activeFonts.marketCap.stroke?.enabled
                 ? `${activeFonts.marketCap.stroke.widthPx}px ${activeFonts.marketCap.stroke.color}`
                 : undefined,
             textShadow:
-              activeFonts.marketCap.glow?.blurPx && activeFonts.marketCap.glow?.color && activeFonts.marketCap.glow?.enabled
+              activeFonts.marketCap.glow?.blurPx &&
+              activeFonts.marketCap.glow?.color &&
+              activeFonts.marketCap.glow?.enabled
                 ? `0 0 ${activeFonts.marketCap.glow.blurPx}px ${activeFonts.marketCap.glow.color}, 0 0 ${
                     (activeFonts.marketCap.glow.blurPx || 0) * 2
                   }px ${activeFonts.marketCap.glow.color}`
@@ -137,10 +162,12 @@ export const MarketCapCard = ({
                   color: goal.reached ? activeColors.goalReachedText : activeColors.goalText,
                   fontFamily: activeFonts.goals.family,
                   fontSize: activeFonts.goals.sizePx ? `${activeFonts.goals.sizePx}px` : undefined,
-                  fontWeight: activeFonts.goals.bold ? 700 : 400,
+                  fontWeight: activeFonts.goals.weight || 400,
                   fontStyle: activeFonts.goals.italic ? "italic" : "normal",
                   WebkitTextStroke:
-                    activeFonts.goals.stroke?.widthPx && activeFonts.goals.stroke?.color && activeFonts.goals.stroke?.enabled
+                    activeFonts.goals.stroke?.widthPx &&
+                    activeFonts.goals.stroke?.color &&
+                    activeFonts.goals.stroke?.enabled
                       ? `${activeFonts.goals.stroke.widthPx}px ${activeFonts.goals.stroke.color}`
                       : undefined,
                   textShadow:
@@ -182,14 +209,18 @@ export const MarketCapCard = ({
                 color: activeColors.progressPercentText,
                 fontFamily: activeFonts.progress.family,
                 fontSize: activeFonts.progress.sizePx ? `${activeFonts.progress.sizePx}px` : undefined,
-                fontWeight: activeFonts.progress.bold ? 700 : 400,
+                fontWeight: activeFonts.progress.weight || 400,
                 fontStyle: activeFonts.progress.italic ? "italic" : "normal",
                 WebkitTextStroke:
-                  activeFonts.progress.stroke?.widthPx && activeFonts.progress.stroke?.color && activeFonts.progress.stroke?.enabled
+                  activeFonts.progress.stroke?.widthPx &&
+                  activeFonts.progress.stroke?.color &&
+                  activeFonts.progress.stroke?.enabled
                     ? `${activeFonts.progress.stroke.widthPx}px ${activeFonts.progress.stroke.color}`
                     : undefined,
                 textShadow:
-                  activeFonts.progress.glow?.blurPx && activeFonts.progress.glow?.color && activeFonts.progress.glow?.enabled
+                  activeFonts.progress.glow?.blurPx &&
+                  activeFonts.progress.glow?.color &&
+                  activeFonts.progress.glow?.enabled
                     ? `0 0 ${activeFonts.progress.glow.blurPx}px ${activeFonts.progress.glow.color}, 0 0 ${
                         (activeFonts.progress.glow.blurPx || 0) * 2
                       }px ${activeFonts.progress.glow.color}`
