@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { getPumpTokenInfo } from "../../api/tokenInfo";
+import { getDexScreenerTokenInfo } from "../../api/tokenInfo";
 import { IFramePortal } from "../../components/iframe/IFramePortal";
 import { MarketCapCard } from "../../components/widget-cards/MarketCapCard";
 import { MarketCapGoal } from "../../types/market-cap-goal";
@@ -26,11 +26,9 @@ export const MarketCapWidget = () => {
     const fetchInitialData = async () => {
       if (!config) return;
       try {
-        const data = await getPumpTokenInfo(config.token);
-        if (data && typeof data.usd_market_cap === "number") {
-          setMarketCap(data.usd_market_cap);
-          setGoals((prevGoals) => prevGoals.map((g) => (data.usd_market_cap >= g.value ? { ...g, reached: true } : g)));
-        }
+        const { marketCap } = await getDexScreenerTokenInfo(config.token);
+        setMarketCap(marketCap);
+        setGoals((prevGoals) => prevGoals.map((g) => (marketCap >= g.value ? { ...g, reached: true } : g)));
       } catch (err) {
         console.error("MC Widget: Failed to fetch initial market cap:", err);
       }

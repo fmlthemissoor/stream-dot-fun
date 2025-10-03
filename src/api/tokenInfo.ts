@@ -30,7 +30,7 @@ export const getAssetsByCreator = async (creatorAddress: string): Promise<Asset[
     }
   }
 
-  console.log(`Fetching Helius assets from backend for ${creatorAddress}`);
+  // console.log(`Fetching Helius assets from backend for ${creatorAddress}`);
   try {
     const response = await apiClient.get(`/token-info/assets/by-creator/${creatorAddress}`);
     const assets: Asset[] = response.data;
@@ -54,7 +54,7 @@ export const getAssetsByCreator = async (creatorAddress: string): Promise<Asset[
 
 // TODO: add caching?
 export const getOldAssetsByCreator = async (walletAddress: string): Promise<Asset[]> => {
-  console.log(`Fetching token info from the backend for wallet address ${walletAddress}`);
+  // console.log(`Fetching token info from the backend for wallet address ${walletAddress}`);
 
   const response = await apiClient.get(`/token-info/by-wallet/${walletAddress}`);
   return response.data.data.tokens.map((token: any) => ({
@@ -64,8 +64,11 @@ export const getOldAssetsByCreator = async (walletAddress: string): Promise<Asse
 };
 
 export const getPumpTokenInfo = async (mintAddress: string): Promise<any> => {
-  console.log(`Fetching pump.fun token info from the backend for mint address ${mintAddress}`);
-
   const response = await apiClient.get(`/token-info/by-mint/${mintAddress}`);
+  return response.data;
+};
+
+export const getDexScreenerTokenInfo = async (mintAddress: string): Promise<{ marketCap: number }> => {
+  const response = await apiClient.get(`/token-info/dexscreener/market-cap/${mintAddress}`);
   return response.data;
 };

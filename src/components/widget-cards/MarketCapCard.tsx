@@ -1,7 +1,10 @@
 import { useMemo } from "react";
 import { ColorPresetName, marketCapColorPresets } from "../../constants/color";
 import { MarketCapGoal } from "../../types/market-cap-goal";
+import { FontStyleSettings } from "../../types/font-style";
+import { ColorOverrides } from "../../types/widget-config";
 import { formatCurrency } from "../../utils/currency";
+import { getFontStack } from "../../constants/fonts";
 import marketCapStyles from "./market-cap-widget.css?raw";
 import sharedStyles from "./widget-styles.css?raw";
 
@@ -12,39 +15,11 @@ interface MarketCapCardProps {
   applyBackgroundOpacity: boolean;
   align?: "left" | "center" | "right";
   progressBarWidthPercent?: number;
-  colorOverrides?: {
-    marketCapText?: string;
-    goalText?: string;
-    goalReachedText?: string;
-    progressBarFill?: string;
-    progressPercentText?: string;
-    progressBarBg?: string;
-  };
+  colorOverrides?: Partial<ColorOverrides>;
   fontOverrides?: {
-    marketCap?: {
-      family?: string;
-      sizePx?: number;
-      weight?: number;
-      italic?: boolean;
-      stroke?: { enabled?: boolean; widthPx?: number; color?: string };
-      glow?: { enabled?: boolean; blurPx?: number; color?: string };
-    };
-    goals?: {
-      family?: string;
-      sizePx?: number;
-      weight?: number;
-      italic?: boolean;
-      stroke?: { enabled?: boolean; widthPx?: number; color?: string };
-      glow?: { enabled?: boolean; blurPx?: number; color?: string };
-    };
-    progress?: {
-      family?: string;
-      sizePx?: number;
-      weight?: number;
-      italic?: boolean;
-      stroke?: { enabled?: boolean; widthPx?: number; color?: string };
-      glow?: { enabled?: boolean; blurPx?: number; color?: string };
-    };
+    marketCap?: Partial<FontStyleSettings>;
+    goals?: Partial<FontStyleSettings>;
+    progress?: Partial<FontStyleSettings>;
   };
 }
 
@@ -58,6 +33,9 @@ export const MarketCapCard = ({
   colorOverrides,
   fontOverrides,
 }: MarketCapCardProps) => {
+  // Convert px to rem based on 24px base font size (defined in CSS)
+  const pxToRem = (px: number, baseFontSize: number = 24) => px / baseFontSize;
+
   const preset = marketCapColorPresets[colorPreset];
   const activeColors = {
     marketCapText: colorOverrides?.marketCapText ?? preset.marketCapText,
@@ -70,27 +48,27 @@ export const MarketCapCard = ({
   const activeFonts = {
     marketCap: {
       family: fontOverrides?.marketCap?.family || undefined,
-      sizePx: fontOverrides?.marketCap?.sizePx || undefined,
+      sizePx: fontOverrides?.marketCap?.sizePx,
       weight: fontOverrides?.marketCap?.weight || undefined,
       italic: fontOverrides?.marketCap?.italic || false,
-      stroke: fontOverrides?.marketCap?.stroke || undefined,
-      glow: fontOverrides?.marketCap?.glow || undefined,
+      stroke: fontOverrides?.marketCap?.stroke,
+      glow: fontOverrides?.marketCap?.glow,
     },
     goals: {
       family: fontOverrides?.goals?.family || undefined,
-      sizePx: fontOverrides?.goals?.sizePx || undefined,
+      sizePx: fontOverrides?.goals?.sizePx,
       weight: fontOverrides?.goals?.weight || undefined,
       italic: fontOverrides?.goals?.italic || false,
-      stroke: fontOverrides?.goals?.stroke || undefined,
-      glow: fontOverrides?.goals?.glow || undefined,
+      stroke: fontOverrides?.goals?.stroke,
+      glow: fontOverrides?.goals?.glow,
     },
     progress: {
       family: fontOverrides?.progress?.family || undefined,
-      sizePx: fontOverrides?.progress?.sizePx || undefined,
+      sizePx: fontOverrides?.progress?.sizePx,
       weight: fontOverrides?.progress?.weight || undefined,
       italic: fontOverrides?.progress?.italic || false,
-      stroke: fontOverrides?.progress?.stroke || undefined,
-      glow: fontOverrides?.progress?.glow || undefined,
+      stroke: fontOverrides?.progress?.stroke,
+      glow: fontOverrides?.progress?.glow,
     },
   };
 
@@ -113,7 +91,7 @@ export const MarketCapCard = ({
   const allGoalsReached = useMemo(() => goals.length > 0 && goals.every((g) => g.reached), [goals]);
 
   return (
-    <div>
+    <div style={{ margin: "2rem", width: "600px", height: "600px" }}>
       <style>{sharedStyles}</style>
       <style>{marketCapStyles}</style>
       <div
@@ -121,6 +99,8 @@ export const MarketCapCard = ({
         style={{
           alignItems: align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center",
           textAlign: align === "left" ? "left" : align === "right" ? "right" : "center",
+          width: "calc(600px - 4rem)",
+          height: "calc(600px - 4rem)",
         }}
       >
         {applyBackgroundOpacity && <div id="widgetBackgroundOpacityOverlay" />}
@@ -129,23 +109,17 @@ export const MarketCapCard = ({
           id="market-cap-display"
           style={{
             color: activeColors.marketCapText,
-            fontFamily: activeFonts.marketCap.family,
-            fontSize: activeFonts.marketCap.sizePx ? `${activeFonts.marketCap.sizePx}px` : undefined,
-            fontWeight: activeFonts.marketCap.weight || 400,
-            fontStyle: activeFonts.marketCap.italic ? "italic" : "normal",
+            fontFamily: activeFonts.marketCap.family ? getFontStack(activeFonts.marketCap.family) : undefined,
+            fontSize: activeFonts.marketCap.sizePx ? `${pxToRem(activeFonts.marketCap.sizePx)}rem` : undefined,
+            fontWeight: activeFonts.marketCap.weight || undefined,
+            fontStyle: activeFonts.marketCap.italic ? "italic" : undefined,
             WebkitTextStroke:
-              activeFonts.marketCap.stroke?.widthPx &&
-              activeFonts.marketCap.stroke?.color &&
-              activeFonts.marketCap.stroke?.enabled
+              activeFonts.marketCap.stroke && activeFonts.marketCap.stroke.widthPx > 0
                 ? `${activeFonts.marketCap.stroke.widthPx}px ${activeFonts.marketCap.stroke.color}`
                 : undefined,
             textShadow:
-              activeFonts.marketCap.glow?.blurPx &&
-              activeFonts.marketCap.glow?.color &&
-              activeFonts.marketCap.glow?.enabled
-                ? `0 0 ${activeFonts.marketCap.glow.blurPx}px ${activeFonts.marketCap.glow.color}, 0 0 ${
-                    (activeFonts.marketCap.glow.blurPx || 0) * 2
-                  }px ${activeFonts.marketCap.glow.color}`
+              activeFonts.marketCap.glow && activeFonts.marketCap.glow.blurPx > 0
+                ? `0 0 ${activeFonts.marketCap.glow.blurPx}px ${activeFonts.marketCap.glow.color}, 0 0 ${activeFonts.marketCap.glow.blurPx * 2}px ${activeFonts.marketCap.glow.color}`
                 : undefined,
           }}
         >
@@ -160,21 +134,17 @@ export const MarketCapCard = ({
                 className={`goal-item ${goal.reached ? "goal-reached" : ""}`}
                 style={{
                   color: goal.reached ? activeColors.goalReachedText : activeColors.goalText,
-                  fontFamily: activeFonts.goals.family,
-                  fontSize: activeFonts.goals.sizePx ? `${activeFonts.goals.sizePx}px` : undefined,
-                  fontWeight: activeFonts.goals.weight || 400,
-                  fontStyle: activeFonts.goals.italic ? "italic" : "normal",
+                  fontFamily: activeFonts.goals.family ? getFontStack(activeFonts.goals.family) : undefined,
+                  fontSize: activeFonts.goals.sizePx ? `${pxToRem(activeFonts.goals.sizePx)}rem` : undefined,
+                  fontWeight: activeFonts.goals.weight || undefined,
+                  fontStyle: activeFonts.goals.italic ? "italic" : undefined,
                   WebkitTextStroke:
-                    activeFonts.goals.stroke?.widthPx &&
-                    activeFonts.goals.stroke?.color &&
-                    activeFonts.goals.stroke?.enabled
+                    activeFonts.goals.stroke && activeFonts.goals.stroke.widthPx > 0
                       ? `${activeFonts.goals.stroke.widthPx}px ${activeFonts.goals.stroke.color}`
                       : undefined,
                   textShadow:
-                    activeFonts.goals.glow?.blurPx && activeFonts.goals.glow?.color && activeFonts.goals.glow?.enabled
-                      ? `0 0 ${activeFonts.goals.glow.blurPx}px ${activeFonts.goals.glow.color}, 0 0 ${
-                          (activeFonts.goals.glow.blurPx || 0) * 2
-                        }px ${activeFonts.goals.glow.color}`
+                    activeFonts.goals.glow && activeFonts.goals.glow.blurPx > 0
+                      ? `0 0 ${activeFonts.goals.glow.blurPx}px ${activeFonts.goals.glow.color}, 0 0 ${activeFonts.goals.glow.blurPx * 2}px ${activeFonts.goals.glow.color}`
                       : undefined,
                 }}
               >
@@ -195,7 +165,7 @@ export const MarketCapCard = ({
               id="market-cap-progress-bar"
               style={{
                 backgroundColor: activeColors.progressBarBg,
-                width: `${Math.max(10, Math.min(progressBarWidthPercent ?? 70, 100))}%`,
+                width: `${Math.max(20, Math.min(progressBarWidthPercent ?? 70, 100))}%`,
               }}
             >
               <div
@@ -207,23 +177,17 @@ export const MarketCapCard = ({
               id="progress-text"
               style={{
                 color: activeColors.progressPercentText,
-                fontFamily: activeFonts.progress.family,
-                fontSize: activeFonts.progress.sizePx ? `${activeFonts.progress.sizePx}px` : undefined,
-                fontWeight: activeFonts.progress.weight || 400,
-                fontStyle: activeFonts.progress.italic ? "italic" : "normal",
+                fontFamily: activeFonts.progress.family ? getFontStack(activeFonts.progress.family) : undefined,
+                fontSize: activeFonts.progress.sizePx ? `${pxToRem(activeFonts.progress.sizePx)}rem` : undefined,
+                fontWeight: activeFonts.progress.weight || undefined,
+                fontStyle: activeFonts.progress.italic ? "italic" : undefined,
                 WebkitTextStroke:
-                  activeFonts.progress.stroke?.widthPx &&
-                  activeFonts.progress.stroke?.color &&
-                  activeFonts.progress.stroke?.enabled
+                  activeFonts.progress.stroke && activeFonts.progress.stroke.widthPx > 0
                     ? `${activeFonts.progress.stroke.widthPx}px ${activeFonts.progress.stroke.color}`
                     : undefined,
                 textShadow:
-                  activeFonts.progress.glow?.blurPx &&
-                  activeFonts.progress.glow?.color &&
-                  activeFonts.progress.glow?.enabled
-                    ? `0 0 ${activeFonts.progress.glow.blurPx}px ${activeFonts.progress.glow.color}, 0 0 ${
-                        (activeFonts.progress.glow.blurPx || 0) * 2
-                      }px ${activeFonts.progress.glow.color}`
+                  activeFonts.progress.glow && activeFonts.progress.glow.blurPx > 0
+                    ? `0 0 ${activeFonts.progress.glow.blurPx}px ${activeFonts.progress.glow.color}, 0 0 ${activeFonts.progress.glow.blurPx * 2}px ${activeFonts.progress.glow.color}`
                     : undefined,
               }}
             >

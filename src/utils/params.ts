@@ -8,33 +8,28 @@ export const setFontStyleParams = (
     size: string;
     weight: string;
     italic: string;
-    strokeEnabled: string;
     strokeWidth: string;
     strokeColor: string;
-    glowEnabled: string;
     glowBlur: string;
     glowColor: string;
   },
 ) => {
-  // Only set family if it's not "Default" (which means use browser default)
-  if (fontStyle.family && fontStyle.family !== "Default") {
+  if (fontStyle.family) {
     params.set(prefix.family, fontStyle.family);
   }
-  if (typeof fontStyle.size === "number" && fontStyle.size > 0) params.set(prefix.size, String(fontStyle.size));
-  if (typeof fontStyle.weight === "number" && fontStyle.weight > 0) params.set(prefix.weight, String(fontStyle.weight));
+  if (fontStyle.sizePx && fontStyle.sizePx > 0) params.set(prefix.size, String(fontStyle.sizePx));
+  if (fontStyle.weight && fontStyle.weight > 0) params.set(prefix.weight, String(fontStyle.weight));
   if (fontStyle.italic) params.set(prefix.italic, "1");
 
-  if (fontStyle.stroke.enabled) {
-    params.set(prefix.strokeEnabled, "1");
-    if (typeof fontStyle.stroke.width === "number" && fontStyle.stroke.width > 0)
-      params.set(prefix.strokeWidth, String(fontStyle.stroke.width));
+  // Stroke: presence of stroke object = enabled
+  if (fontStyle.stroke) {
+    if (fontStyle.stroke.widthPx > 0) params.set(prefix.strokeWidth, String(fontStyle.stroke.widthPx));
     if (fontStyle.stroke.color) params.set(prefix.strokeColor, fontStyle.stroke.color);
   }
 
-  if (fontStyle.glow.enabled) {
-    params.set(prefix.glowEnabled, "1");
-    if (typeof fontStyle.glow.blur === "number" && fontStyle.glow.blur > 0)
-      params.set(prefix.glowBlur, String(fontStyle.glow.blur));
+  // Glow: presence of glow object = enabled
+  if (fontStyle.glow) {
+    if (fontStyle.glow.blurPx > 0) params.set(prefix.glowBlur, String(fontStyle.glow.blurPx));
     if (fontStyle.glow.color) params.set(prefix.glowColor, fontStyle.glow.color);
   }
 };

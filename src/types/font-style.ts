@@ -1,22 +1,20 @@
 export interface StrokeSettings {
-  enabled: boolean;
-  width: number | "";
+  widthPx: number;
   color: string;
 }
 
 export interface GlowSettings {
-  enabled: boolean;
-  blur: number | "";
+  blurPx: number;
   color: string;
 }
 
 export interface FontStyleSettings {
   family: string;
-  size: number | "";
+  sizePx?: number;
   weight?: 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900;
   italic: boolean;
-  stroke: StrokeSettings;
-  glow: GlowSettings;
+  stroke?: StrokeSettings;
+  glow?: GlowSettings;
 }
 
 export interface AllFontStyles {

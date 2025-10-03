@@ -531,7 +531,7 @@ export const BuyBot = () => {
                     min="0"
                     max="100"
                     value={audioVolume * 100}
-                    className="range-custom-pink range range-xs brightness-75 filter"
+                    className="range-custom-pink range range-xs bg-white filter"
                     id="volumeSlider"
                     onChange={(e) => setAudioVolume(parseInt(e.target.value) / 100)}
                   />

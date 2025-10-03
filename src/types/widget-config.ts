@@ -7,8 +7,10 @@ export interface ColorOverrides {
   progressBarBg: string;
 }
 
+export type Alignment = "left" | "center" | "right";
+
 export interface WidgetConfig {
-  alignment: "left" | "center" | "right";
+  alignment: Alignment;
   progressBarWidthPercent: number;
   addBackgroundOpacity: boolean;
 }

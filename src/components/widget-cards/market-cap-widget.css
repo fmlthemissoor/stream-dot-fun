@@ -5,12 +5,11 @@ body {
   background: transparent;
   width: 600px;
   height: 600px;
-  font-size: 24px; /* Set base font size for rem calculation */
+  /* Set base font size for rem calculation */
+  font-size: 24px;
 }
 
 #market-cap-widget-container {
-  width: 600px;
-  height: 600px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -49,7 +48,7 @@ body {
 
 #market-cap-progress-bar {
   width: 70%;
-  height: 12px;
+  height: 0.7rem;
   margin-top: 0.5rem;
   border-radius: 0.5rem;
   overflow: hidden;

@@ -110,6 +110,17 @@ async def get_stream_market_cap() -> Any:
     return {"marketCap": market_cap}
 
 
+@router.get("/dexscreener/market-cap/{mint_address}", response_model=Any)
+async def get_dexscreener_market_cap(mint_address: str) -> Any:
+    """
+    Fetches token market cap from dexscreener for any token.
+    """
+    market_cap = await dexscreener_api.get_dexscreener_market_cap(mint_address)
+    if market_cap is None:
+        raise HTTPException(status_code=404, detail=f"Market cap not found for token {mint_address}.")
+    return {"marketCap": market_cap}
+
+
 @router.get("/token-supply/{token_address}", response_model=Any)
 async def get_token_supply(token_address: str):
     solana_api_url = "https://api.mainnet-beta.solana.com"

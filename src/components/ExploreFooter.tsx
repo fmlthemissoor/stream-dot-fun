@@ -20,6 +20,7 @@ export const ExploreFooter = ({ activeStreams, streamsTrend, totalViewers, viewe
     });
   };
 
+  // TODO: patch this up
   const streamMcQuery: UseQueryResult<{ marketCapUsd: number }, Error> = useQuery({
     queryKey: ["stream-mc", STREAM_CA],
     queryFn: async () => {
