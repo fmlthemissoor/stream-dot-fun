@@ -174,9 +174,6 @@ export const MarketCap = () => {
     const canGenerateUrl = tokenAddress.trim() && isValid;
 
     if (canGenerateUrl) {
-      // const baseUrl = import.meta.env.DEV
-      //   ? "http://localhost:5174/widget/market-cap"
-      //   : "https://www.streamdotfun.com/widget/market-cap";
       const baseUrl = "https://www.streamdotfun.com/widget/market-cap";
       const params = new URLSearchParams();
       params.set("token", tokenAddress);
