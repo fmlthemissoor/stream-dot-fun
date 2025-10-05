@@ -3,6 +3,25 @@ import { audioPresets, type AudioPresetName } from "../constants/audio";
 import { buyBotColorPresets, marketCapColorPresets, type ColorPresetName } from "../constants/color";
 import { GIF_URL_SET } from "../constants/gifs";
 import { MarketCapGoal } from "../types/market-cap-goal";
+import { FontStyleSettings, StrokeSettings, GlowSettings } from "../types/font-style";
+import {
+  Alignment,
+  ColorOverrides,
+  ProgressBarConfig,
+  ProgressPercentPosition,
+  PROGRESS_PERCENT_POSITIONS,
+  SpacingConfig,
+} from "../types/widget-config";
+
+// Helper functions
+const parseIntOrUndefined = (value: string | null): number | undefined => {
+  if (!value) return undefined;
+
+  const parsed = parseInt(value, 10);
+  return !isNaN(parsed) ? parsed : undefined;
+};
+
+const parseBoolFlag = (value: string | null): boolean => value === "true" || value === "1";
 
 export interface BuyBotWidgetConfig {
   token: string;
@@ -70,11 +89,67 @@ export const parseBuyBotWidgetConfig = (
   return { error: false, config: newConfig };
 };
 
+// Helper: Parse stroke settings from URL params (presence = enabled)
+const parseStroke = (widthPx?: number, color?: string): StrokeSettings | undefined => {
+  if (widthPx === undefined && !color) return undefined;
+
+  return {
+    widthPx: Math.max(1, widthPx ?? 1),
+    color: color ?? "#ffffff",
+  };
+};
+
+// Helper: Parse glow settings from URL params (presence = enabled)
+const parseGlow = (blurPx?: number, color?: string): GlowSettings | undefined => {
+  if (blurPx === undefined && !color) return undefined;
+  return {
+    blurPx: Math.max(1, blurPx ?? 1),
+    color: color ?? "#ffffff",
+  };
+};
+
+// Helper: Parse font style from URL params
+const parseFontOverride = (params: {
+  family?: string;
+  sizePx?: number;
+  weight?: number;
+  italic?: boolean;
+  strokeWidthPx?: number;
+  strokeColor?: string;
+  glowBlurPx?: number;
+  glowColor?: string;
+}): Partial<FontStyleSettings> | undefined => {
+  const { family, sizePx, weight, italic, strokeWidthPx, strokeColor, glowBlurPx, glowColor } = params;
+
+  // If no params provided, return undefined
+  if (!family && !sizePx && !weight && !italic && !strokeWidthPx && !strokeColor && !glowBlurPx && !glowColor) {
+    return undefined;
+  }
+
+  return {
+    family,
+    sizePx,
+    weight: weight as FontStyleSettings["weight"],
+    italic: italic ?? false,
+    stroke: parseStroke(strokeWidthPx, strokeColor),
+    glow: parseGlow(glowBlurPx, glowColor),
+  };
+};
+
 export interface MarketCapWidgetConfig {
   token: string;
   goals: MarketCapGoal[];
   colorPreset: ColorPresetName;
   applyBackgroundOpacity: boolean;
+  align?: "left" | "center" | "right";
+  progressBarConfig?: Partial<ProgressBarConfig>;
+  spacingConfig?: Partial<SpacingConfig>;
+  colorOverrides?: Partial<ColorOverrides>;
+  fontOverrides?: {
+    marketCap?: Partial<FontStyleSettings>;
+    goals?: Partial<FontStyleSettings>;
+    progress?: Partial<FontStyleSettings>;
+  };
 }
 
 export const parseMarketCapWidgetConfig = (
@@ -108,6 +183,163 @@ export const parseMarketCapWidgetConfig = (
 
   const applyBackgroundOpacity = searchParams.get("bgOpacity") === "true";
 
+  // Alignment parsing with default
+  const alignRaw = (searchParams.get("align") || "center").toLowerCase();
+  const align: Alignment = ["left", "center", "right"].includes(alignRaw) ? (alignRaw as Alignment) : "center";
+
+  // Optional progress bar config
+  const progressBarConfig: Partial<ProgressBarConfig> | undefined = (() => {
+    const widthRaw = searchParams.get("pbw");
+    const thicknessRaw = searchParams.get("pbt");
+    const radiusRaw = searchParams.get("pbr");
+    const positionRaw = searchParams.get("ppp");
+
+    if (!widthRaw && !thicknessRaw && !radiusRaw && !positionRaw) {
+      return undefined;
+    }
+
+    const config: Partial<ProgressBarConfig> = {};
+
+    if (widthRaw) {
+      const parsed = parseInt(widthRaw, 10);
+      if (!isNaN(parsed)) {
+        config.widthPercent = Math.max(20, Math.min(parsed, 100));
+      }
+    }
+
+    if (thicknessRaw) {
+      const parsed = parseInt(thicknessRaw, 10);
+      if (!isNaN(parsed)) {
+        config.thicknessPx = Math.max(4, Math.min(parsed, 40));
+      }
+    }
+
+    if (radiusRaw) {
+      const parsed = parseInt(radiusRaw, 10);
+      if (!isNaN(parsed)) {
+        config.borderRadiusPx = Math.max(0, Math.min(parsed, 50));
+      }
+    }
+
+    if (positionRaw) {
+      if (PROGRESS_PERCENT_POSITIONS.includes(positionRaw as ProgressPercentPosition)) {
+        config.percentPosition = positionRaw as ProgressPercentPosition;
+      }
+    }
+
+    return Object.keys(config).length > 0 ? config : undefined;
+  })();
+
+  // Optional spacing config
+  const spacingConfig: Partial<SpacingConfig> | undefined = (() => {
+    const marketCapToGoalsRaw = searchParams.get("smg");
+    const goalsToProgressRaw = searchParams.get("sgp");
+
+    if (!marketCapToGoalsRaw && !goalsToProgressRaw) {
+      return undefined;
+    }
+
+    const config: Partial<SpacingConfig> = {};
+
+    if (marketCapToGoalsRaw) {
+      const parsed = parseInt(marketCapToGoalsRaw, 10);
+      if (!isNaN(parsed)) {
+        config.marketCapToGoalsPx = Math.max(0, Math.min(parsed, 200));
+      }
+    }
+
+    if (goalsToProgressRaw) {
+      const parsed = parseInt(goalsToProgressRaw, 10);
+      if (!isNaN(parsed)) {
+        config.goalsToProgressPx = Math.max(0, Math.min(parsed, 200));
+      }
+    }
+
+    return Object.keys(config).length > 0 ? config : undefined;
+  })();
+
+  // Optional color overrides (only when provided)
+  const colorOverrides: Partial<ColorOverrides> | undefined = (() => {
+    const mcColor = searchParams.get("mcColor") || undefined;
+    const goalColor = searchParams.get("goalColor") || undefined;
+    const goalReachedColor = searchParams.get("goalReachedColor") || undefined;
+    const progressBarColor = searchParams.get("progressBarColor") || undefined;
+    const progressPercentColor = searchParams.get("progressPercentColor") || undefined;
+    const progressBarBgColor = searchParams.get("progressBarBgColor") || undefined;
+
+    if (
+      !mcColor &&
+      !goalColor &&
+      !goalReachedColor &&
+      !progressBarColor &&
+      !progressPercentColor &&
+      !progressBarBgColor
+    ) {
+      return undefined;
+    }
+
+    return {
+      marketCapText: mcColor,
+      goalText: goalColor,
+      goalReachedText: goalReachedColor,
+      progressBarFill: progressBarColor,
+      progressPercentText: progressPercentColor,
+      progressBarBg: progressBarBgColor,
+    };
+  })();
+
+  // Font overrides using helper functions for cleaner parsing
+  const validateWeight = (weight?: number): FontStyleSettings["weight"] | undefined => {
+    if (weight === undefined) return undefined;
+
+    return weight >= 100 && weight <= 900 ? (weight as FontStyleSettings["weight"]) : undefined;
+  };
+
+  // Parse Market Cap font
+  const marketCapFont = parseFontOverride({
+    family: searchParams.get("mf") || undefined,
+    sizePx: parseIntOrUndefined(searchParams.get("mfs")),
+    weight: validateWeight(parseIntOrUndefined(searchParams.get("mw"))),
+    italic: parseBoolFlag(searchParams.get("mi")),
+    strokeWidthPx: parseIntOrUndefined(searchParams.get("msw")),
+    strokeColor: searchParams.get("msc") || undefined,
+    glowBlurPx: parseIntOrUndefined(searchParams.get("mgb")),
+    glowColor: searchParams.get("mgc") || undefined,
+  });
+
+  // Parse Goals font
+  const goalsFont = parseFontOverride({
+    family: searchParams.get("gf") || undefined,
+    sizePx: parseIntOrUndefined(searchParams.get("gfs")),
+    weight: validateWeight(parseIntOrUndefined(searchParams.get("gw"))),
+    italic: parseBoolFlag(searchParams.get("gi")),
+    strokeWidthPx: parseIntOrUndefined(searchParams.get("gsw")),
+    strokeColor: searchParams.get("gsc") || undefined,
+    glowBlurPx: parseIntOrUndefined(searchParams.get("ggb")),
+    glowColor: searchParams.get("ggc") || undefined,
+  });
+
+  // Parse Progress font
+  const progressFont = parseFontOverride({
+    family: searchParams.get("pf") || undefined,
+    sizePx: parseIntOrUndefined(searchParams.get("pfs")),
+    weight: validateWeight(parseIntOrUndefined(searchParams.get("pw"))),
+    italic: parseBoolFlag(searchParams.get("pi")),
+    strokeWidthPx: parseIntOrUndefined(searchParams.get("psw")),
+    strokeColor: searchParams.get("psc") || undefined,
+    glowBlurPx: parseIntOrUndefined(searchParams.get("pgb")),
+    glowColor: searchParams.get("pgc") || undefined,
+  });
+
+  const fontOverrides =
+    marketCapFont || goalsFont || progressFont
+      ? {
+          marketCap: marketCapFont,
+          goals: goalsFont,
+          progress: progressFont,
+        }
+      : undefined;
+
   return {
     error: false,
     config: {
@@ -115,6 +347,11 @@ export const parseMarketCapWidgetConfig = (
       goals,
       colorPreset: activeColorPreset,
       applyBackgroundOpacity,
+      align,
+      progressBarConfig,
+      spacingConfig,
+      colorOverrides,
+      fontOverrides,
     },
   };
 };

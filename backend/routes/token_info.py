@@ -98,15 +98,14 @@ async def get_livestream_meta(mint_address: str, client: AsyncClient = Depends(g
     return await pump_api.get_livestream_meta(mint_address, client)
 
 
-@router.get("/stream/market-cap", response_model=Any)
-async def get_stream_market_cap() -> Any:
+@router.get("/dexscreener/market-cap/{mint_address}", response_model=Any)
+async def get_dexscreener_market_cap(mint_address: str) -> Any:
     """
-    Fetches STREAM token market cap from dexscreener.
+    Fetches token market cap from dexscreener for any token.
     """
-    stream_token_address = "2EYvskXTncMS11vejJcWHh8fPaCFy6bzDcVnmofEpump"
-    market_cap = await dexscreener_api.get_dexscreener_market_cap(stream_token_address)
+    market_cap = await dexscreener_api.get_dexscreener_market_cap(mint_address)
     if market_cap is None:
-        raise HTTPException(status_code=404, detail="Market cap not found for STREAM token.")
+        raise HTTPException(status_code=404, detail=f"Market cap not found for token {mint_address}.")
     return {"marketCap": market_cap}
 
 

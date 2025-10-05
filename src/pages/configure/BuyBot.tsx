@@ -343,7 +343,7 @@ export const BuyBot = () => {
                   {preset.name}
                   {preset.id === selectedColorPresetId && (
                     <div
-                      className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full
+                      className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full
                         bg-custom-pink p-0.5 text-xs text-white"
                     >
                       <FaCheck />
@@ -511,7 +511,7 @@ export const BuyBot = () => {
                   {audio.name}
                   {audio.id === selectedAudioId && (
                     <div
-                      className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full
+                      className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full
                         bg-custom-pink p-0.5 text-xs text-white"
                     >
                       <FaCheck />
@@ -531,7 +531,7 @@ export const BuyBot = () => {
                     min="0"
                     max="100"
                     value={audioVolume * 100}
-                    className="range-custom-pink range range-xs brightness-75 filter"
+                    className="range-custom-pink range range-xs bg-white filter"
                     id="volumeSlider"
                     onChange={(e) => setAudioVolume(parseInt(e.target.value) / 100)}
                   />
@@ -616,9 +616,7 @@ export const BuyBot = () => {
                   alt="Preview GIF"
                   className="relative z-10 mb-3 h-[40%] w-[40%] object-contain"
                 />
-                <div
-                  className="relative z-10 px-2 text-center text-base font-semibold sm:text-2xl lg:text-lg lg:text-xl"
-                >
+                <div className="relative z-10 px-2 text-center text-base font-semibold sm:text-2xl lg:text-xl">
                   <div className="mb-0.5" style={{ color: previewTextColors?.walletAddress }}>
                     {previewTexts.traderName}
                   </div>

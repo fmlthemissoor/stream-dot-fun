@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { getPumpTokenInfo } from "../../api/tokenInfo";
+import { getDexScreenerTokenInfo } from "../../api/tokenInfo";
 import { IFramePortal } from "../../components/iframe/IFramePortal";
 import { MarketCapCard } from "../../components/widget-cards/MarketCapCard";
 import { MarketCapGoal } from "../../types/market-cap-goal";
@@ -26,11 +26,9 @@ export const MarketCapWidget = () => {
     const fetchInitialData = async () => {
       if (!config) return;
       try {
-        const data = await getPumpTokenInfo(config.token);
-        if (data && typeof data.usd_market_cap === "number") {
-          setMarketCap(data.usd_market_cap);
-          setGoals((prevGoals) => prevGoals.map((g) => (data.usd_market_cap >= g.value ? { ...g, reached: true } : g)));
-        }
+        const { marketCap } = await getDexScreenerTokenInfo(config.token);
+        setMarketCap(marketCap);
+        setGoals((prevGoals) => prevGoals.map((g) => (marketCap >= g.value ? { ...g, reached: true } : g)));
       } catch (err) {
         console.error("MC Widget: Failed to fetch initial market cap:", err);
       }
@@ -148,13 +146,31 @@ export const MarketCapWidget = () => {
     );
   }
 
+  // Build font import CSS for iframe head
+  const headLinks = useMemo(() => {
+    const fontFamilies: string[] = [];
+    if (config.fontOverrides?.marketCap?.family) fontFamilies.push(config.fontOverrides.marketCap.family);
+    if (config.fontOverrides?.goals?.family) fontFamilies.push(config.fontOverrides.goals.family);
+    if (config.fontOverrides?.progress?.family) fontFamilies.push(config.fontOverrides.progress.family);
+    const uniqueFamilies = Array.from(new Set(fontFamilies));
+    return uniqueFamilies.map(
+      (family) =>
+        `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, "+")}:ital,wght@0,400;0,700;1,400;1,700&display=swap`,
+    );
+  }, [config.fontOverrides]);
+
   return (
-    <IFramePortal styles="">
+    <IFramePortal styles="" headLinks={headLinks} headPreconnect>
       <MarketCapCard
         marketCap={marketCap}
         goals={goals}
         colorPreset={config.colorPreset}
         applyBackgroundOpacity={config.applyBackgroundOpacity}
+        align={config.align}
+        progressBarConfig={config.progressBarConfig}
+        spacingConfig={config.spacingConfig}
+        colorOverrides={config.colorOverrides}
+        fontOverrides={config.fontOverrides}
       />
     </IFramePortal>
   );

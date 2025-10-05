@@ -54,7 +54,8 @@ function FieldRow({
         type="number"
         inputMode="decimal"
         placeholder="Min"
-        className="input input-sm h-9 w-full rounded-lg border border-config-input-border bg-config-input-bg text-sm text-white placeholder-config-placeholder-text focus:border-custom-pink focus:outline-none sm:w-32"
+        className="input input-sm h-9 w-full rounded-lg border border-config-input-border bg-config-input-bg text-sm
+          text-white placeholder-config-placeholder-text focus:border-custom-pink focus:outline-none sm:w-32"
         value={value?.min ?? ""}
         onChange={handleMin}
       />
@@ -62,7 +63,8 @@ function FieldRow({
         type="number"
         inputMode="decimal"
         placeholder="Max"
-        className="input input-sm h-9 w-full rounded-lg border border-config-input-border bg-config-input-bg text-sm text-white placeholder-config-placeholder-text focus:border-custom-pink focus:outline-none sm:w-32"
+        className="input input-sm h-9 w-full rounded-lg border border-config-input-border bg-config-input-bg text-sm
+          text-white placeholder-config-placeholder-text focus:border-custom-pink focus:outline-none sm:w-32"
         value={value?.max ?? ""}
         onChange={handleMax}
       />
@@ -78,19 +80,30 @@ export const FiltersModal: React.FC<FiltersModalProps> = ({ open, onClose, state
 
   const content = (
     <div
-      className="fixed inset-0 z-[100000] flex items-start justify-center bg-black/70 px-4 py-10 backdrop-blur supports-[backdrop-filter]:bg-black/60"
+      className="fixed inset-0 z-[100000] flex items-start justify-center bg-black/70 px-4 py-10 backdrop-blur
+        supports-[backdrop-filter]:bg-black/60"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
     >
       <div
-        className="relative z-[100001] w-full max-w-md sm:max-w-lg rounded-2xl border border-white/15 bg-black/95 p-4 shadow-2xl"
+        className="relative z-[100001] w-full max-w-md rounded-2xl border border-white/15 bg-black/95 p-4 shadow-2xl
+          sm:max-w-lg"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-2">
           <div className="flex items-center gap-2">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 text-white/90">
-              <path fillRule="evenodd" d="M3.75 5.25A.75.75 0 014.5 4.5h15a.75.75 0 01.53 1.28l-5.28 5.28v5.19a.75.75 0 01-1.28.53l-2.25-2.25a.75.75 0 01-.22-.53V11.06L4.03 5.78a.75.75 0 01-.28-.53z" clipRule="evenodd" />
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              className="h-4 w-4 text-white/90"
+            >
+              <path
+                fillRule="evenodd"
+                d="M3.75 5.25A.75.75 0 014.5 4.5h15a.75.75 0 01.53 1.28l-5.28 5.28v5.19a.75.75 0 01-1.28.53l-2.25-2.25a.75.75 0 01-.22-.53V11.06L4.03 5.78a.75.75 0 01-.28-.53z"
+                clipRule="evenodd"
+              />
             </svg>
             <h3 className="text-base font-bold text-white">Filters</h3>
           </div>
@@ -167,7 +180,3 @@ export const FiltersModal: React.FC<FiltersModalProps> = ({ open, onClose, state
 
   return createPortal(content, document.body);
 };
-
-export default FiltersModal;
-
-

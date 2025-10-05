@@ -78,7 +78,10 @@ const StreamCardBase: React.FC<StreamCardProps> = ({
   // Determine if this token is boosted
   const isBoosted = getBoostFor(contractAddress) > 0;
   const boostedBadge = isBoosted ? (
-    <span className="rounded border border-amber-300/50 bg-amber-400/10 px-1 py-0.5 text-[9px] uppercase tracking-wide text-amber-200">
+    <span
+      className="rounded border border-amber-300/50 bg-amber-400/10 px-1 py-0.5 text-[9px] uppercase tracking-wide
+        text-amber-200"
+    >
       boosted
     </span>
   ) : null;
@@ -96,7 +99,9 @@ const StreamCardBase: React.FC<StreamCardProps> = ({
     <div
       // Main card click handler: opens the stream's Pump.fun page in a new tab
       onClick={() => window.open(href, "_blank", "noopener,noreferrer")}
-      className={`relative flex min-h-[220px] cursor-pointer flex-col rounded-2xl border border-white/20 bg-black p-4 shadow-lg transition-colors hover:border-custom-pink/60 hover:bg-white/5 ${isBoosted ? "ring-1 ring-amber-300/60" : ""}`}
+      className={`relative flex min-h-[220px] cursor-pointer flex-col rounded-2xl border border-white/20 bg-black p-4
+        shadow-lg transition-colors hover:border-custom-pink/60 hover:bg-white/5 ${
+        isBoosted ? "ring-1 ring-amber-300/60" : "" }`}
       role="link"
       tabIndex={0}
       onKeyDown={(e) => {

@@ -4,11 +4,20 @@ import { createPortal } from "react-dom";
 interface IFramePortalProps {
   children: ReactNode;
   styles: string;
+  headLinks?: string[];
+  headPreconnect?: boolean;
   width?: string;
   height?: string;
 }
 
-export const IFramePortal = ({ children, styles, width = "600px", height = "600px" }: IFramePortalProps) => {
+export const IFramePortal = ({
+  children,
+  styles,
+  headLinks = [],
+  headPreconnect = false,
+  width = "600px",
+  height = "600px",
+}: IFramePortalProps) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
 
@@ -47,9 +56,42 @@ export const IFramePortal = ({ children, styles, width = "600px", height = "600p
         doc.head.appendChild(supportedColorSchemesMeta);
       }
 
-      const styleEl = doc.createElement("style");
-      styleEl.textContent = styles;
-      doc.head.appendChild(styleEl);
+      if (headPreconnect) {
+        const preconnectUrls = ["https://fonts.googleapis.com", "https://fonts.gstatic.com"];
+
+        preconnectUrls.forEach((url) => {
+          if (!doc.head.querySelector(`link[rel="preconnect"][href="${url}"]`)) {
+            const link = doc.createElement("link");
+            link.rel = "preconnect";
+            link.href = url;
+            link.crossOrigin = "anonymous";
+            doc.head.appendChild(link);
+          }
+        });
+      }
+
+      if (Array.isArray(headLinks)) {
+        headLinks.forEach((href) => {
+          if (!href) return;
+
+          const exists = Array.from(doc.head.querySelectorAll<HTMLLinkElement>("link[rel=stylesheet]")).some(
+            (link: HTMLLinkElement) => link.href === href,
+          );
+          if (!exists) {
+            const linkEl = doc.createElement("link");
+            linkEl.rel = "stylesheet";
+            linkEl.href = href;
+            linkEl.crossOrigin = "anonymous";
+            doc.head.appendChild(linkEl);
+          }
+        });
+      }
+
+      if (styles) {
+        const styleEl = doc.createElement("style");
+        styleEl.textContent = styles;
+        doc.head.appendChild(styleEl);
+      }
 
       // 5. Signal that the iframe is ready by setting the mount node
       setMountNode(doc.body);
@@ -66,7 +108,7 @@ export const IFramePortal = ({ children, styles, width = "600px", height = "600p
     return () => {
       iframeNode.removeEventListener("load", onIframeLoad);
     };
-  }, [styles]);
+  }, [styles, headLinks, headPreconnect]);
 
   return (
     <iframe ref={iframeRef} title="widget-iframe" style={{ width, height, border: "none", background: "unset" }}>
