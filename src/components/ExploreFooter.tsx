@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { formatNumberCompact } from "../utils/format";
-import apiClient from "../api/client";
+import { getDexScreenerTokenInfo } from "../api/tokenInfo";
 
 interface ExploreFooterProps {
   activeStreams: number;
@@ -21,13 +21,9 @@ export const ExploreFooter = ({ activeStreams, streamsTrend, totalViewers, viewe
   };
 
   // TODO: patch this up
-  const streamMcQuery: UseQueryResult<{ marketCapUsd: number }, Error> = useQuery({
+  const streamMcQuery: UseQueryResult<{ marketCap: number }, Error> = useQuery({
     queryKey: ["stream-mc", STREAM_CA],
-    queryFn: async () => {
-      const response = await apiClient.get<{ marketCap: number }>("/token-info/stream/market-cap");
-      const mc: number = response.data?.marketCap ?? 0;
-      return { marketCapUsd: mc };
-    },
+    queryFn: async () => await getDexScreenerTokenInfo(STREAM_CA),
     refetchInterval: 300_000,
     staleTime: 300_000,
     refetchOnWindowFocus: false,
@@ -77,7 +73,7 @@ export const ExploreFooter = ({ activeStreams, streamsTrend, totalViewers, viewe
           ) : (
             <div className="flex items-center gap-2">
               <span className="truncate rounded-md border border-white/20 px-2 py-0.5 text-xs text-white">
-                MC {formatNumberCompact(streamMcQuery.data?.marketCapUsd ?? 0, 1)}
+                MC {formatNumberCompact(streamMcQuery.data?.marketCap ?? 0, 1)}
               </span>
               <button
                 onClick={copyStreamCA}

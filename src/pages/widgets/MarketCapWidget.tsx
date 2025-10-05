@@ -167,7 +167,8 @@ export const MarketCapWidget = () => {
         colorPreset={config.colorPreset}
         applyBackgroundOpacity={config.applyBackgroundOpacity}
         align={config.align}
-        progressBarWidthPercent={config.progressBarWidthPercent}
+        progressBarConfig={config.progressBarConfig}
+        spacingConfig={config.spacingConfig}
         colorOverrides={config.colorOverrides}
         fontOverrides={config.fontOverrides}
       />

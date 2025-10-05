@@ -33,39 +33,30 @@ body {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  margin-top: 0.5rem;
   z-index: 1;
 }
 
 #progress-section {
   width: 100%;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
   z-index: 1;
 }
 
 #market-cap-progress-bar {
-  width: 70%;
-  height: 0.7rem;
-  margin-top: 0.5rem;
-  border-radius: 0.5rem;
   overflow: hidden;
-  background-color: #e5e7eb;
+  /* width, height, borderRadius, backgroundColor set via inline styles */
 }
 
 #market-cap-progress-bar-fill {
   height: 100%;
-  border-radius: 0.5rem;
   transition: width 0.5s ease-in-out;
+  /* width, borderRadius, backgroundColor set via inline styles */
 }
 
 #progress-text {
   font-size: 1.125rem;
   line-height: 1.75rem;
   font-weight: 600;
-  margin-top: 0.5rem;
 }
 
 .goal-item {

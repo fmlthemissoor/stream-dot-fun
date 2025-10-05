@@ -4,7 +4,14 @@ import { buyBotColorPresets, marketCapColorPresets, type ColorPresetName } from 
 import { GIF_URL_SET } from "../constants/gifs";
 import { MarketCapGoal } from "../types/market-cap-goal";
 import { FontStyleSettings, StrokeSettings, GlowSettings } from "../types/font-style";
-import { Alignment, ColorOverrides } from "../types/widget-config";
+import {
+  Alignment,
+  ColorOverrides,
+  ProgressBarConfig,
+  ProgressPercentPosition,
+  PROGRESS_PERCENT_POSITIONS,
+  SpacingConfig,
+} from "../types/widget-config";
 
 // Helper functions
 const parseIntOrUndefined = (value: string | null): number | undefined => {
@@ -135,7 +142,8 @@ export interface MarketCapWidgetConfig {
   colorPreset: ColorPresetName;
   applyBackgroundOpacity: boolean;
   align?: "left" | "center" | "right";
-  progressBarWidthPercent?: number;
+  progressBarConfig?: Partial<ProgressBarConfig>;
+  spacingConfig?: Partial<SpacingConfig>;
   colorOverrides?: Partial<ColorOverrides>;
   fontOverrides?: {
     marketCap?: Partial<FontStyleSettings>;
@@ -179,16 +187,76 @@ export const parseMarketCapWidgetConfig = (
   const alignRaw = (searchParams.get("align") || "center").toLowerCase();
   const align: Alignment = ["left", "center", "right"].includes(alignRaw) ? (alignRaw as Alignment) : "center";
 
-  // Optional progress bar width percent
-  let progressBarWidthPercent: number | undefined = undefined;
-  const pbwRaw = searchParams.get("pbw") || searchParams.get("progressBarWidth");
-  if (pbwRaw) {
-    const parsed = parseInt(pbwRaw, 10);
-    if (!isNaN(parsed)) {
-      // Clamp between 20% and 100%
-      progressBarWidthPercent = Math.max(20, Math.min(parsed, 100));
+  // Optional progress bar config
+  const progressBarConfig: Partial<ProgressBarConfig> | undefined = (() => {
+    const widthRaw = searchParams.get("pbw");
+    const thicknessRaw = searchParams.get("pbt");
+    const radiusRaw = searchParams.get("pbr");
+    const positionRaw = searchParams.get("ppp");
+
+    if (!widthRaw && !thicknessRaw && !radiusRaw && !positionRaw) {
+      return undefined;
     }
-  }
+
+    const config: Partial<ProgressBarConfig> = {};
+
+    if (widthRaw) {
+      const parsed = parseInt(widthRaw, 10);
+      if (!isNaN(parsed)) {
+        config.widthPercent = Math.max(20, Math.min(parsed, 100));
+      }
+    }
+
+    if (thicknessRaw) {
+      const parsed = parseInt(thicknessRaw, 10);
+      if (!isNaN(parsed)) {
+        config.thicknessPx = Math.max(4, Math.min(parsed, 40));
+      }
+    }
+
+    if (radiusRaw) {
+      const parsed = parseInt(radiusRaw, 10);
+      if (!isNaN(parsed)) {
+        config.borderRadiusPx = Math.max(0, Math.min(parsed, 50));
+      }
+    }
+
+    if (positionRaw) {
+      if (PROGRESS_PERCENT_POSITIONS.includes(positionRaw as ProgressPercentPosition)) {
+        config.percentPosition = positionRaw as ProgressPercentPosition;
+      }
+    }
+
+    return Object.keys(config).length > 0 ? config : undefined;
+  })();
+
+  // Optional spacing config
+  const spacingConfig: Partial<SpacingConfig> | undefined = (() => {
+    const marketCapToGoalsRaw = searchParams.get("smg");
+    const goalsToProgressRaw = searchParams.get("sgp");
+
+    if (!marketCapToGoalsRaw && !goalsToProgressRaw) {
+      return undefined;
+    }
+
+    const config: Partial<SpacingConfig> = {};
+
+    if (marketCapToGoalsRaw) {
+      const parsed = parseInt(marketCapToGoalsRaw, 10);
+      if (!isNaN(parsed)) {
+        config.marketCapToGoalsPx = Math.max(0, Math.min(parsed, 200));
+      }
+    }
+
+    if (goalsToProgressRaw) {
+      const parsed = parseInt(goalsToProgressRaw, 10);
+      if (!isNaN(parsed)) {
+        config.goalsToProgressPx = Math.max(0, Math.min(parsed, 200));
+      }
+    }
+
+    return Object.keys(config).length > 0 ? config : undefined;
+  })();
 
   // Optional color overrides (only when provided)
   const colorOverrides: Partial<ColorOverrides> | undefined = (() => {
@@ -280,7 +348,8 @@ export const parseMarketCapWidgetConfig = (
       colorPreset: activeColorPreset,
       applyBackgroundOpacity,
       align,
-      progressBarWidthPercent,
+      progressBarConfig,
+      spacingConfig,
       colorOverrides,
       fontOverrides,
     },

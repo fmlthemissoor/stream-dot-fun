@@ -1,6 +1,7 @@
 import { AVAILABLE_FONTS, FONT_CAPABILITIES } from "../../constants/fonts";
 import { FontStyleSettings } from "../../types/font-style";
 import { isValidHexColor, normalizeHexColor } from "../../utils/color";
+import { NumericInputWithButtons } from "./NumericInputWithButtons";
 
 interface FontStyleControlProps {
   label: string;
@@ -80,7 +81,7 @@ export const FontStyleControl = ({ label, value, onChange }: FontStyleControlPro
 
   return (
     <div className="space-y-2">
-      <label className="text-sm text-config-help-text">{label}</label>
+      <label className="text-sm font-semibold text-white">{label}</label>
       <select
         className="select select-md w-full rounded-lg border border-config-input-border bg-config-input-bg text-white
           hover:border-custom-pink/70 hover:bg-custom-pink/10 focus:border-config-input-border"
@@ -146,111 +147,33 @@ export const FontStyleControl = ({ label, value, onChange }: FontStyleControlPro
       {/* Size controls */}
       <div className="flex items-center justify-between">
         <span className="ml-1 text-xs text-config-help-text">Size (px):</span>
-        <div className="flex items-center space-x-1">
-          <button
-            type="button"
-            className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-lg border border-config-input-border pb-0.5
-              text-white/80 hover:border-custom-pink/70 hover:bg-custom-pink/10"
-            onClick={() => updateField("sizePx", Math.max(8, value.sizePx! - 1))}
-            aria-label="Decrease size"
-          >
-            -
-          </button>
-          <input
-            type="number"
-            className="input input-xs w-12 rounded-lg border border-config-input-border bg-config-input-bg text-center
-              text-white focus:border-custom-pink/70 focus:bg-custom-pink/10"
-            placeholder="px"
-            min={8}
-            max={96}
-            step={1}
-            value={value.sizePx ?? 8}
-            onChange={(e) => updateField("sizePx", e.target.value === "" ? undefined : Number(e.target.value))}
-            onBlur={(e) => {
-              if (e.target.value === "") return;
-              const val = Math.round(Number(e.target.value));
-              if (!isNaN(val)) {
-                const clamped = Math.max(8, Math.min(96, val));
-                updateField("sizePx", clamped);
-              }
-            }}
-          />
-          <button
-            type="button"
-            className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-lg border border-config-input-border pb-0.5
-              text-white/80 hover:border-custom-pink/70 hover:bg-custom-pink/10"
-            onClick={() => updateField("sizePx", Math.min(96, value.sizePx! + 1))}
-            aria-label="Increase size"
-          >
-            +
-          </button>
-        </div>
+        <NumericInputWithButtons
+          value={value.sizePx ?? 8}
+          onChange={(val) => updateField("sizePx", val)}
+          min={8}
+          max={96}
+          placeholder="24"
+        />
       </div>
 
       {/* Weight controls - only show if font has multiple weights */}
       {availableWeights.length > 1 && (
         <div className="flex items-center justify-between">
           <span className="ml-1 text-xs text-config-help-text">Weight:</span>
-          <div className="flex items-center space-x-1">
-            <button
-              type="button"
-              className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-lg border border-config-input-border pb-0.5
-                text-white/80 hover:border-custom-pink/70 hover:bg-custom-pink/10"
-              onClick={() => {
-                const currentWeight = value.weight || 400;
-                const currentIndex = availableWeights.findIndex((w: number) => w >= currentWeight);
-                const prevIndex = Math.max(0, currentIndex - 1);
-                updateField("weight", availableWeights[prevIndex] as FontStyleSettings["weight"]);
-              }}
-              aria-label="Decrease weight"
-            >
-              -
-            </button>
-            <input
-              type="number"
-              className="input input-xs w-12 rounded-lg border border-config-input-border bg-config-input-bg text-center
-                text-white focus:border-custom-pink/70 focus:bg-custom-pink/10"
-              placeholder="400"
-              min={availableWeights[0]}
-              max={availableWeights[availableWeights.length - 1]}
-              value={value.weight ?? 400}
-              onChange={(e) => {
-                if (e.target.value === "") {
-                  updateField("weight", undefined);
-                } else {
-                  updateField("weight", Number(e.target.value) as FontStyleSettings["weight"]);
-                }
-              }}
-              onBlur={(e) => {
-                if (e.target.value === "") return;
-                const val = Number(e.target.value);
-                if (!isNaN(val)) {
-                  // Find the nearest available weight
-                  const nearest = availableWeights.reduce((prev: number, curr: number) =>
-                    Math.abs(curr - val) < Math.abs(prev - val) ? curr : prev,
-                  );
-                  updateField("weight", nearest as FontStyleSettings["weight"]);
-                }
-              }}
-            />
-            <button
-              type="button"
-              className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-lg border border-config-input-border pb-0.5
-                text-white/80 hover:border-custom-pink/70 hover:bg-custom-pink/10"
-              onClick={() => {
-                const currentWeight = value.weight || 400;
-                const currentIndex = availableWeights.findIndex((w: number) => w > currentWeight);
-                const nextIndex =
-                  currentIndex === -1
-                    ? availableWeights.length - 1
-                    : Math.min(availableWeights.length - 1, currentIndex);
-                updateField("weight", availableWeights[nextIndex] as FontStyleSettings["weight"]);
-              }}
-              aria-label="Increase weight"
-            >
-              +
-            </button>
-          </div>
+          <NumericInputWithButtons
+            value={value.weight ?? 400}
+            onChange={(val) => {
+              // Snap to nearest available weight
+              const nearest = availableWeights.reduce((prev: number, curr: number) =>
+                Math.abs(curr - val) < Math.abs(prev - val) ? curr : prev,
+              );
+              updateField("weight", nearest as FontStyleSettings["weight"]);
+            }}
+            min={availableWeights[0]}
+            max={availableWeights[availableWeights.length - 1]}
+            step={100}
+            placeholder="400"
+          />
         </div>
       )}
 
@@ -285,46 +208,13 @@ export const FontStyleControl = ({ label, value, onChange }: FontStyleControlPro
                 }}
               />
             </label>
-            <button
-              type="button"
-              className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-lg border border-config-input-border pb-0.5
-                text-white/80 hover:border-custom-pink/70 hover:bg-custom-pink/10"
-              onClick={() => updateStroke("widthPx", Math.max(1, value.stroke!.widthPx - 1))}
-              aria-label="Decrease stroke"
-            >
-              -
-            </button>
-            <input
-              type="number"
-              className="input input-xs w-12 rounded-lg border border-config-input-border bg-config-input-bg text-center
-                text-white focus:border-custom-pink/70 focus:bg-custom-pink/10"
-              placeholder="px"
+            <NumericInputWithButtons
+              value={value.stroke.widthPx}
+              onChange={(val) => updateStroke("widthPx", val)}
               min={0}
               max={16}
-              step={1}
-              value={value.stroke.widthPx}
-              onChange={(e) => updateStroke("widthPx", e.target.value === "" ? 1 : Number(e.target.value))}
-              onBlur={(e) => {
-                if (e.target.value === "") {
-                  updateStroke("widthPx", 1);
-                  return;
-                }
-                const val = Math.round(Number(e.target.value));
-                if (!isNaN(val)) {
-                  const clamped = Math.max(1, Math.min(16, val));
-                  updateStroke("widthPx", clamped);
-                }
-              }}
+              placeholder="1"
             />
-            <button
-              type="button"
-              className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-lg border border-config-input-border pb-0.5
-                text-white/80 hover:border-custom-pink/70 hover:bg-custom-pink/10"
-              onClick={() => updateStroke("widthPx", Math.min(16, value.stroke!.widthPx + 1))}
-              aria-label="Increase stroke"
-            >
-              +
-            </button>
           </div>
         </div>
       )}
@@ -360,46 +250,13 @@ export const FontStyleControl = ({ label, value, onChange }: FontStyleControlPro
                 }}
               />
             </label>
-            <button
-              type="button"
-              className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-lg border border-config-input-border pb-0.5
-                text-white/80 hover:border-custom-pink/70 hover:bg-custom-pink/10"
-              onClick={() => updateGlow("blurPx", Math.max(1, value.glow!.blurPx - 1))}
-              aria-label="Decrease glow"
-            >
-              -
-            </button>
-            <input
-              type="number"
-              className="input input-xs w-12 rounded-lg border border-config-input-border bg-config-input-bg text-center
-                text-white focus:border-custom-pink/70 focus:bg-custom-pink/10"
-              placeholder="px"
+            <NumericInputWithButtons
+              value={value.glow.blurPx}
+              onChange={(val) => updateGlow("blurPx", val)}
               min={0}
               max={50}
-              step={1}
-              value={value.glow.blurPx}
-              onChange={(e) => updateGlow("blurPx", e.target.value === "" ? 1 : Number(e.target.value))}
-              onBlur={(e) => {
-                if (e.target.value === "") {
-                  updateGlow("blurPx", 1);
-                  return;
-                }
-                const val = Math.round(Number(e.target.value));
-                if (!isNaN(val)) {
-                  const clamped = Math.max(1, Math.min(50, val));
-                  updateGlow("blurPx", clamped);
-                }
-              }}
+              placeholder="1"
             />
-            <button
-              type="button"
-              className="btn btn-ghost btn-xs h-6 min-h-6 w-6 rounded-lg border border-config-input-border pb-0.5
-                text-white/80 hover:border-custom-pink/70 hover:bg-custom-pink/10"
-              onClick={() => updateGlow("blurPx", Math.min(50, value.glow!.blurPx + 1))}
-              aria-label="Increase glow"
-            >
-              +
-            </button>
           </div>
         </div>
       )}

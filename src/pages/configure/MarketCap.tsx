@@ -42,7 +42,16 @@ export const MarketCap = () => {
 
   const [widgetConfig, setWidgetConfig] = useState<WidgetConfig>({
     alignment: "center",
-    progressBarWidthPercent: 70,
+    progressBar: {
+      widthPercent: 70,
+      thicknessPx: 17,
+      borderRadiusPx: 12,
+      percentPosition: "bottom-center",
+    },
+    spacing: {
+      marketCapToGoalsPx: 0,
+      goalsToProgressPx: 0,
+    },
     addBackgroundOpacity: false,
   });
 
@@ -189,7 +198,15 @@ export const MarketCap = () => {
       if (styleMode === "custom") {
         params.set("align", widgetConfig.alignment);
 
-        if (widgetConfig.progressBarWidthPercent) params.set("pbw", String(widgetConfig.progressBarWidthPercent));
+        // Progress bar config
+        params.set("pbw", String(widgetConfig.progressBar.widthPercent));
+        params.set("pbt", String(widgetConfig.progressBar.thicknessPx));
+        params.set("pbr", String(widgetConfig.progressBar.borderRadiusPx));
+        params.set("ppp", widgetConfig.progressBar.percentPosition);
+
+        // Spacing config
+        params.set("smg", String(widgetConfig.spacing.marketCapToGoalsPx));
+        params.set("sgp", String(widgetConfig.spacing.goalsToProgressPx));
 
         // Set color overrides
         const colorParamMap: { [key in keyof ColorOverrides]: string } = {

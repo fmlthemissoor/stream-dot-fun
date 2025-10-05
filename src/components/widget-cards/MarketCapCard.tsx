@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { ColorPresetName, marketCapColorPresets } from "../../constants/color";
 import { MarketCapGoal } from "../../types/market-cap-goal";
 import { FontStyleSettings } from "../../types/font-style";
-import { ColorOverrides } from "../../types/widget-config";
+import { ColorOverrides, ProgressBarConfig, SpacingConfig } from "../../types/widget-config";
 import { formatCurrency } from "../../utils/currency";
 import { getFontStack } from "../../constants/fonts";
 import marketCapStyles from "./market-cap-widget.css?raw";
@@ -14,7 +14,8 @@ interface MarketCapCardProps {
   colorPreset: ColorPresetName;
   applyBackgroundOpacity: boolean;
   align?: "left" | "center" | "right";
-  progressBarWidthPercent?: number;
+  progressBarConfig?: Partial<ProgressBarConfig>;
+  spacingConfig?: Partial<SpacingConfig>;
   colorOverrides?: Partial<ColorOverrides>;
   fontOverrides?: {
     marketCap?: Partial<FontStyleSettings>;
@@ -29,7 +30,8 @@ export const MarketCapCard = ({
   colorPreset,
   applyBackgroundOpacity,
   align = "center",
-  progressBarWidthPercent,
+  progressBarConfig,
+  spacingConfig,
   colorOverrides,
   fontOverrides,
 }: MarketCapCardProps) => {
@@ -90,8 +92,9 @@ export const MarketCapCard = ({
 
   const allGoalsReached = useMemo(() => goals.length > 0 && goals.every((g) => g.reached), [goals]);
 
+  const margin = 1;
   return (
-    <div style={{ margin: "2rem", width: "600px", height: "600px" }}>
+    <div style={{ padding: `${margin}rem`, width: "600px", height: "600px" }}>
       <style>{sharedStyles}</style>
       <style>{marketCapStyles}</style>
       <div
@@ -99,8 +102,8 @@ export const MarketCapCard = ({
         style={{
           alignItems: align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center",
           textAlign: align === "left" ? "left" : align === "right" ? "right" : "center",
-          width: "calc(600px - 4rem)",
-          height: "calc(600px - 4rem)",
+          width: `calc(600px - ${margin * 2}rem)`,
+          height: `calc(600px - ${margin * 2}rem)`,
         }}
       >
         {applyBackgroundOpacity && <div id="widgetBackgroundOpacityOverlay" />}
@@ -121,13 +124,19 @@ export const MarketCapCard = ({
               activeFonts.marketCap.glow && activeFonts.marketCap.glow.blurPx > 0
                 ? `0 0 ${activeFonts.marketCap.glow.blurPx}px ${activeFonts.marketCap.glow.color}, 0 0 ${activeFonts.marketCap.glow.blurPx * 2}px ${activeFonts.marketCap.glow.color}`
                 : undefined,
+            marginBottom: `${pxToRem(12 + (spacingConfig?.marketCapToGoalsPx ?? 0))}rem`,
           }}
         >
           Market Cap: ${marketCap > 0 ? formatCurrency(marketCap) : "Loading..."}
         </div>
 
         {goals.length > 0 && (
-          <div id="goals-list">
+          <div
+            id="goals-list"
+            style={{
+              marginBottom: `${pxToRem(12 + (spacingConfig?.goalsToProgressPx ?? 0))}rem`,
+            }}
+          >
             {goals.map((goal) => (
               <div
                 key={goal.value}
@@ -154,47 +163,151 @@ export const MarketCapCard = ({
           </div>
         )}
 
-        {goals.length > 0 && (
-          <div
-            id="progress-section"
-            style={{
-              alignItems: align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center",
-            }}
-          >
-            <div
-              id="market-cap-progress-bar"
-              style={{
-                backgroundColor: activeColors.progressBarBg,
-                width: `${Math.max(20, Math.min(progressBarWidthPercent ?? 70, 100))}%`,
-              }}
-            >
+        {goals.length > 0 &&
+          (() => {
+            const percentPosition = progressBarConfig?.percentPosition ?? "bottom-center";
+            const isLeftOrRight = percentPosition === "left" || percentPosition === "right";
+            const isBottom = percentPosition.startsWith("bottom-");
+            const showPercent = percentPosition !== "none";
+            const barWidthPercent = Math.max(20, Math.min(progressBarConfig?.widthPercent ?? 70, 100));
+
+            const progressText = (textAlign?: string, isAbsolute?: boolean) => (
               <div
-                id="market-cap-progress-bar-fill"
-                style={{ width: `${progress}%`, backgroundColor: activeColors.progressBarFill }}
-              />
-            </div>
-            <div
-              id="progress-text"
-              style={{
-                color: activeColors.progressPercentText,
-                fontFamily: activeFonts.progress.family ? getFontStack(activeFonts.progress.family) : undefined,
-                fontSize: activeFonts.progress.sizePx ? `${pxToRem(activeFonts.progress.sizePx)}rem` : undefined,
-                fontWeight: activeFonts.progress.weight || undefined,
-                fontStyle: activeFonts.progress.italic ? "italic" : undefined,
-                WebkitTextStroke:
-                  activeFonts.progress.stroke && activeFonts.progress.stroke.widthPx > 0
-                    ? `${activeFonts.progress.stroke.widthPx}px ${activeFonts.progress.stroke.color}`
-                    : undefined,
-                textShadow:
-                  activeFonts.progress.glow && activeFonts.progress.glow.blurPx > 0
-                    ? `0 0 ${activeFonts.progress.glow.blurPx}px ${activeFonts.progress.glow.color}, 0 0 ${activeFonts.progress.glow.blurPx * 2}px ${activeFonts.progress.glow.color}`
-                    : undefined,
-              }}
-            >
-              {allGoalsReached ? "All Goals Reached!" : `${progress.toFixed(0)}%`}
-            </div>
-          </div>
-        )}
+                id="progress-text"
+                style={{
+                  color: activeColors.progressPercentText,
+                  fontFamily: activeFonts.progress.family ? getFontStack(activeFonts.progress.family) : undefined,
+                  fontSize: activeFonts.progress.sizePx ? `${pxToRem(activeFonts.progress.sizePx)}rem` : undefined,
+                  fontWeight: activeFonts.progress.weight || undefined,
+                  fontStyle: activeFonts.progress.italic ? "italic" : undefined,
+                  WebkitTextStroke:
+                    activeFonts.progress.stroke && activeFonts.progress.stroke.widthPx > 0
+                      ? `${activeFonts.progress.stroke.widthPx}px ${activeFonts.progress.stroke.color}`
+                      : undefined,
+                  textShadow:
+                    activeFonts.progress.glow && activeFonts.progress.glow.blurPx > 0
+                      ? `0 0 ${activeFonts.progress.glow.blurPx}px ${activeFonts.progress.glow.color}, 0 0 ${activeFonts.progress.glow.blurPx * 2}px ${activeFonts.progress.glow.color}`
+                      : undefined,
+                  textAlign: textAlign as any,
+                  width: isBottom ? "100%" : undefined,
+                  whiteSpace: isLeftOrRight ? "nowrap" : undefined,
+                  ...(isAbsolute && {
+                    position: "absolute",
+                    top: "0",
+                    bottom: "0",
+                    display: "flex",
+                    alignItems: "center",
+                    ...(percentPosition === "left" ? { right: "100%", paddingRight: "0.5rem" } : {}),
+                    ...(percentPosition === "right" ? { left: "100%", paddingLeft: "0.5rem" } : {}),
+                  }),
+                }}
+              >
+                {allGoalsReached && !isLeftOrRight ? "All Goals Reached!" : `${progress.toFixed(0)}%`}
+              </div>
+            );
+
+            return (
+              <div
+                id="progress-section"
+                style={{
+                  alignItems: align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center",
+                  justifyContent: align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center",
+                }}
+              >
+                {/* Absolute positioning layout for left/right text positions */}
+                {/* Use absolute positioning only when widget alignment doesn't match text position */}
+                {/* (e.g., center widget with left/right text, or left widget with right text, etc.) */}
+                {isLeftOrRight ? (
+                  <div
+                    id="progress-bar-container"
+                    style={{
+                      position: "relative",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center",
+                      width: `${barWidthPercent}%`,
+                    }}
+                  >
+                    {showPercent && percentPosition === "left" && progressText(undefined, true)}
+                    <div
+                      id="market-cap-progress-bar"
+                      style={{
+                        backgroundColor: activeColors.progressBarBg,
+                        width: "100%",
+                        height:
+                          progressBarConfig?.thicknessPx !== undefined
+                            ? `${pxToRem(progressBarConfig.thicknessPx)}rem`
+                            : `${pxToRem(17)}rem`,
+                        borderRadius:
+                          progressBarConfig?.borderRadiusPx !== undefined
+                            ? `${pxToRem(progressBarConfig.borderRadiusPx)}rem`
+                            : `${pxToRem(12)}rem`,
+                      }}
+                    >
+                      <div
+                        id="market-cap-progress-bar-fill"
+                        style={{
+                          width: `${progress}%`,
+                          backgroundColor: activeColors.progressBarFill,
+                          borderRadius:
+                            progressBarConfig?.borderRadiusPx !== undefined
+                              ? `${pxToRem(progressBarConfig.borderRadiusPx)}rem`
+                              : `${pxToRem(12)}rem`,
+                        }}
+                      />
+                    </div>
+                    {showPercent && percentPosition === "right" && progressText(undefined, true)}
+                  </div>
+                ) : (
+                  // Flex layout for bottom text positions only
+                  <div
+                    id="progress-bar-container"
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center",
+                      width: `${barWidthPercent}%`,
+                    }}
+                  >
+                    <div
+                      id="market-cap-progress-bar"
+                      style={{
+                        backgroundColor: activeColors.progressBarBg,
+                        width: "100%",
+                        height:
+                          progressBarConfig?.thicknessPx !== undefined
+                            ? `${pxToRem(progressBarConfig.thicknessPx)}rem`
+                            : `${pxToRem(17)}rem`,
+                        borderRadius:
+                          progressBarConfig?.borderRadiusPx !== undefined
+                            ? `${pxToRem(progressBarConfig.borderRadiusPx)}rem`
+                            : `${pxToRem(12)}rem`,
+                      }}
+                    >
+                      <div
+                        id="market-cap-progress-bar-fill"
+                        style={{
+                          width: `${progress}%`,
+                          backgroundColor: activeColors.progressBarFill,
+                          borderRadius:
+                            progressBarConfig?.borderRadiusPx !== undefined
+                              ? `${pxToRem(progressBarConfig.borderRadiusPx)}rem`
+                              : `${pxToRem(12)}rem`,
+                        }}
+                      />
+                    </div>
+                    {showPercent && isBottom && (
+                      <>
+                        {percentPosition === "bottom-left" && progressText("left")}
+                        {percentPosition === "bottom-center" && progressText("center")}
+                        {percentPosition === "bottom-right" && progressText("right")}
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
       </div>
     </div>
   );

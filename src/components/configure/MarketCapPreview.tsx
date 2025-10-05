@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 interface MarketCapPreviewProps {
   widgetUrl: string;
@@ -8,6 +8,16 @@ interface MarketCapPreviewProps {
 
 export const MarketCapPreview = ({ widgetUrl, scale, setScale }: MarketCapPreviewProps) => {
   const previewContainerRef = useRef<HTMLDivElement>(null);
+  const [debouncedUrl, setDebouncedUrl] = useState(widgetUrl);
+
+  // Debounce the widget URL updates
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedUrl(widgetUrl);
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [widgetUrl]);
 
   const updateScale = useCallback(() => {
     if (previewContainerRef.current) {
@@ -16,7 +26,8 @@ export const MarketCapPreview = ({ widgetUrl, scale, setScale }: MarketCapPrevie
       const availableWidth = previewContainerRef.current.clientWidth - paddingX;
 
       // Scale based on 600px reference width
-      const scaleValue = availableWidth / 600;
+      console.log("availableWidth", availableWidth);
+      const scaleValue = Math.min(availableWidth / 600, 1);
       setScale(scaleValue);
     }
   }, [setScale]);
@@ -28,13 +39,13 @@ export const MarketCapPreview = ({ widgetUrl, scale, setScale }: MarketCapPrevie
   }, [updateScale]);
 
   // Check if widget URL is valid (has required params)
-  const isValidUrl = widgetUrl.includes("token=");
+  const isValidUrl = debouncedUrl.includes("token=");
 
   return (
     <div
       ref={previewContainerRef}
       className="relative mx-auto flex w-full items-center justify-center overflow-hidden rounded-lg border-2
-        border-custom-pink p-4"
+        border-custom-pink"
       style={{
         aspectRatio: "1 / 1",
         backgroundColor: "#1e1e1e",
@@ -54,7 +65,7 @@ export const MarketCapPreview = ({ widgetUrl, scale, setScale }: MarketCapPrevie
           }}
         >
           <iframe
-            src={widgetUrl}
+            src={debouncedUrl}
             title="Market Cap Widget Preview"
             style={{
               width: "600px",
