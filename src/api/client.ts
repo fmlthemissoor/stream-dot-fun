@@ -18,6 +18,27 @@ const getAuthHeaders = () => {
   return {};
 };
 
+// Store Auth0 token getter function (will be set by App)
+let getAuth0Token: (() => Promise<string | undefined>) | null = null;
+
+export const setAuth0TokenGetter = (getter: () => Promise<string | undefined>) => {
+  getAuth0Token = getter;
+};
+
+const getAuth0Headers = async () => {
+  if (!getAuth0Token) return {};
+
+  try {
+    const token = await getAuth0Token();
+    if (token) {
+      return { Authorization: `Bearer ${token}` };
+    }
+  } catch (e) {
+    console.error("Failed to get Auth0 token", e);
+  }
+  return {};
+};
+
 // --- The Central API Client ---
 
 const apiClient = axios.create({
@@ -31,12 +52,19 @@ const apiClient = axios.create({
  * to dynamically add headers, like our authentication token.
  */
 apiClient.interceptors.request.use(
-  (config) => {
+  async (config) => {
+    // Add beta auth headers
     const authHeaders = getAuthHeaders();
-    // Use the .set() method for each header on the AxiosHeaders object
     for (const key in authHeaders) {
       config.headers.set(key, authHeaders[key as keyof typeof authHeaders]);
     }
+
+    // Add Auth0 headers
+    const auth0Headers = await getAuth0Headers();
+    for (const key in auth0Headers) {
+      config.headers.set(key, auth0Headers[key as keyof typeof auth0Headers]);
+    }
+
     return config;
   },
   (error) => {
@@ -68,6 +96,11 @@ apiClient.interceptors.response.use(
         const message = errorData.detail.map((d: any) => d.msg).join(", ");
         // We throw a new error with the cleaner message.
         throw new Error(message);
+      }
+
+      // FastAPI HTTPException returns 'detail' as a string
+      if (typeof errorData.detail === "string") {
+        throw new Error(errorData.detail);
       }
 
       // Our custom HTTPException handler wraps the detail in 'message'

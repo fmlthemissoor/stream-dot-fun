@@ -1,6 +1,10 @@
+import { useEffect } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { useAuth0 } from "@auth0/auth0-react";
 
 import "./App.css";
+import { setAuth0TokenGetter } from "./api/client";
+import { Auth0ProviderWithNavigate } from "./auth/Auth0ProviderWithNavigate";
 import { SolanaWalletProvider } from "./components/wallet/SolanaWalletProvider";
 import { WithNavbar } from "./components/WithNavbar";
 import { WithConfigureLayout } from "./components/WithConfigureLayout";
@@ -22,6 +26,20 @@ import { MarketCapWidget } from "./pages/widgets/MarketCapWidget";
 
 const AppContent = () => {
   useWidgetBackground();
+  const { getAccessTokenSilently, isAuthenticated } = useAuth0();
+
+  // Set up Auth0 token getter for API client
+  useEffect(() => {
+    setAuth0TokenGetter(async () => {
+      if (!isAuthenticated) return undefined;
+      try {
+        return await getAccessTokenSilently();
+      } catch (error) {
+        console.error("Failed to get Auth0 token:", error);
+        return undefined;
+      }
+    });
+  }, [getAccessTokenSilently, isAuthenticated]);
 
   return (
     <Routes>
@@ -58,9 +76,11 @@ const AppContent = () => {
 const App = () => {
   return (
     <BrowserRouter>
-      <SolanaWalletProvider>
-        <AppContent />
-      </SolanaWalletProvider>
+      <Auth0ProviderWithNavigate>
+        <SolanaWalletProvider>
+          <AppContent />
+        </SolanaWalletProvider>
+      </Auth0ProviderWithNavigate>
     </BrowserRouter>
   );
 };

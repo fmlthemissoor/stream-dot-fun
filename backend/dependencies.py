@@ -6,7 +6,9 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from .db.session import get_async_session
 from .repositories.donation import DonationRepository
+from .repositories.saved_widget_config import SavedWidgetConfigRepository
 from .repositories.token_info import TokenInfoRepository
+from .repositories.user import UserRepository
 from .settings import get_settings
 
 settings = get_settings()
@@ -40,3 +42,13 @@ def get_donation_repository(session: AsyncSession = Depends(get_async_session)) 
 
 def get_token_info_repository(session: AsyncSession = Depends(get_async_session)) -> TokenInfoRepository:
     return TokenInfoRepository(session=session)
+
+
+def get_user_repository(session: AsyncSession = Depends(get_async_session)) -> UserRepository:
+    return UserRepository(session=session)
+
+
+def get_saved_widget_config_repository(
+    session: AsyncSession = Depends(get_async_session),
+) -> SavedWidgetConfigRepository:
+    return SavedWidgetConfigRepository(session=session)

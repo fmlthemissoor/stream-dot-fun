@@ -31,3 +31,6 @@ async-lru
 # JSON & time utils used in the chat client
 ujson>=5.11.0,<6
 python-dateutil==2.9.0.post0
+
+# Auth0 JWT validation
+python-jose[cryptography]>=3.3.0,<4

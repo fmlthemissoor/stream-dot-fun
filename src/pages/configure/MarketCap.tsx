@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FaCheck } from "react-icons/fa";
 import { PreviewCard } from "../../components/configure/PreviewCard";
+import { SavedConfigsManager } from "../../components/configure/SavedConfigsManager";
 import { WidgetUrlSection } from "../../components/configure/WidgetUrlSection";
 import { ColorPresetName, marketCapColorPresets } from "../../constants/color";
 import { AllFontStyles, FontStyleKey, FontStyleSettings } from "../../types/font-style";
+import { SavedWidgetConfigData } from "../../types/saved-widget-config";
 import { ColorOverrides, WidgetConfig } from "../../types/widget-config";
 import { CustomStyleControls } from "../../components/configure/CustomStyleControls";
 import { setFontStyleParams } from "../../utils/params";
@@ -277,6 +279,54 @@ export const MarketCap = () => {
     }
   };
 
+  // Get current configuration for saving
+  const getCurrentConfig = useCallback((): SavedWidgetConfigData => {
+    return {
+      tokenAddress,
+      goals,
+      styleMode,
+      selectedPresetId: selectedColorPresetId,
+      alignment: widgetConfig.alignment,
+      colorOverrides,
+      fontStyles,
+      widgetConfig,
+      addBackgroundOpacity: widgetConfig.addBackgroundOpacity,
+    };
+  }, [tokenAddress, goals, styleMode, selectedColorPresetId, widgetConfig, colorOverrides, fontStyles]);
+
+  // Load a saved configuration
+  const handleLoadConfig = useCallback((config: SavedWidgetConfigData) => {
+    setTokenAddress(config.tokenAddress || "");
+    setGoals(
+      config.goals || [
+        { value: "", text: "" },
+        { value: "", text: "" },
+        { value: "", text: "" },
+      ],
+    );
+    setStyleMode(config.styleMode || "custom");
+
+    // Validate that selectedPresetId is a valid ColorPresetName
+    const presetId = config.selectedPresetId || "light";
+    if (presetId in marketCapColorPresets) {
+      setSelectedColorPresetId(presetId as ColorPresetName);
+    } else {
+      setSelectedColorPresetId("light");
+    }
+
+    if (config.widgetConfig) {
+      setWidgetConfig(config.widgetConfig);
+    }
+
+    if (config.colorOverrides) {
+      setColorOverrides(config.colorOverrides);
+    }
+
+    if (config.fontStyles) {
+      setFontStyles(config.fontStyles);
+    }
+  }, []);
+
   return (
     <>
       <div
@@ -462,6 +512,9 @@ export const MarketCap = () => {
               </div>
             )}
           </div>
+
+          {/* Save/Load Configurations Section */}
+          <SavedConfigsManager currentConfig={getCurrentConfig()} onLoadConfig={handleLoadConfig} />
         </div>
 
         <div

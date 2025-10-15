@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     # Deepgram API configuration
     DEEPGRAM_API_KEY: str
 
+    # Auth0 configuration
+    AUTH0_DOMAIN: str
+    AUTH0_API_AUDIENCE: str
+    AUTH0_ALGORITHMS: str = "RS256"
+
     class Config:
         env_file = ".env"
 
