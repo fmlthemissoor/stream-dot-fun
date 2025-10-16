@@ -27,23 +27,23 @@ class SavedWidgetConfigRepository:
         result = await self.session.exec(statement)
         return result.first()
 
-    async def get_all_by_user_id(self, user_id: UUID) -> list[SavedWidgetConfig]:
-        """Get all configurations for a specific user."""
+    async def get_all_by_wallet(self, wallet_address: str) -> list[SavedWidgetConfig]:
+        """Get all configurations for a specific user (by wallet address)."""
         statement = (
             select(SavedWidgetConfig)
-            .where(SavedWidgetConfig.user_id == user_id)
+            .where(SavedWidgetConfig.wallet_address == wallet_address)
             .order_by(desc(SavedWidgetConfig.updated_at))  # Most recently updated first
         )
         result = await self.session.exec(statement)
         return list(result.all())
 
-    async def get_by_user_and_name(self, user_id: UUID, config_name: str) -> SavedWidgetConfig | None:
+    async def get_by_wallet_and_name(self, wallet_address: str, config_name: str) -> SavedWidgetConfig | None:
         """
-        Get a specific configuration by user ID and config name.
+        Get a specific configuration by wallet address and config name.
         Useful for checking if a name is already taken.
         """
         statement = select(SavedWidgetConfig).where(
-            SavedWidgetConfig.user_id == user_id, SavedWidgetConfig.config_name == config_name
+            SavedWidgetConfig.wallet_address == wallet_address, SavedWidgetConfig.config_name == config_name
         )
         result = await self.session.exec(statement)
         return result.first()
@@ -62,13 +62,13 @@ class SavedWidgetConfigRepository:
         await self.session.commit()
 
     async def config_name_exists_for_user(
-        self, user_id: UUID, config_name: str, exclude_id: UUID | None = None
+        self, wallet_address: str, config_name: str, exclude_id: UUID | None = None
     ) -> bool:
         """
         Check if a config name already exists for a user.
 
         Args:
-            user_id: The user's ID
+            wallet_address: The user's wallet address
             config_name: The config name to check
             exclude_id: Optional config ID to exclude from the check (useful when updating)
 
@@ -76,7 +76,7 @@ class SavedWidgetConfigRepository:
             True if the name exists, False otherwise
         """
         statement = select(SavedWidgetConfig.id).where(
-            SavedWidgetConfig.user_id == user_id, SavedWidgetConfig.config_name == config_name
+            SavedWidgetConfig.wallet_address == wallet_address, SavedWidgetConfig.config_name == config_name
         )
 
         if exclude_id:

@@ -10,6 +10,7 @@ class SavedWidgetConfigCreate(BaseModel):
 
     config_name: str = Field(..., min_length=1, max_length=100, description="User-friendly name for the configuration")
     widget_type: str = Field(default="market_cap", description="Type of widget")
+    config_version: int = Field(default=1, description="Schema version for future migrations")
     config_data: dict[str, Any] = Field(..., description="Complete widget configuration as JSON object")
 
     @field_validator("config_name")
@@ -34,6 +35,7 @@ class SavedWidgetConfigUpdate(BaseModel):
     """Schema for updating an existing widget configuration."""
 
     config_name: str | None = Field(None, min_length=1, max_length=100, description="Updated config name")
+    config_version: int | None = Field(None, description="Updated schema version")
     config_data: dict[str, Any] | None = Field(None, description="Updated widget configuration")
 
     @field_validator("config_name")
@@ -59,26 +61,23 @@ class SavedWidgetConfigResponse(BaseModel):
     """Schema for widget configuration response."""
 
     id: UUID
-    user_id: UUID
     config_name: str
     widget_type: str
+    config_version: int
     config_data: dict[str, Any]
-    created_at: datetime
     updated_at: datetime
 
     class Config:
-        from_attributes = True  # Allows creating from ORM models
+        from_attributes = True  # Allows creating from ORM models / Allows Pydantic to convert SQLModel objects
 
 
 class SavedWidgetConfigListItem(BaseModel):
-    """Simplified schema for listing configurations."""
+    """Simplified schema for listing configurations (no full config_data)."""
 
     id: UUID
     config_name: str
     widget_type: str
-    created_at: datetime
     updated_at: datetime
 
     class Config:
         from_attributes = True
-

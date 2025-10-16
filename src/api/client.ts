@@ -18,31 +18,11 @@ const getAuthHeaders = () => {
   return {};
 };
 
-// Store Auth0 token getter function (will be set by App)
-let getAuth0Token: (() => Promise<string | undefined>) | null = null;
-
-export const setAuth0TokenGetter = (getter: () => Promise<string | undefined>) => {
-  getAuth0Token = getter;
-};
-
-const getAuth0Headers = async () => {
-  if (!getAuth0Token) return {};
-
-  try {
-    const token = await getAuth0Token();
-    if (token) {
-      return { Authorization: `Bearer ${token}` };
-    }
-  } catch (e) {
-    console.error("Failed to get Auth0 token", e);
-  }
-  return {};
-};
-
 // --- The Central API Client ---
 
 const apiClient = axios.create({
   baseURL: API_URL,
+  withCredentials: true, // Required for httpOnly cookies (wallet auth)
 });
 
 /**
@@ -57,12 +37,6 @@ apiClient.interceptors.request.use(
     const authHeaders = getAuthHeaders();
     for (const key in authHeaders) {
       config.headers.set(key, authHeaders[key as keyof typeof authHeaders]);
-    }
-
-    // Add Auth0 headers
-    const auth0Headers = await getAuth0Headers();
-    for (const key in auth0Headers) {
-      config.headers.set(key, auth0Headers[key as keyof typeof auth0Headers]);
     }
 
     return config;
@@ -91,11 +65,17 @@ apiClient.interceptors.response.use(
     if (error.response?.data) {
       const errorData = error.response.data as any;
 
-      // FastAPI validation errors have a 'detail' array
+      // FastAPI/Pydantic validation errors have a 'detail' array with 'loc' and 'msg'
       if (Array.isArray(errorData.detail)) {
-        const message = errorData.detail.map((d: any) => d.msg).join(", ");
-        // We throw a new error with the cleaner message.
-        throw new Error(message);
+        // Format validation errors more nicely
+        const messages = errorData.detail.map((d: any) => {
+          // Extract field name from 'loc' array (e.g., ['body', 'config_name'] -> 'config_name')
+          const field = d.loc && d.loc.length > 1 ? d.loc[d.loc.length - 1] : "field";
+          // Convert snake_case to readable format
+          const readableField = field.replace(/_/g, " ");
+          return `${readableField}: ${d.msg}`;
+        });
+        throw new Error(messages.join("; "));
       }
 
       // FastAPI HTTPException returns 'detail' as a string

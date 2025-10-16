@@ -12,21 +12,9 @@ class UserRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def get_by_id(self, user_id: str) -> User | None:
-        """Get a user by their UUID."""
-        statement = select(User).where(User.id == user_id)
-        result = await self.session.exec(statement)
-        return result.first()
-
-    async def get_by_auth0_id(self, auth0_id: str) -> User | None:
-        """Get a user by their Auth0 ID."""
-        statement = select(User).where(User.auth0_id == auth0_id)
-        result = await self.session.exec(statement)
-        return result.first()
-
-    async def get_by_email(self, email: str) -> User | None:
-        """Get a user by their email address."""
-        statement = select(User).where(User.email == email)
+    async def get_by_wallet(self, wallet_address: str) -> User | None:
+        """Get a user by their wallet address (primary key)."""
+        statement = select(User).where(User.wallet_address == wallet_address)
         result = await self.session.exec(statement)
         return result.first()
 
@@ -45,31 +33,21 @@ class UserRepository:
         await self.session.refresh(user)
         return user
 
-    async def get_or_create_by_auth0_id(self, auth0_id: str, email: str | None = None) -> User:
+    async def get_or_create_by_wallet(self, wallet_address: str) -> User:
         """
-        Get a user by Auth0 ID, or create if doesn't exist.
-
-        This is the primary method used during authentication.
-        If the user doesn't exist, they're automatically created.
-
+        Get a user by wallet address, or create a new one if not found.
+        
         Args:
-            auth0_id: The Auth0 user identifier (from token's 'sub' claim)
-            email: User's email (from token's 'email' claim, if available)
-
+            wallet_address: Solana wallet public key (base58)
+            
         Returns:
             User object (existing or newly created)
         """
-        # Try to find existing user
-        user = await self.get_by_auth0_id(auth0_id)
+        user = await self.get_by_wallet(wallet_address)
 
-        if user:
-            # Update email if it changed in Auth0
-            if email and user.email != email:
-                user.email = email
-                await self.update(user)
-
-            return user
-
-        # Create new user
-        user = User(auth0_id=auth0_id, email=email)
-        return await self.create(user)
+        if user is None:
+            # Create new wallet-authenticated user
+            user = User(wallet_address=wallet_address)
+            user = await self.create(user)
+        
+        return user

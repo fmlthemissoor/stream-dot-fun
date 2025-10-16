@@ -20,22 +20,23 @@ export interface SavedWidgetConfigData {
 
 export interface SavedWidgetConfig {
   id: string;
-  userId: string;
   configName: string;
   widgetType: string;
+  configVersion: number;
   configData: SavedWidgetConfigData;
-  createdAt: string;
   updatedAt: string;
 }
 
 export interface SavedWidgetConfigCreate {
   configName: string;
   widgetType?: string;
+  configVersion?: number; // Defaults to 1 if not specified
   configData: SavedWidgetConfigData;
 }
 
 export interface SavedWidgetConfigUpdate {
   configName?: string;
+  configVersion?: number;
   configData?: SavedWidgetConfigData;
 }
 
@@ -43,6 +44,5 @@ export interface SavedWidgetConfigListItem {
   id: string;
   configName: string;
   widgetType: string;
-  createdAt: string;
   updatedAt: string;
 }

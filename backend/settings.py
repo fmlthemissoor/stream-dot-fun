@@ -26,10 +26,25 @@ class Settings(BaseSettings):
     # Deepgram API configuration
     DEEPGRAM_API_KEY: str
 
-    # Auth0 configuration
-    AUTH0_DOMAIN: str
-    AUTH0_API_AUDIENCE: str
-    AUTH0_ALGORITHMS: str = "RS256"
+    # JWT configuration for wallet authentication
+    JWT_SECRET_KEY: str  # Generate with: python -c "import secrets; print(secrets.token_urlsafe(64))"
+    JWT_ALGORITHM: str = "HS256"
+    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 60  # 1 hour
+    JWT_REFRESH_TOKEN_EXPIRE_DAYS: int = 30  # 30 days
+
+    # Cookie configuration for secure token storage
+    # Dynamic based on environment - allows sharing cookies between streamdotfun.com and api.streamdotfun.com
+    @property
+    def COOKIE_DOMAIN(self) -> str | None:
+        """Cookie domain - enables sharing between main domain and subdomains in production."""
+        return ".streamdotfun.com" if self.ENVIRONMENT == "prod" else None
+
+    @property
+    def COOKIE_SECURE(self) -> bool:
+        """Secure flag - only send cookies over HTTPS in production."""
+        return self.ENVIRONMENT == "prod"
+
+    COOKIE_SAMESITE: str = "lax"  # "strict", "lax", or "none" - CSRF protection
 
     class Config:
         env_file = ".env"

@@ -1,7 +1,7 @@
 """
 API routes for saved widget configurations.
 
-All routes require authentication via Auth0 JWT tokens.
+All routes require authentication via JWT tokens.
 Users can only access their own configurations.
 """
 
@@ -11,8 +11,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from ..auth import get_current_user
 from ..db.session import get_async_session
+from ..dependencies import get_current_user
 from ..models.saved_widget_config import SavedWidgetConfig
 from ..models.user import User
 from ..repositories.saved_widget_config import SavedWidgetConfigRepository
@@ -43,7 +43,7 @@ async def create_saved_config(
     repo = SavedWidgetConfigRepository(session)
 
     # Check if config name already exists for this user
-    existing = await repo.get_by_user_and_name(current_user.id, config_data.config_name)
+    existing = await repo.get_by_wallet_and_name(current_user.wallet_address, config_data.config_name)
     if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -52,7 +52,7 @@ async def create_saved_config(
 
     # Create the configuration
     config = SavedWidgetConfig(
-        user_id=current_user.id,
+        wallet_address=current_user.wallet_address,
         config_name=config_data.config_name,
         widget_type=config_data.widget_type,
         config_data=config_data.config_data,
@@ -64,8 +64,7 @@ async def create_saved_config(
 
 @router.get("/", response_model=list[SavedWidgetConfigListItem])
 async def list_saved_configs(
-    current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_async_session),
+    current_user: User = Depends(get_current_user), session: AsyncSession = Depends(get_async_session)
 ) -> list[SavedWidgetConfigListItem]:
     """
     List all saved widget configurations for the current user.
@@ -74,7 +73,7 @@ async def list_saved_configs(
     Configurations are ordered by most recently updated first.
     """
     repo = SavedWidgetConfigRepository(session)
-    configs = await repo.get_all_by_user_id(current_user.id)
+    configs = await repo.get_all_by_wallet(current_user.wallet_address)
 
     return [SavedWidgetConfigListItem.model_validate(config) for config in configs]
 
@@ -100,7 +99,7 @@ async def get_saved_config(
         )
 
     # Ensure user owns this configuration
-    if config.user_id != current_user.id:
+    if config.wallet_address != current_user.wallet_address:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You don't have permission to access this configuration",
@@ -132,7 +131,7 @@ async def update_saved_config(
         )
 
     # Ensure user owns this configuration
-    if config.user_id != current_user.id:
+    if config.wallet_address != current_user.wallet_address:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You don't have permission to update this configuration",
@@ -141,7 +140,7 @@ async def update_saved_config(
     # Check if new config name conflicts with existing
     if update_data.config_name and update_data.config_name != config.config_name:
         name_exists = await repo.config_name_exists_for_user(
-            current_user.id, update_data.config_name, exclude_id=config_id
+            current_user.wallet_address, update_data.config_name, exclude_id=config_id
         )
         if name_exists:
             raise HTTPException(
@@ -180,7 +179,7 @@ async def delete_saved_config(
         )
 
     # Ensure user owns this configuration
-    if config.user_id != current_user.id:
+    if config.wallet_address != current_user.wallet_address:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You don't have permission to delete this configuration",
