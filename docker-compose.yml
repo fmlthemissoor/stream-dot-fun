@@ -19,6 +19,11 @@ services:
       retries: 5
 
   db-migrate:
+    build:
+      context: backend
+      dockerfile: Dockerfile
+      args:
+        - ENVIRONMENT=dev
     image: ghcr.io/streamdotfun/stream-dot-fun/streamdotfun-backend:prod
     command: alembic upgrade head
     container_name: db-migrate

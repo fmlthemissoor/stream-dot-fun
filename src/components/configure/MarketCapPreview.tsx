@@ -26,7 +26,6 @@ export const MarketCapPreview = ({ widgetUrl, scale, setScale }: MarketCapPrevie
       const availableWidth = previewContainerRef.current.clientWidth - paddingX;
 
       // Scale based on 600px reference width
-      console.log("availableWidth", availableWidth);
       const scaleValue = Math.min(availableWidth / 600, 1);
       setScale(scaleValue);
     }

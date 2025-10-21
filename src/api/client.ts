@@ -22,6 +22,7 @@ const getAuthHeaders = () => {
 
 const apiClient = axios.create({
   baseURL: API_URL,
+  withCredentials: true, // Required for httpOnly cookies (wallet auth)
 });
 
 /**
@@ -31,12 +32,13 @@ const apiClient = axios.create({
  * to dynamically add headers, like our authentication token.
  */
 apiClient.interceptors.request.use(
-  (config) => {
+  async (config) => {
+    // Add beta auth headers
     const authHeaders = getAuthHeaders();
-    // Use the .set() method for each header on the AxiosHeaders object
     for (const key in authHeaders) {
       config.headers.set(key, authHeaders[key as keyof typeof authHeaders]);
     }
+
     return config;
   },
   (error) => {
@@ -63,11 +65,22 @@ apiClient.interceptors.response.use(
     if (error.response?.data) {
       const errorData = error.response.data as any;
 
-      // FastAPI validation errors have a 'detail' array
+      // FastAPI/Pydantic validation errors have a 'detail' array with 'loc' and 'msg'
       if (Array.isArray(errorData.detail)) {
-        const message = errorData.detail.map((d: any) => d.msg).join(", ");
-        // We throw a new error with the cleaner message.
-        throw new Error(message);
+        // Format validation errors more nicely
+        const messages = errorData.detail.map((d: any) => {
+          // Extract field name from 'loc' array (e.g., ['body', 'config_name'] -> 'config_name')
+          const field = d.loc && d.loc.length > 1 ? d.loc[d.loc.length - 1] : "field";
+          // Convert snake_case to readable format
+          const readableField = field.replace(/_/g, " ");
+          return `${readableField}: ${d.msg}`;
+        });
+        throw new Error(messages.join("; "));
+      }
+
+      // FastAPI HTTPException returns 'detail' as a string
+      if (typeof errorData.detail === "string") {
+        throw new Error(errorData.detail);
       }
 
       // Our custom HTTPException handler wraps the detail in 'message'

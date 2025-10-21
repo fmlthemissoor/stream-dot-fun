@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from httpx import AsyncClient
 
-from .routes import chat, donation, donation_link, solana_proxy, token_info
+from .routes import chat, donation, donation_link, saved_widget_config, solana_proxy, token_info, wallet_auth
 from .services.chat_connection_manager import manager as chat_manager
 from .services.multi_chat_connection_manager import manager as multi_chat_manager
 from .settings import get_settings
@@ -91,11 +91,13 @@ api_app.add_middleware(
 
 
 # Routers
-api_app.include_router(donation_link.router)
-api_app.include_router(token_info.router)
-api_app.include_router(donation.router)
 api_app.include_router(chat.router)
+api_app.include_router(donation.router)
+api_app.include_router(donation_link.router)
+api_app.include_router(saved_widget_config.router)
 api_app.include_router(solana_proxy.router)
+api_app.include_router(token_info.router)
+api_app.include_router(wallet_auth.router)
 
 
 # --- Top-Level Application ---
