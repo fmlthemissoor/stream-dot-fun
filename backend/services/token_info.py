@@ -325,7 +325,6 @@ class TokenInfoService:
     async def update_donation_link_settings(
         self,
         token_mint: str,
-        current_streamer_wallet: str,
         new_link_name: str | None = None,
         min_donation_amount: float | None = None,
     ) -> TokenInfo:
@@ -337,13 +336,7 @@ class TokenInfoService:
         if not token_info_to_update:
             raise HTTPException(status_code=404, detail="Donation link not found.")
 
-        # 2. Verify ownership
-        if token_info_to_update.streamer_wallet != current_streamer_wallet:
-            logger.warning(
-                f"Auth error: Wallet {current_streamer_wallet} attempted to update token info for token {token_mint}"
-            )
-            raise HTTPException(status_code=403, detail="Not authorized to update this link.")
-
+        # 2. Update the settings
         has_updates = False
         if new_link_name is not None and token_info_to_update.link_name != new_link_name:
             if await self.repo.link_name_exists(new_link_name):
